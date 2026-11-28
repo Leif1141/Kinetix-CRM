@@ -39,12 +39,12 @@ function fieldSpecs(r){
   if(r.kind==='advisor')return {
     sections:[
       ['Firm',[F('firm','Firm name','text',{required:true}),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Domain'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true})])],
-      ['Relationship',[F('category','Category','select',{options:ADV_CATS}),F('status','Status','select',{options:ADV_STATUS}),F('introPath','Intro path'),F('notes','Notes','textarea')]]
+      ['Relationship',[F('category','Category','select',{options:ADV_CATS}),F('status','Status','select',{options:ADV_STATUS}),F('introPath','Intro path'),F('relevantFor','Relevant for (sectors, products)'),F('notes','Notes','textarea')]]
     ],next};
   return {
     sections:[
       ['Person',[F('name','Full name','text',{required:true}),F('title','Title'),F('ptype','Type','select',{options:PTYPES}),F('firm','Organisation','org',{get:p=>{const o=personOrg(p);return o?dispName(o):p.firm}}),F('email','Email'),F('phone','Phone (office)'),F('mobile','Mobile'),F('linkedin','LinkedIn'),F('street','Office street and number','text',{get:c=>addrParts(c).rawStreet,addr:true,ph:'empty: organisation address'}),F('city','Office city','text',{get:c=>addrParts(c).city,addr:true}),F('homeStreet','Private street and number'),F('homeZip','Private postcode'),F('homeCity','Private city')]],
-      ['Context',[F('angle','Angle / notes','textarea'),F('networkPath','Network path')]]
+      ['Context',[F('relevantFor','Relevant for (sectors, products)'),F('angle','Angle / notes','textarea'),F('networkPath','Network path')]]
     ],next};
 }
 const getVal=(r,s)=>s.get?s.get(r):r[s.key];
@@ -164,6 +164,16 @@ function givesNames(r){
   if(r.kind==='person'){if(NAME_TAKERS.includes(r.ptype))return true;const o=personOrg(r);return !!(o&&o.kind==='advisor'&&NAME_TAKERS.includes(o.category))}
   return false;
 }
+// Companies to raise with an expert or multiplier (Leif 28.11.2026, Führlbeck): written by the run from MASTER Scoring
+// as relevantCos [{n,f,row,v,sl}] (name, file, row, verdict, shortlist status). Names never leave the CRM without Leif.
+function relevantHtml(r){
+  const cs=(r.kind==='target'?[]:r.relevantCos)||[];if(!cs.length)return '';
+  const td=x=>'<td style="padding:2px 8px 2px 0">'+x+'</td>';
+  return '<div class="pbox"><h4>Companies to raise ('+cs.length+')</h4>'+(r.relevantFor?'<div style="font-size:11px;margin-bottom:6px">Relevant for: '+esc(fixUml(r.relevantFor))+'</div>':'')+
+    '<table style="font-size:11px;border-collapse:collapse"><tr>'+['Company','File / row','Verdict','Shortlist'].map(h=>'<th style="text-align:left;padding:2px 8px 2px 0">'+h+'</th>').join('')+'</tr>'+
+    cs.map(c=>{const t=(S.companies||[]).find(x=>x.name&&c.n&&x.name.toLowerCase()===String(c.n).toLowerCase());
+      return '<tr>'+td(t?'<span style="cursor:pointer;text-decoration:underline dotted" data-click="openRec|'+t.id+'|$e">'+esc(fixUml(c.n))+'</span>':esc(fixUml(c.n||'')))+td(esc((c.f||'')+(c.row?' #'+c.row:'')))+td(esc(c.v||''))+td(esc(c.sl||''))+'</tr>'}).join('')+'</table></div>';
+}
 export function renderRecordPage(){
   const r=profRec;const el=document.getElementById('p-record');if(!r||!el)return;
   const spec=fieldSpecs(r);const isT=r.kind==='target',isP=r.kind==='person';
@@ -181,6 +191,7 @@ export function renderRecordPage(){
     +'</div><div class="rec-r">'
     +promisesHtml(r)
     +wrapUpHtml(r)
+    +relevantHtml(r)
     +(isT||givesNames(r)?'<div class="pbox"><h4>'+(isT?'Shared with':'Names you gave them')+(isT?' <button class="sm" data-click="addShare">+ Add</button>':'')+'</h4>'+shareHtml(r)+'</div>':'')
     +'<div class="pbox"><h4>Log activity</h4><div class="inline">'+selFld('la_type','Type',ACT_TYPES,'Call')+fld('la_date','Date',today(),'date')+fld('la_txt','Subject','')+'</div><label>Note</label><textarea id="la_note" rows="2"></textarea><div class="inline" style="margin-top:4px">'+fld('la_owe','I promised (becomes an open promise)','')+fld('la_owe_by','By',addDays(today(),3),'date')+'</div><button class="sm primary" data-click="logActivity" style="margin-top:4px">Log</button></div>'
     +'<div class="pbox"><h4>Activity timeline <span class="muted" style="font-weight:400">'+Object.keys(r.touches||{}).length+' activities</span></h4>'
