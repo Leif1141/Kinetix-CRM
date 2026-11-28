@@ -3,7 +3,8 @@ import {ACTIVE_STAGES, LETTER_TARGET_WEEK, LIVE} from '../constants.js';
 import {S, allRecs, cadenceOf, cadDue, deadMail, dispName, findRec, fixUml, grpOf, GRP_DEF, isDeadRec, isDeadSelf, isDismissed, isIgnoredRec, isStale, isSysNote, lastTouch, liveOnly, orgPeople, orgTouches, rowLabel, tType, touchList, meetMode, foldConv} from '../state.js';
 import {addDays, cleanPrev, daysAgo, esc, fmtD, fmtDe, today, weekStart} from '../util.js';
 import {grpChip, stagePill} from './ui.js';
-import {deadMailOk, markDead, reviveRec, sugAct, unignoreRec} from './actions.js';
+import {deadMailOk, logDone, markDead, reviveRec, sugAct, unignoreRec} from './actions.js';
+import {save} from '../store/firebase.js';
 import {openProfile} from './record.js';
 import {goTab} from '../main.js';
 import {replyOwedItems} from './waiting.js';
@@ -57,6 +58,15 @@ export function answeredAfterStep(r){
   const ts=orgTouches(r).filter(t=>t.date&&tType(t)==='Email').sort((a,b)=>b.date.localeCompare(a.date));
   const last=ts[0];
   return last&&last.dir==='out'&&last.date.slice(0,10)>=r.nextSet?last:null;
+}
+// A promise Leif answered by mail after it was set is kept (Leif 28.11.2026, Forvis Mazars: ANSWERED and still
+// "PROMISE MADE, 1d overdue"). It is logged as done and turns into waiting for their answer, 14 days after the mail;
+// the next run sharpens the step from the mail text.
+export function closeAnsweredPromises(){
+  let n=0;allRecs().forEach(r=>{if(!isPromise(r))return;const a=answeredAfterStep(r);if(!a)return;const d=a.date.slice(0,10);if(d<=r.nextSet||(r.nextDate&&d<addDays(r.nextDate,-7)))return; // same-day mails and mails long before the due date (Baker Tilly: December update) do not keep it
+    logDone(r,r.nextAction+' (Mail '+fmtDe(d)+')');r.nextAction='Antwort abwarten auf Mail vom '+fmtDe(d)+' ('+String(a.subject||'').slice(0,60)+')';
+    r.nextDate=addDays(d,14);r.nextSet=today();n++});
+  if(n)save();return n;
 }
 export function buildQueue(){
   const t=today();

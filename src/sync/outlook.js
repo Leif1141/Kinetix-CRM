@@ -159,5 +159,6 @@ export async function syncOutlookEmails(){
       }catch(e){}
     }
   }catch(e){console.warn('Outlook sync error:',e)}
+  try{const h=await import('../views/home.js');h.closeAnsweredPromises()}catch(e){console.warn('promises',e)} // Leif 28.11.2026
   return added;
 }
