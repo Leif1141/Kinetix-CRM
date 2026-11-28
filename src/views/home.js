@@ -76,11 +76,16 @@ export function buildQueue(){
     if(m)items.push({rec:r,kind:'deadmail',key:'deadmail_'+r.id,text:fixUml(dispName(r))+' (Dead) hat geschrieben: '+(m.subject||''),due:'',sort:'0z'+m.date});
   });
   const all=allRecs().filter(r=>!isIgnoredRec(r));
-  all.filter(r=>r.nextDate&&r.nextDate<=t&&!letterDoneStep(r)&&!isDeadRec(r)).forEach(r=>{
+  // one row per organisation (Leif 28.11.2026, Rogalla twice): a person's due step whose organisation is due too
+  // is folded into the organisation's row; differing text is kept after it, so nothing is lost
+  const dueNow=r=>r.nextDate&&r.nextDate<=t&&!letterDoneStep(r)&&!isDeadRec(r);
+  const folded={};all.forEach(r=>{if(r.kind!=='person'||!r.orgId||!dueNow(r))return;const o=findRec(r.orgId);if(!o||isIgnoredRec(o)||!dueNow(o))return;
+    const a=String(r.nextAction||'').trim();if(a&&!String(o.nextAction||'').toLowerCase().includes(a.slice(0,40).toLowerCase()))(folded[o.id]=folded[o.id]||[]).push(dispName(r)+': '+a);folded['p_'+r.id]=1});
+  all.filter(r=>dueNow(r)&&!folded['p_'+r.id]).forEach(r=>{
     const kind=isPromise(r)?'promise':(r.nextDate<t?'overdue':'due');
     const ans=answeredAfterStep(r);
     // answered by mail after the step was set: kept on Today, at the bottom, until Done or the next run
-    items.push({rec:r,kind,key:'due_'+r.id,text:r.nextAction||'follow up',due:r.nextDate,answered:ans,sort:(ans?'6':kind==='promise'?'0':'1')+r.nextDate});
+    items.push({rec:r,kind,key:'due_'+r.id,text:(r.nextAction||'follow up')+(folded[r.id]?' | '+folded[r.id].join(' | '):''),due:r.nextDate,answered:ans,sort:(ans?'6':kind==='promise'?'0':'1')+r.nextDate});
   });
   (S.companies||[]).filter(c=>!isIgnoredRec(c)&&cadDue(c)&&!(c.nextDate&&c.nextDate<=t&&!letterDoneStep(c))).forEach(c=>{
     const cd=cadenceOf(c);

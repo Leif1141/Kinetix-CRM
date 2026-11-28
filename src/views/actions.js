@@ -30,6 +30,8 @@ export function partnerFallback(r){
 export function completeAction(id,ev){
   if(ev)ev.stopPropagation();
   const r=findRec(id);if(!r)return;
+  // the same step copied onto a person of this organisation goes with it (Leif 28.11.2026, Rogalla)
+  if(r.kind!=='person'){const a=String(r.nextAction||'').toLowerCase();orgPeople(r).forEach(p=>{const b=String(p.nextAction||'').trim();if(p.nextDate&&b&&a.includes(b.slice(0,40).toLowerCase())){p.nextDate='';p.nextAction='';p.nextSet=''}})}
   logDone(r,r.nextAction);
   r.nextDate='';r.nextAction='';r.nextSet='';
   partnerFallback(r);
