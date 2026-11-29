@@ -422,7 +422,7 @@ export function wrapUpHtml(r){
   const stand=(r.lastSummary||'').trim()?'<div style="font-size:12px;margin-bottom:9px;padding:6px 8px;background:#F4F5F9;border-radius:4px"><b>Status'+(r.lastSummaryDate?' '+fmtD(r.lastSummaryDate):'')+':</b> '+esc(fixUml(r.lastSummary.trim()))+'</div>':'';
   if(!ts.length&&(stand||cals.length))return '<div class="pbox"><h4>Where we left things</h4>'+stand+calLine(cals)+elsewhereHtml(r)+'</div>';
   if(!ts.length){const e=elsewhereHtml(r);return e?'<div class="pbox"><h4>Where we left things</h4><div style="font-size:12px">No exchange with this person yet.</div>'+e+'</div>':''}
-  const newest=ts[0];
+  const newest=ts.find(t=>tType(t)!=='Note')||ts[0]; // a status note is not a message: the ball follows real mails and calls (29.11.2026)
   // "Kein offener Punkt: ..." is context, not a step of Leif's
   const open=(r.nextAction||'').trim()&&!/^kein offener punkt/i.test((r.nextAction||'').trim());
   const ball=(isCallTouch(newest)
