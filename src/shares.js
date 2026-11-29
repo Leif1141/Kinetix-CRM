@@ -120,3 +120,21 @@ export async function addShare(){
 // Mark an automatically found hand-over as only mentioned (Leif 29.11.2026)
 export function notGiven(cid,rid,ev){if(ev&&ev.stopPropagation)ev.stopPropagation();const c=findRec(cid);if(!c)return;
   c.notShared=(c.notShared||[]).filter(e=>e.recId!==rid).concat([{recId:rid,date:today(),note:'marked by hand'}]);_shareIdx=null;save();renderRecordPage();toast('Marked as not given')}
+
+// Mails with the partner a target runs via that name it (or its code name) belong on the target page too
+// (Leif 29.11.2026, Schmid & Wezel: Rettig's status mails of 16. to 28.11. sat only on Rettig).
+export function partnerMails(c){
+  const v=foldSearch(c&&c.channelVia||'');if(!v)return [];
+  const m=liveOnly(S.advisors||[]).find(a=>{const k=foldSearch(dispName(a)||'');return k.length>=4&&(v.startsWith(k)||v.includes(k))});if(!m)return [];
+  const tok=shareTokens(c);const short=tok.length?'':(foldSearch(normName(dispName(c)))||'').split(/[^a-z0-9]+/).find(w=>w.length>=3)||'';const txt=[c.notes,c.lastSummary,c.nextAction].concat(touchList(c).map(t=>t.subject||'')).join(' ');
+  const codes=[...new Set((txt.match(/Projekt\s+([A-ZÄÖÜ][a-zäöüß]{3,})/g)||[]).map(x=>foldSearch(x.split(/\s+/)[1])))];
+  const own=new Set(touchList(c).map(t=>(t.date||'').slice(0,10)+'|'+(t.subject||'')));
+  const seen=new Set(own),out=[];[m].concat((S.people||[]).filter(p=>p.orgId===m.id)).forEach(r=>touchList(r).forEach(t=>{
+    const key=(t.date||'').slice(0,10)+'|'+(t.subject||'');if(isSysNote(t)||seen.has(key))return;
+    const raw=(t.subject||'')+' '+(t.prev||'')+' '+(t.note||'');const hay=foldSearch(raw);
+    const ow=raw.split(/[^A-Za-zÄÖÜäöüß0-9]+/).filter(w=>w.length>1).map(w=>({f:foldSearch(w),u:/^[A-ZÄÖÜ]/.test(w)}));
+    const wl=hay.split(/[^a-z0-9]+/);
+    const hit=(tok.length&&(tok.phrase?wl.some((w,i)=>tok.every((k,j)=>wl[i+j]===k)):nameAt(ow,tok)))||(short&&ow.some(w=>w.u&&w.f===short))||codes.some(k=>wl.includes(k));
+    if(hit){seen.add(key);out.push(Object.assign({},t,{_rec:r}))}}));
+  return out.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+}

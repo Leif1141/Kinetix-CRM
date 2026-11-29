@@ -8,7 +8,7 @@ import {letterBox} from './pipeline.js';
 import {addrParts, setAddrPart} from '../addr.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
-import {shareHtml, sharedByRec} from '../shares.js';
+import {shareHtml, sharedByRec, partnerMails} from '../shares.js';
 import {logDone} from './actions.js';
 import {openPromises} from './home.js';
 
@@ -411,6 +411,11 @@ function calLine(c){
   const w=m?m[1].toLowerCase():'',what=!m?(t.dir==='out'?'invitation sent':'invitation'):/ablehn|declin/.test(w)?'declined':/absag|cancel/.test(w)?'cancelled':/vorbehalt|tentat/.test(w)?'tentative':/zeit|time/.test(w)?'new time proposed':/invit/.test(w)?'invitation':'accepted';
   return '<div style="font-size:12px;margin-bottom:9px"><b>Appointment:</b> '+linkWrap(t,esc(fixUml(subjOf(t).replace(CAL_RE,'')||'(no subject)')))+' &middot; '+what+' &middot; '+fmtD(t.date)+(c.length>1?' <span class="muted">('+c.length+' calendar mails)</span>':'')+'</div>';
 }
+function partnerHtml(r){
+  if(r.kind!=='target')return '';const ts=partnerMails(r).slice(0,6);if(!ts.length)return '';
+  return '<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--lgray)"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#595959">With '+esc(fixUml(r.channelVia||'the partner'))+' about this company</div>'+
+    ts.map(t=>'<div style="font-size:11px;margin-top:5px">'+fmtD(t.date)+' <span class="muted">'+(t.dir==='out'?'sent':'received')+'</span> <b>'+linkWrap(t,esc(fixUml(String(t.subject||'').slice(0,80))))+'</b>'+(t.prev?'<div class="tnote" style="margin-top:2px">'+esc(fixUml(cleanPrev(t.prev,300)).slice(0,300))+'</div>':'')+'</div>').join('')+'</div>';
+}
 export function wrapUpHtml(r){
   const all=convTouches(r); // newest first
   const cals=all.filter(isCalTouch),ts=all.filter(t=>!isCalTouch(t)&&!isAutoTouch(t));
@@ -433,7 +438,7 @@ export function wrapUpHtml(r){
     '<h4>Where we left things</h4>'+stand+calLine(cals)+
     '<div style="font-size:12px;font-weight:bold;margin-bottom:9px">'+ball+'</div>'+
     blk(ts[0])+blk(ts[1])+
-    (older.length?'<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--lgray)"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#595959">Earlier in this thread</div>'+older.map(t=>'<div style="font-size:11px;margin-top:5px">'+fmtD(t.date)+' <span class="muted">'+(isCallTouch(t)?srcLabel(t).toLowerCase():(t.dir==='out'?'sent':'received')+' &middot; '+esc(srcLabel(t)))+'</span> <b>'+linkWrap(t,esc(fixUml(subjOf(t))))+'</b>'+(t.prev?'<div class="tnote" style="margin-top:2px">'+esc(cut(fixUml(cleanPrev(t.prev,400)),400))+'</div>':'')+'</div>').join('')+'</div>':'')+elsewhereHtml(r)+
+    (older.length?'<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--lgray)"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#595959">Earlier in this thread</div>'+older.map(t=>'<div style="font-size:11px;margin-top:5px">'+fmtD(t.date)+' <span class="muted">'+(isCallTouch(t)?srcLabel(t).toLowerCase():(t.dir==='out'?'sent':'received')+' &middot; '+esc(srcLabel(t)))+'</span> <b>'+linkWrap(t,esc(fixUml(subjOf(t))))+'</b>'+(t.prev?'<div class="tnote" style="margin-top:2px">'+esc(cut(fixUml(cleanPrev(t.prev,400)),400))+'</div>':'')+'</div>').join('')+'</div>':'')+elsewhereHtml(r)+partnerHtml(r)+
     '</div>';
 }
 export function setTlPeriod(w){tlPeriod=w;drawTimeline(profRec)}
