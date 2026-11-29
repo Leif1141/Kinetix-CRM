@@ -22,7 +22,7 @@ export function partnerStats(a){
   const first=dates[0]||'', last=dates[dates.length-1]||'';
   const nm=foldSearch(dispName(a));
   const sourced=(S.companies||[]).filter(c=>{const via=foldSearch(c.channelVia||'');return via.length>2&&nm&&(via.includes(nm)||nm.includes(via))});
-  const given=sharedByRec(a);
+  const given=sharedByRec(a).filter(x=>!x.e.auto); // mentions are not hand-overs (Leif 29.11.2026)
   return {a,out,inn,tot:out+inn,first,last,age:first?daysAgo(first):0,sourced,given};
 }
 export function renderYield(){

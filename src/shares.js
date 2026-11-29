@@ -19,10 +19,17 @@ export function shareTokens(c){
   // ("connect", "armaturen", "automation") are not distinctive. A name without such a word ("METZ CONNECT",
   // "SN-Maschinenbau") only matches as the whole name in a row, so "Re: Connect" no longer counts as handing it over.
   const generic=new Set(['connect','systems','system','technology','technologies','solutions','engineering','international','holding','service','services','products','components','electronic','electronics','elektronik','maschinenbau','metall','kunststoff','kunststofftechnik','automation','energy','partner','partners','capital','management','consulting','industries','tools','werkzeug','antriebstechnik','verbindungstechnik','armaturen','pumpen','hydraulik','pneumatik','dichtungen','sensorik','messtechnik','steuerung','anlagenbau','handel','vertrieb','produktion','fertigung','robotik','geraete','gerate','service','form','werner']);
-  const all=base.split(/[^a-z0-9]+/).filter(w=>w&&!stop.has(w)),long=all.filter(w=>w.length>=5&&!generic.has(w));
-  if(long.length)return long;
+  // (Leif 29.11.2026, KLEINER: "ein kleiner Kreis" counted as handing the name to Bühler and Mayland) the distinctive
+  // words must stand together as the name; a one-word name also needs a capital letter or its legal form next to it
+  const all=base.split(/[^a-z0-9]+/).filter(w=>w&&!stop.has(w)),long=all.filter(w=>w.length>=3&&!generic.has(w)&&!/^\d+$/.test(w));
+  if(long.some(w=>w.length>=5))return long;
   const ph=all.filter(w=>w.length>=2);if(ph.length<2)return [];ph.phrase=true;return ph;
 }
+const LEGAL=new Set(['gmbh','ag','kg','se','ohg','mbh','co','kgaa','ug','gbr']);
+const tokHit=(w,k)=>w===k||(k.length>=6&&w.length<=k.length+2&&w.startsWith(k));
+// the name's words in a row; one word alone counts only capitalised or followed by its legal form
+function nameAt(ow,tok){for(let i=0;i<ow.length;i++){if(!tok.every((k,j)=>ow[i+j]&&tokHit(ow[i+j].f,k)))continue;
+  if(tok.length>1||(ow[i].u&&(tok[0].length>=5||LEGAL.has((ow[i+1]||{}).f))))return true}return false}
 export let _shareIdx=null;
 export function invalidateShares(){_shareIdx=null}
 export function shareIndex(){
@@ -32,18 +39,23 @@ export function shareIndex(){
   // archived records are internal or parked; they are not a third party holding the name
   liveOnly([...(S.advisors||[]),...(S.people||[])]).forEach(r=>{
     touchList(r).filter(t=>!isSysNote(t)&&t.dir==='out').forEach(t=>{
-      const hay=foldSearch((t.subject||'')+' '+(t.prev||'')+' '+(t.note||''));
+      const raw=(t.subject||'')+' '+(t.prev||'')+' '+(t.note||'');const hay=foldSearch(raw);
       if(!hay)return;
+      const ow=raw.split(/[^A-Za-zÄÖÜäöüß0-9]+/).filter(w=>w.length>1).map(w=>({f:foldSearch(w),u:/^[A-ZÄÖÜ]/.test(w)}));
       // whole words only (Leif 15.11.2026): "permanente" is not perma-tec
       // a token of 6+ letters also matches with up to two letters more ("werkstoff" in "werkstoffe")
       const wl=hay.split(/[^a-z0-9]+/),words=new Set(wl);
       const hit=k=>words.has(k)||(k.length>=6&&wl.some(w=>w.length<=k.length+2&&w.startsWith(k)));
       cos.forEach(x=>{
-        if(x.tok.phrase?!wl.some((w,i)=>x.tok.every((k,j)=>wl[i+j]===k)):!x.tok.every(hit))return;
+        if(x.tok.phrase?!wl.some((w,i)=>x.tok.every((k,j)=>wl[i+j]===k)):!nameAt(ow,x.tok))return;
         (idx[x.c.id]=idx[x.c.id]||[]).push({recId:r.id,date:(t.date||'').slice(0,10),subject:t.subject||'',auto:true,link:t.link||''});
       });
     });
   });
+  // the partner a target runs through (channelVia) holds the name (Leif 29.11.2026)
+  const advs=liveOnly(S.advisors||[]).map(a=>({a,k:foldSearch(dispName(a)||'')})).filter(x=>x.k.length>=4);
+  (S.companies||[]).forEach(c=>{const v=foldSearch(c.channelVia||'');if(!v)return;const m=advs.find(x=>v.startsWith(x.k)||v.includes(x.k));
+    if(m)(idx[c.id]=idx[c.id]||[]).push({recId:m.a.id,date:((c.stageLog||[]).find(l=>l.stage==='Contacted')||{}).date||'',subject:'runs via '+c.channelVia,auto:false,cv:true})});
   // fold in anything recorded by hand on the company
   (S.companies||[]).forEach(c=>(c.sharedWith||[]).forEach(e=>{
     (idx[c.id]=idx[c.id]||[]).push({recId:e.recId,date:e.date||'',subject:e.note||'recorded by hand',auto:false});
@@ -57,15 +69,17 @@ export function shareIndex(){
       const key=orgKey(e.recId),b=best[key],via=(b&&b.via)||[];
       if(key!==e.recId&&!via.includes(e.recId))via.push(e.recId);
       const n=(!b||(e.date&&(!b.date||e.date<b.date)))?Object.assign({},e,{recId:key}):b;
-      n.via=via;if(b&&b.link&&!n.link)n.link=b.link;if(b&&!b.auto)n.auto=false;best[key]=n;
+      n.via=via;if(b&&b.link&&!n.link)n.link=b.link;if((b&&!b.auto)||!e.auto)n.auto=false;if((b&&b.cv)||e.cv)n.cv=true;if(!e.auto&&e.subject&&n.auto===false&&n!==e&&!(b&&!b.auto))n.subject=e.subject;best[key]=n;
     });
     // a name only mentioned to a partner is not a hand-over (Leif 29.11.2026, Böhmer to Rettig): notShared on the target
     const no=new Set(((findRec(k)||{}).notShared||[]).map(e=>e.recId));
-    idx[k]=Object.values(best).filter(e=>!(e.auto&&no.has(e.recId))).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    idx[k]=Object.values(best).filter(e=>!((e.auto||e.cv)&&no.has(e.recId))).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   });
   _shareIdx=idx;return idx;
 }
 export function sharesFor(c){return shareIndex()[c.id]||[]}
+// given = the partner it runs via, or recorded by Leif or a run; a plain mention in a mail is only 'mentioned' (Leif 29.11.2026)
+export function givenFor(c){return sharesFor(c).filter(e=>!e.auto)}
 export function sharedByRec(r){
   const out=[];const idx=shareIndex();
   (S.companies||[]).forEach(c=>{const e=(idx[c.id]||[]).find(x=>x.recId===r.id||(x.via||[]).includes(r.id));if(e)out.push({c,e})});
@@ -73,17 +87,18 @@ export function sharedByRec(r){
 }
 export function shareHtml(rec){
   if(rec.kind==='target'){
-    const sh=sharesFor(rec);
-    if(!sh.length)return '<div class="muted" style="font-size:11px">Not shared with anyone yet.</div>';
-    const warn=sh.length>1?'<div style="font-size:11px;margin-bottom:4px"><b>'+sh.length+' parties have this name.</b> Check before you promise exclusivity.</div>':'';
-    return warn+sh.map(e=>{
+    const all=sharesFor(rec),sh=all.filter(e=>!e.auto),ment=all.filter(e=>e.auto);
+    if(!all.length)return '<div class="muted" style="font-size:11px">Not shared with anyone yet.</div>';
+    const warn=sh.length>1?'<div style="font-size:11px;margin-bottom:4px"><b>'+sh.length+' parties have this name.</b> Check before you promise exclusivity.</div>':(sh.length?'':'<div class="muted" style="font-size:11px">Not given to anyone.</div>');
+    const row=e=>{
       const r=findRec(e.recId);
-      return '<div style="font-size:11px;margin-bottom:2px">'+(e.date?'<span class="muted">'+fmtD(e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+e.recId+'|$e">'+esc(fixUml(r?dispName(r):e.recId))+'</b>'+((e.via||[]).length?' ('+e.via.map(id=>{const p=findRec(id);return p?esc(fixUml(dispName(p))):''}).filter(Boolean).join(', ')+')':'')+(e.auto?' <button class="sm" title="Only mentioned, not handed over" data-click="notGiven|'+rec.id+'|'+e.recId+'|$e">not given</button>':' <span class="chip">by hand</span>')+(e.subject?' <span class="muted">'+esc(fixUml(e.subject.slice(0,70)))+'</span>':'')+'</div>';
-    }).join('');
+      return '<div style="font-size:11px;margin-bottom:2px">'+(e.date?'<span class="muted">'+fmtD(e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+e.recId+'|$e">'+esc(fixUml(r?dispName(r):e.recId))+'</b>'+((e.via||[]).length?' ('+e.via.map(id=>{const p=findRec(id);return p?esc(fixUml(dispName(p))):''}).filter(Boolean).join(', ')+')':'')+(e.auto?' <button class="sm" title="Only mentioned, not handed over" data-click="notGiven|'+rec.id+'|'+e.recId+'|$e">not given</button>':(e.cv?' <span class="chip">runs via</span>':' <span class="chip">given</span>'))+(e.subject?' <span class="muted">'+esc(fixUml(e.subject.slice(0,70)))+'</span>':'')+'</div>';
+    };
+    return warn+sh.map(row).join('')+(ment.length?'<details style="margin-top:4px"><summary class="muted" style="font-size:11px;cursor:pointer">Mentioned in mails, not recorded as given ('+ment.length+')</summary>'+ment.map(row).join('')+'</details>':'');
   }
-  const names=sharedByRec(rec);
+  const names=sharedByRec(rec).filter(x=>!x.e.auto);
   if(!names.length)return '<div class="muted" style="font-size:11px">You have not given them any names yet.</div>';
-  return names.map(x=>'<div style="font-size:11px;margin-bottom:2px">'+(x.e.date?'<span class="muted">'+fmtD(x.e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+x.c.id+'|$e">'+esc(fixUml(dispName(x.c)))+'</b> <span class="muted">'+esc(x.c.stage||'')+'</span>'+(sharesFor(x.c).length>1?' <span class="chip" style="background:#C6943E;color:#fff">also with '+(sharesFor(x.c).length-1)+'</span>':'')+'</div>').join('');
+  return names.map(x=>'<div style="font-size:11px;margin-bottom:2px">'+(x.e.date?'<span class="muted">'+fmtD(x.e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+x.c.id+'|$e">'+esc(fixUml(dispName(x.c)))+'</b> <span class="muted">'+esc(x.c.stage||'')+'</span>'+(givenFor(x.c).length>1?' <span class="chip" style="background:#C6943E;color:#fff">also with '+(givenFor(x.c).length-1)+'</span>':'')+'</div>').join('');
 }
 export async function addShare(){
   const rec=profRec;if(!rec||rec.kind!=='target')return;
