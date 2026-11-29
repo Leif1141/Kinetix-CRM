@@ -59,7 +59,9 @@ export function shareIndex(){
       const n=(!b||(e.date&&(!b.date||e.date<b.date)))?Object.assign({},e,{recId:key}):b;
       n.via=via;if(b&&b.link&&!n.link)n.link=b.link;if(b&&!b.auto)n.auto=false;best[key]=n;
     });
-    idx[k]=Object.values(best).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    // a name only mentioned to a partner is not a hand-over (Leif 29.11.2026, Böhmer to Rettig): notShared on the target
+    const no=new Set(((findRec(k)||{}).notShared||[]).map(e=>e.recId));
+    idx[k]=Object.values(best).filter(e=>!(e.auto&&no.has(e.recId))).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   });
   _shareIdx=idx;return idx;
 }
@@ -76,7 +78,7 @@ export function shareHtml(rec){
     const warn=sh.length>1?'<div style="font-size:11px;margin-bottom:4px"><b>'+sh.length+' parties have this name.</b> Check before you promise exclusivity.</div>':'';
     return warn+sh.map(e=>{
       const r=findRec(e.recId);
-      return '<div style="font-size:11px;margin-bottom:2px">'+(e.date?'<span class="muted">'+fmtD(e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+e.recId+'|$e">'+esc(fixUml(r?dispName(r):e.recId))+'</b>'+((e.via||[]).length?' ('+e.via.map(id=>{const p=findRec(id);return p?esc(fixUml(dispName(p))):''}).filter(Boolean).join(', ')+')':'')+(e.auto?'':' <span class="chip">by hand</span>')+(e.subject?' <span class="muted">'+esc(fixUml(e.subject.slice(0,70)))+'</span>':'')+'</div>';
+      return '<div style="font-size:11px;margin-bottom:2px">'+(e.date?'<span class="muted">'+fmtD(e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+e.recId+'|$e">'+esc(fixUml(r?dispName(r):e.recId))+'</b>'+((e.via||[]).length?' ('+e.via.map(id=>{const p=findRec(id);return p?esc(fixUml(dispName(p))):''}).filter(Boolean).join(', ')+')':'')+(e.auto?' <button class="sm" title="Only mentioned, not handed over" data-click="notGiven|'+rec.id+'|'+e.recId+'|$e">not given</button>':' <span class="chip">by hand</span>')+(e.subject?' <span class="muted">'+esc(fixUml(e.subject.slice(0,70)))+'</span>':'')+'</div>';
     }).join('');
   }
   const names=sharedByRec(rec);
@@ -99,3 +101,7 @@ export async function addShare(){
   rec.sharedWith.push({recId:pick.id,date:d,note:'recorded by hand'});
   _shareIdx=null;save();renderRecordPage();
 }
+
+// Mark an automatically found hand-over as only mentioned (Leif 29.11.2026)
+export function notGiven(cid,rid,ev){if(ev&&ev.stopPropagation)ev.stopPropagation();const c=findRec(cid);if(!c)return;
+  c.notShared=(c.notShared||[]).filter(e=>e.recId!==rid).concat([{recId:rid,date:today(),note:'marked by hand'}]);_shareIdx=null;save();renderRecordPage();toast('Marked as not given')}
