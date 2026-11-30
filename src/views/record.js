@@ -166,6 +166,9 @@ function givesNames(r){
 }
 // Companies to raise with an expert or multiplier (Leif 28.11.2026, Führlbeck): written by the run from MASTER Scoring
 // as relevantCos [{n,f,row,v,sl}] (name, file, row, verdict, shortlist status). Names never leave the CRM without Leif.
+// Call brief box, filled from callbrief.js on demand (Leif 30.11.2026)
+function briefSlot(r){const has=x=>(x&&x.callBriefs||[]).length;const o=r.kind==='person'&&r.orgId?findRec(r.orgId):null;if(!has(r)&&!has(o))return '';
+  setTimeout(()=>import('./callbrief.js').then(m=>m.fillBrief(r)).catch(e=>console.warn('brief',e)),0);return '<div class="pbox" id="callBrief" style="border-left:3px solid #2E3C65"></div>'}
 function relevantHtml(r){
   const cs=(r.kind==='target'?[]:r.relevantCos)||[];if(!cs.length)return '';
   const td=x=>'<td style="padding:2px 8px 2px 0">'+x+'</td>';
@@ -189,6 +192,7 @@ export function renderRecordPage(){
     +'<div class="pbox"><h4>Files <button class="sm" data-click="addLink">+ Link</button></h4>'+filesHtml(r)+'</div>'
     // Deal maths removed (Leif 16.11.2026)
     +'</div><div class="rec-r">'
+    +briefSlot(r)
     +promisesHtml(r)
     +wrapUpHtml(r)
     +relevantHtml(r)
