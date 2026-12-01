@@ -242,7 +242,8 @@ export function renderLocations(){
       const ang=2*Math.PI*i/Math.max(n,1);
       const off=n>1?0.012:0;
       const [lbl,col]=gr.cat;
-      const pr=gr.pin||(gr.office?{}:gr.rec);const ex=addrLL(pr); // an office pin never takes the head-office addressconst pos=ex?ex:[g[0]+off*Math.sin(ang),g[1]+off*Math.cos(ang)];
+      const pr=gr.pin||(gr.office?{}:gr.rec);const ex=addrLL(pr); // an office pin never takes the head-office address
+      const pos=ex?ex:[g[0]+off*Math.sin(ang),g[1]+off*Math.cos(ang)];
       const m=L.circleMarker(pos,{radius:ex?7:8,color:ex?'#000':'#fff',weight:1.5,fillColor:col,fillOpacity:0.92}).addTo(locLayer);
       locPins.push({m,gr,city:c});
       const ppl=gr.people.map(p=>fixUml(p.name)).join(', ')||fixUml(gr.contact||'');
@@ -264,8 +265,9 @@ export function renderLocations(){
   try{renderClusters()}catch(e){}
   renderInView();
   // Always frame Germany. Foreign records are listed under Abroad, they do not widen the map.
-  if(!locMap._fitted){try{locMap.fitBounds([[47.3,5.9],[55.1,15.0]],{padding:[10,10]});locMap._fitted=1}catch(e){}}
-  setTimeout(()=>locMap.invalidateSize(),120);
+  // framed once the map has a real size (a hidden tab has none, which left the whole of Europe in view)
+  const frame=()=>{locMap.invalidateSize();if(!locMap._fitted&&locMap.getSize().x>0){locMap.fitBounds([[47.3,5.9],[55.1,15.0]],{padding:[10,10]});locMap._fitted=1;renderInView()}};
+  try{frame()}catch(e){}setTimeout(()=>{try{frame()}catch(e){}},120);
 }
 let _geoRun=false;
 export async function geocodeMissing(quiet){
@@ -298,7 +300,7 @@ export async function geocodeMissing(quiet){
 }
 export function nearbyFor(city){const el=document.getElementById('locNear');if(el)el.value=city;nearbyBriefing()}
 // Below the map, like places on Google Maps: once zoomed in, every firm and contact whose pin is in view (Leif 22.11.2026).
-const IN_VIEW_ZOOM=9,IN_VIEW_MAX=150;
+const IN_VIEW_ZOOM=0,IN_VIEW_MAX=150; // listed from the first view on Germany (Leif 01.12.2026)
 export function renderInView(){
   const el=document.getElementById('locInView');if(!el||!locMap)return;
   if(locMap.getZoom()<IN_VIEW_ZOOM){el.innerHTML='<p class="muted" style="padding:8px 12px;margin:0">Zoom in on a region to list who is in view.</p>';return}
