@@ -106,11 +106,11 @@ export function copyBriefing(){
 export function renderClusters(){
   const box=document.getElementById('locClusters'); if(!box)return;
   const km=+((document.getElementById('locKm')||{}).value)||75;
-  const tg=allRecs().filter(r=>r.kind==='target'&&r.stage!=='Dead'&&cityLL(recCity(r)));
+  const tg=allRecs().filter(r=>r.kind==='target'&&!offTarget(r)&&cityLL(recCity(r)));
   const seen={},rows=[];
   tg.forEach(r=>{const c=recCity(r); if(seen[c])return; seen[c]=1;
     const near=nearRecords(c,km)||[];
-    const t=near.filter(x=>x.r.kind==='target'&&x.r.stage!=='Dead');
+    const t=near.filter(x=>x.r.kind==='target'&&!offTarget(x.r));
     const a=near.filter(x=>x.r.kind!=='target');
     if(t.length>=3)rows.push({c,t,a});
   });
@@ -145,6 +145,8 @@ export function effCity(r){
 }
 // One group per firm: a real org record with its people folded in, or the people who share a firm text, or a lone person.
 // Each group: {key, rec (org or lead person), org, name, city, cat:[label,colour], contact, people:[person records]}
+// Targets on hold or dead leave the map and its lists; they come back once the stage changes (Leif 01.12.2026).
+const offTarget=o=>!!(o&&o.kind==='target'&&(['On hold','Dead'].includes(o.stage)||['On hold','Dead'].includes(o.status)));
 export function locGroups(kindFilter){
   const groups={},order=[];
   const add=(key,g)=>{if(!groups[key]){groups[key]=g;order.push(key)}return groups[key]};
@@ -152,12 +154,14 @@ export function locGroups(kindFilter){
   const wantPerson=!kindFilter||kindFilter==='person';
   if(wantOrg)allOrgs().forEach(o=>{
     if(kindFilter&&o.kind!==kindFilter)return;
+    if(offTarget(o))return;
     const c=effCity(o);if(!c)return;
     add('o:'+o.id,{key:'o:'+o.id,rec:o,org:o,name:dispName(o),city:c,cat:locParty(o),contact:primaryName(o),people:[]});
   });
   liveOnly(S.people||[]).forEach(p=>{
     const pc=recCity(p);
     const o=personOrg(p);
+    if(offTarget(o))return;
     if(o&&wantOrg&&(!kindFilter||o.kind===kindFilter)){
       const oc=effCity(o);if(!pc&&!oc)return;
       // a person in another city than the organisation is its own pin there: "who do I meet in Frankfurt" finds them
