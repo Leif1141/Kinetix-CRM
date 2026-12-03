@@ -61,7 +61,11 @@ export function rowLabel(r){
 }
 // The primary person of an organisation (Leif 03.11.2026, phase 3 part A): the linked person named by primaryId,
 // else the first linked person. Contact text from before the move to person records is still read as a fallback.
-export function primaryOf(o){if(!o||o.kind==='person')return null;const ppl=orgPeople(o);return (o.primaryId&&ppl.find(p=>p.id===o.primaryId))||ppl[0]||null}
+export function primaryOf(o){if(!o||o.kind==='person')return null;const ppl=orgPeople(o),set=o.primaryId&&ppl.find(p=>p.id===o.primaryId);
+  if(o.kind==='target'||o.primaryHand||ppl.length<2)return set||ppl[0]||null; // a target's main contact is its owner
+  // advisers and other organisations: the person Leif is in contact with, newest contact first (Leif 03.12.2026, Clairfield)
+  const lt=p=>((touchList(p).find(t=>tType(t)!=='Note')||{}).date||'');
+  if(set&&lt(set))return set;let best=null,bd='';ppl.forEach(p=>{const d=lt(p);if(d>bd){bd=d;best=p}});return best||set||ppl[0]||null}
 export function primaryName(o){if(!o)return '';const p=primaryOf(o);return (p&&p.name)||o.contact||''}
 // How a contact came about (Kontaktherstellung): the person's own entry, else the entry on their organisation.
 export function introOf(r){if(!r)return '';const own=(r.networkPath||r.introPath||'').trim();if(own||r.kind!=='person')return own;const o=r.orgId?findRec(r.orgId):null;return o?((o.networkPath||o.introPath||o.channelVia||'').trim()):''} // channelVia: how the firm came in (Leif 12.11.2026, IHK-Inserat)

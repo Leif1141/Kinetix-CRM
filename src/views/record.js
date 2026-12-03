@@ -461,7 +461,7 @@ export async function deleteRec(){
 // The primary person is a link (primaryId); nothing is copied onto the organisation.
 export function setPrimary(recId,personId){
   const r=findRec(recId),p=findRec(personId);if(!r||!p)return;
-  r.primaryId=p.id;if(p.orgId!==r.id)p.orgId=r.id;
+  r.primaryId=p.id;r.primaryHand=true;if(p.orgId!==r.id)p.orgId=r.id; // chosen by hand: wins over the contact rule
   save();renderAll();if(profRec)renderRecordPage();toast(fixUml(p.name)+' is now primary');
 }
 export function peopleBoxHtml(rec,ppl){

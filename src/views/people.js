@@ -1,4 +1,4 @@
-import {GRP_DEF, S, allOrgs, dispName, grpOf, introOf, introducedBy, lastTouch, personOrg, resetIntroIndex, tType} from '../state.js';
+import {GRP_DEF, S, allOrgs, dispName, grpOf, introOf, introducedBy, lastTouch, personOrg, primaryOf, resetIntroIndex, tType} from '../state.js';
 import {esc, fmtAgo, normName, wordHit} from '../util.js';
 import {starHtml, dueChip} from './ui.js';
 
@@ -123,7 +123,7 @@ export function renderPeople(){
   const introCell=p=>{const via=introOf(p),gave=p.__org?[]:introducedBy(p);return (via?'<div class="sub" title="'+esc(via)+'">'+esc(via.length>90?via.slice(0,87)+' ...':via)+'</div>':'')+(gave.length?'<div class="sub"><b>Introduced:</b> '+gave.map(r=>'<span data-click="!openRec|'+r.id+'|$e" style="cursor:pointer;text-decoration:underline dotted">'+esc(dispName(r))+'</span>').join(', ')+'</div>':'')};
   // the firm's next step shows on its main contact when the person has none of their own (Leif 12.11.2026, Syntra)
   const firmStep=p=>{if(p.__org||p.nextAction)return null;const o=personOrg(p);if(!o||!o.nextAction)return null;
-    const ppl=(S.people||[]).filter(x=>x.orgId===o.id);return (o.primaryId===p.id||(!o.primaryId&&ppl.length===1&&ppl[0]===p))?o:null};
+    return primaryOf(o)===p?o:null};
   const nextCell=p=>{if(p.nextAction)return '<div class="nx">'+esc(p.nextAction)+'</div>'+(p.nextDate?dueChip(p.nextDate):'');
     const o=firmStep(p);return o?'<div class="nx" title="Next step of '+esc(dispName(o))+'">'+esc(o.nextAction)+'</div><div class="sub">'+(o.nextDate?dueChip(o.nextDate)+' ':'')+'(firm)</div>':''};
   const chip=p=>{const g=GRP_DEF.find(x=>x.k===personGrp(p))||GRP_DEF[5];return '<span class="gchip" style="background:'+g.c+'">'+(g.s||g.t)+'</span>'};
