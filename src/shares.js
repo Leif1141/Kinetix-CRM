@@ -7,20 +7,14 @@ import {searchHay} from './views/search.js';
 
 
 
-// ═══════════════════════════════════════════════════════════════
 // NAME SHARING  -  which targets have I put in front of whom
 // Avoids double-dipping: two advisors working the same name.
-// ═══════════════════════════════════════════════════════════════
 export function shareTokens(c){
   // distinctive tokens of a company name, legal forms stripped, umlaut-blind
   const base=foldSearch(normName(dispName(c)));
   const stop=new Set(['und','the','group','gruppe','deutschland','germany','technik','industrie','werke','sohn','sohne','co','gmbh','kg','ag','mbh','und','der','die','das','fur','for','von']);
-  // (Leif 28.11.2026, METZ CONNECT) a name is matched by its distinctive words of 5+ letters; everyday words
-  // ("connect", "armaturen", "automation") are not distinctive. A name without such a word ("METZ CONNECT",
-  // "SN-Maschinenbau") only matches as the whole name in a row, so "Re: Connect" no longer counts as handing it over.
+  // distinctive words of 5+ letters, standing together as the name (Leif 28./29.11.2026, METZ CONNECT, KLEINER)
   const generic=new Set(['connect','systems','system','technology','technologies','solutions','engineering','international','holding','service','services','products','components','electronic','electronics','elektronik','maschinenbau','metall','kunststoff','kunststofftechnik','automation','energy','partner','partners','capital','management','consulting','industries','tools','werkzeug','antriebstechnik','verbindungstechnik','armaturen','pumpen','hydraulik','pneumatik','dichtungen','sensorik','messtechnik','steuerung','anlagenbau','handel','vertrieb','produktion','fertigung','robotik','geraete','gerate','service','form','werner']);
-  // (Leif 29.11.2026, KLEINER: "ein kleiner Kreis" counted as handing the name to Bühler and Mayland) the distinctive
-  // words must stand together as the name; a one-word name also needs a capital letter or its legal form next to it
   const all=base.split(/[^a-z0-9]+/).filter(w=>w&&!stop.has(w)),long=all.filter(w=>w.length>=3&&!generic.has(w)&&!/^\d+$/.test(w));
   if(long.some(w=>w.length>=5))return long;
   const ph=all.filter(w=>w.length>=2);if(ph.length<2)return [];ph.phrase=true;return ph;
@@ -55,13 +49,12 @@ export function shareIndex(){
   // the partner a target runs through (channelVia) holds the name (Leif 29.11.2026)
   const advs=liveOnly(S.advisors||[]).map(a=>({a,k:foldSearch(dispName(a)||'')})).filter(x=>x.k.length>=4);
   (S.companies||[]).forEach(c=>{const v=foldSearch(c.channelVia||'');if(!v)return;const m=advs.find(x=>v.startsWith(x.k)||v.includes(x.k));
-    if(m)(idx[c.id]=idx[c.id]||[]).push({recId:m.a.id,date:((c.stageLog||[]).find(l=>l.stage==='Contacted')||{}).date||'',subject:'runs via '+c.channelVia,auto:false,cv:true})});
+    if(m)(idx[c.id]=idx[c.id]||[]).push({recId:m.a.id,date:((c.stageLog||[]).find(l=>l.stage==='Contacted')||{}).date||'',subject:(cameFrom(c)?'brought in by ':'runs via ')+c.channelVia,auto:false,cv:true,inb:cameFrom(c)})});
   // fold in anything recorded by hand on the company
   (S.companies||[]).forEach(c=>(c.sharedWith||[]).forEach(e=>{
     (idx[c.id]=idx[c.id]||[]).push({recId:e.recId,date:e.date||'',subject:e.note||'recorded by hand',auto:false});
   }));
-  // one row per organisation, earliest date wins (Leif 16.11.2026): a person with an organisation counts as that
-  // organisation and is named in brackets; a person without one counts on their own
+  // one row per organisation, earliest date wins; its people in brackets (Leif 16.11.2026)
   const orgKey=id=>{const r=findRec(id);return r&&r.kind==='person'&&r.orgId&&findRec(r.orgId)?r.orgId:id};
   Object.keys(idx).forEach(k=>{
     const best={};
@@ -69,7 +62,7 @@ export function shareIndex(){
       const key=orgKey(e.recId),b=best[key],via=(b&&b.via)||[];
       if(key!==e.recId&&!via.includes(e.recId))via.push(e.recId);
       const n=(!b||(e.date&&(!b.date||e.date<b.date)))?Object.assign({},e,{recId:key}):b;
-      n.via=via;if(b&&b.link&&!n.link)n.link=b.link;if((b&&!b.auto)||!e.auto)n.auto=false;if((b&&b.cv)||e.cv)n.cv=true;if(!e.auto&&e.subject&&n.auto===false&&n!==e&&!(b&&!b.auto))n.subject=e.subject;best[key]=n;
+      n.via=via;if(b&&b.link&&!n.link)n.link=b.link;if((b&&!b.auto)||!e.auto)n.auto=false;if((b&&b.cv)||e.cv)n.cv=true;n.inb=!!(((b&&b.inb)||e.inb)&&!((b&&!b.auto&&!b.cv)||(!e.auto&&!e.cv)));if(!e.auto&&e.subject&&n.auto===false&&n!==e&&!(b&&!b.auto))n.subject=e.subject;best[key]=n;
     });
     // a name only mentioned to a partner is not a hand-over (Leif 29.11.2026, Böhmer to Rettig): notShared on the target
     const no=new Set(((findRec(k)||{}).notShared||[]).map(e=>e.recId));
@@ -77,9 +70,16 @@ export function shareIndex(){
   });
   _shareIdx=idx;return idx;
 }
+// a deal the partner brought in is not a name given to them (Leif 03.12.2026, Möhling)
+export function cameFrom(c){
+  if(!c||!c.channelVia)return false;if(c.channelDir)return c.channelDir==='in';
+  if(c.channel==='Partner letter'||c.channel==='Trade fair')return false;
+  const f=(c.stageLog||[]).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''))[0];
+  return /^proje[ck]t/i.test(c.name||'')||!!(f&&['Replied','Meeting','NDA','LOI','Diligence'].includes(f.stage))||/vorgestellt von|vorgeschlagen von|introduced by/i.test(String(c.notes||'').slice(0,300));
+}
 export function sharesFor(c){return shareIndex()[c.id]||[]}
 // given = the partner it runs via, or recorded by Leif or a run; a plain mention in a mail is only 'mentioned' (Leif 29.11.2026)
-export function givenFor(c){return sharesFor(c).filter(e=>!e.auto)}
+export function givenFor(c){return sharesFor(c).filter(e=>!e.auto&&!e.inb)}
 export function sharedByRec(r){
   const out=[];const idx=shareIndex();
   (S.companies||[]).forEach(c=>{const e=(idx[c.id]||[]).find(x=>x.recId===r.id||(x.via||[]).includes(r.id));if(e)out.push({c,e})});
@@ -87,18 +87,20 @@ export function sharedByRec(r){
 }
 export function shareHtml(rec){
   if(rec.kind==='target'){
-    const all=sharesFor(rec),sh=all.filter(e=>!e.auto),ment=all.filter(e=>e.auto);
+    const all=sharesFor(rec),sh=all.filter(e=>!e.auto&&!e.inb),ment=all.filter(e=>e.auto),inb=all.filter(e=>e.inb);
     if(!all.length)return '<div class="muted" style="font-size:11px">Not shared with anyone yet.</div>';
-    const warn=sh.length>1?'<div style="font-size:11px;margin-bottom:4px"><b>'+sh.length+' parties have this name.</b> Check before you promise exclusivity.</div>':(sh.length?'':'<div class="muted" style="font-size:11px">Not given to anyone.</div>');
+    const warn=sh.length>1?'<div style="font-size:11px;margin-bottom:4px"><b>'+sh.length+' parties have this name.</b> Check before you promise exclusivity.</div>':(sh.length?'':'<div class="muted" style="font-size:11px">'+(inb.length?'Not given to anyone else.':'Not given to anyone.')+'</div>');
     const row=e=>{
       const r=findRec(e.recId);
-      return '<div style="font-size:11px;margin-bottom:2px">'+(e.date?'<span class="muted">'+fmtD(e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+e.recId+'|$e">'+esc(fixUml(r?dispName(r):e.recId))+'</b>'+((e.via||[]).length?' ('+e.via.map(id=>{const p=findRec(id);return p?esc(fixUml(dispName(p))):''}).filter(Boolean).join(', ')+')':'')+(e.auto?' <button class="sm" title="Only mentioned, not handed over" data-click="notGiven|'+rec.id+'|'+e.recId+'|$e">not given</button>':(e.cv?' <span class="chip">runs via</span>':' <span class="chip">given</span>'))+(e.subject?' <span class="muted">'+esc(fixUml(e.subject.slice(0,70)))+'</span>':'')+'</div>';
+      return '<div style="font-size:11px;margin-bottom:2px">'+(e.date?'<span class="muted">'+fmtD(e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+e.recId+'|$e">'+esc(fixUml(r?dispName(r):e.recId))+'</b>'+((e.via||[]).length?' ('+e.via.map(id=>{const p=findRec(id);return p?esc(fixUml(dispName(p))):''}).filter(Boolean).join(', ')+')':'')+(e.auto?' <button class="sm" title="Only mentioned, not handed over" data-click="notGiven|'+rec.id+'|'+e.recId+'|$e">not given</button>':(e.inb?' <span class="chip">brought it to you</span>':e.cv?' <span class="chip">runs via</span>':' <span class="chip">given</span>'))+(e.subject?' <span class="muted">'+esc(fixUml(e.subject.slice(0,70)))+'</span>':'')+'</div>';
     };
-    return warn+sh.map(row).join('')+(ment.length?'<details style="margin-top:4px"><summary class="muted" style="font-size:11px;cursor:pointer">Mentioned in mails, not recorded as given ('+ment.length+')</summary>'+ment.map(row).join('')+'</details>':'');
+    return inb.map(row).join('')+warn+sh.map(row).join('')+(ment.length?'<details style="margin-top:4px"><summary class="muted" style="font-size:11px;cursor:pointer">Mentioned in mails, not recorded as given ('+ment.length+')</summary>'+ment.map(row).join('')+'</details>':'');
   }
-  const names=sharedByRec(rec).filter(x=>!x.e.auto);
-  if(!names.length)return '<div class="muted" style="font-size:11px">You have not given them any names yet.</div>';
-  return names.map(x=>'<div style="font-size:11px;margin-bottom:2px">'+(x.e.date?'<span class="muted">'+fmtD(x.e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+x.c.id+'|$e">'+esc(fixUml(dispName(x.c)))+'</b> <span class="muted">'+esc(x.c.stage||'')+'</span>'+(givenFor(x.c).length>1?' <span class="chip" style="background:#C6943E;color:#fff">also with '+(givenFor(x.c).length-1)+'</span>':'')+'</div>').join('');
+  const all=sharedByRec(rec).filter(x=>!x.e.auto),names=all.filter(x=>!x.e.inb),brought=all.filter(x=>x.e.inb);
+  const line=x=>'<div style="font-size:11px;margin-bottom:2px">'+(x.e.date?'<span class="muted">'+fmtD(x.e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+x.c.id+'|$e">'+esc(fixUml(dispName(x.c)))+'</b> <span class="muted">'+esc(x.c.stage||'')+'</span></div>';
+  const br=brought.length?'<div style="font-size:11px;margin-top:8px;font-weight:700">They brought you</div>'+brought.map(line).join(''):'';
+  if(!names.length)return '<div class="muted" style="font-size:11px">You have not given them any names yet.</div>'+br;
+  return names.map(x=>'<div style="font-size:11px;margin-bottom:2px">'+(x.e.date?'<span class="muted">'+fmtD(x.e.date)+'</span> ':'')+'<b style="cursor:pointer" data-click="openRec|'+x.c.id+'|$e">'+esc(fixUml(dispName(x.c)))+'</b> <span class="muted">'+esc(x.c.stage||'')+'</span>'+(givenFor(x.c).length>1?' <span class="chip" style="background:#C6943E;color:#fff">also with '+(givenFor(x.c).length-1)+'</span>':'')+'</div>').join('')+br;
 }
 export async function addShare(){
   const rec=profRec;if(!rec||rec.kind!=='target')return;
