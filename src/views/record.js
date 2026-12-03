@@ -44,7 +44,7 @@ function fieldSpecs(r){
   return {
     sections:[
       ['Person',[F('name','Full name','text',{required:true}),F('title','Title'),F('ptype','Type','select',{options:PTYPES}),F('firm','Organisation','org',{get:p=>{const o=personOrg(p);return o?dispName(o):p.firm}}),F('email','Email'),F('email2','Email 2','text',{hide:p=>!p.email2}),F('phone','Phone (office)'),F('mobile','Mobile'),F('linkedin','LinkedIn'),F('street','Office street and number','text',{get:c=>addrParts(c).rawStreet,addr:true,ph:'empty: organisation address'}),F('city','Office city','text',{get:c=>addrParts(c).city,addr:true}),F('homeStreet','Private street and number'),F('homeZip','Private postcode'),F('homeCity','Private city')]],
-      ['Context',[F('relevantFor','Relevant for (sectors, products)'),F('angle','Angle / notes','textarea'),F('networkPath','Network path')]]
+      ['Context',[F('relevantFor','Relevant for (sectors, products)'),F('career','Former companies (one per line: firm, role, years)','textarea'),F('angle','Angle / notes','textarea'),F('networkPath','Network path')]]
     ],next};
 }
 const getVal=(r,s)=>s.get?s.get(r):r[s.key];
@@ -169,6 +169,8 @@ function givesNames(r){
 // Call brief box, filled from callbrief.js on demand (Leif 30.11.2026)
 function briefSlot(r){const has=x=>(x&&x.callBriefs||[]).length;const o=r.kind==='person'&&r.orgId?findRec(r.orgId):null;if(!has(r)&&!has(o))return '';
   setTimeout(()=>import('./callbrief.js').then(m=>m.fillBrief(r)).catch(e=>console.warn('brief',e)),0);return '<div class="pbox" id="callBrief" style="border-left:3px solid #2E3C65"></div>'}
+function insiderSlot(r){if(r.kind==='person'?!r.career:!(S.people||[]).some(p=>p.career))return '';
+  setTimeout(()=>import('./insiders.js').then(m=>m.fillInsiders(r)).catch(e=>console.warn('insiders',e)),0);return '<div class="pbox" id="insiderBox"></div>'}
 function relevantHtml(r){
   const cs=(r.kind==='target'?[]:r.relevantCos)||[];if(!cs.length)return '';
   const td=x=>'<td style="padding:2px 8px 2px 0">'+x+'</td>';
@@ -196,6 +198,7 @@ export function renderRecordPage(){
     +promisesHtml(r)
     +wrapUpHtml(r)
     +relevantHtml(r)
+    +insiderSlot(r)
     +(isT||givesNames(r)?'<div class="pbox"><h4>'+(isT?'Shared with':'Names you gave them')+(isT?' <button class="sm" data-click="addShare">+ Add</button>':'')+'</h4>'+shareHtml(r)+'</div>':'')
     +'<div class="pbox"><h4>Log activity</h4><div class="inline">'+selFld('la_type','Type',ACT_TYPES,'Call')+fld('la_date','Date',today(),'date')+fld('la_txt','Subject','')+'</div><label>Note</label><textarea id="la_note" rows="2"></textarea><div class="inline" style="margin-top:4px">'+fld('la_owe','I promised (becomes an open promise)','')+fld('la_owe_by','By',addDays(today(),3),'date')+'</div><button class="sm primary" data-click="logActivity" style="margin-top:4px">Log</button></div>'
     +'<div class="pbox"><h4>Activity timeline <span class="muted" style="font-weight:400">'+Object.keys(r.touches||{}).length+' activities</span></h4>'
