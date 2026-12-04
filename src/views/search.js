@@ -24,9 +24,10 @@ export function renderGlobalSearch(){
   const hits=order.map(k=>rows[k]);
   hits.forEach(x=>{if(x.r.kind!=='person'&&!x.people.length)x.people=orgPeople(x.r).slice(0,3)});
   const kindRank={target:0,advisor:1,person:2};
-  // a record whose own name carries every term comes first (Stadtsparkasse Düsseldorf before a target that mentions it)
-  const inName=x=>[x.r].concat(x.people).some(r=>terms.every(t=>termHas(foldSearch(dispName(r)||''),t)))?0:1;
-  hits.sort((a,b)=>(inName(a)-inName(b))||(kindRank[a.r.kind]-kindRank[b.r.kind])||((lastTouch(b.r)||'').localeCompare(lastTouch(a.r)||'')));
+  // ranking (Leif 04.12.2026): firm name first, then person name, then city, notes and the rest
+  const nm=r=>terms.every(t=>termHas(foldSearch(dispName(r)||''),t));
+  const tier=x=>x.r.kind!=='person'&&nm(x.r)?0:[x.r].concat(x.people).some(r=>r.kind==='person'&&nm(r))?1:2;
+  hits.sort((a,b)=>(tier(a)-tier(b))||(kindRank[a.r.kind]-kindRank[b.r.kind])||((lastTouch(b.r)||'').localeCompare(lastTouch(a.r)||'')));
   document.getElementById('gCount').textContent=hits.length+' match'+(hits.length===1?'':'es');
   const kindLbl={target:'Target',advisor:'Organization',person:'Person'};
   document.getElementById('gSearchBody').innerHTML=hits.length

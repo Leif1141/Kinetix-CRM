@@ -50,7 +50,9 @@ function search(q){
     if(name===q)score=100;else if(name.startsWith(q))score=80;else if(wordHas(name,q))score=60;
     else{const h=searchHay(r);if(terms.every(t=>termHas(h,t)))score=terms.every(t=>termHas(name,t))?50:20}
     if(!score)return null;
-    return {r,score:score+(lastTouch(r)?1:0)};
+    // firm name before person name before city and other fields (Leif 04.12.2026)
+    const tier=score>=50?(r.kind==='person'?100:200):0;
+    return {r,score:tier+score+(lastTouch(r)?1:0)};
   }).filter(Boolean).sort((a,b)=>b.score-a.score||(lastTouch(b.r)||'').localeCompare(lastTouch(a.r)||''));
   return scored.slice(0,12).map(x=>x.r);
 }
