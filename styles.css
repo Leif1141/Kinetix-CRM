@@ -528,3 +528,10 @@ table.gaps tbody tr:hover{background:#F4F5F9}
 @media (max-width:600px){.rp-kpis{grid-template-columns:1fr 1fr}.rp-fr{grid-template-columns:90px 1fr 30px}.rp-fp{display:none}}
 #orgTable table.otab td.odet>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
 .q-mail{font-size:10px;margin-left:6px;white-space:nowrap}
+
+/* Profile photo (Leif 06.12.2026) */
+.av{display:inline-block;border-radius:50%;object-fit:cover;vertical-align:middle;flex:0 0 auto;background:#E8ECF2}
+.av-ini{display:inline-flex;align-items:center;justify-content:center;color:var(--deep);font-weight:600}
+.av-edit{cursor:pointer;line-height:0}
+.av-edit:hover .av{outline:2px solid var(--deep)}
+.av-x{border:0;background:none;color:#999;cursor:pointer;margin-left:-10px;align-self:flex-start;font-size:14px;padding:0}

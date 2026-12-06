@@ -2,7 +2,7 @@ import {openDialog, confirmDialog} from './dialog.js';
 import {invalidateThreads} from '../views/threads.js';
 import {ACT_TYPES, ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, PRIORITIES, PTYPES, STAGES, VERDICTS} from '../constants.js';
 import {S, addTouch, allOrgs, cadenceOf, chanOf, deadCatOf, dispName, findRec, fixUml, isDeadSelf, isSysNote, newPerson, orgByDomain, orgDomain, orgPeople, personOrg, primaryOf, splitPhones, tType, touchList, touchTomb, lastTouch, meetMode, foldConv} from '../state.js';
-import {addDays, cleanPrev, esc, fmtAgo, fmtD, fmtDe, normDomain, normName, shortLoc, toast, today, uid} from '../util.js';
+import {addDays, avatarHtml, photoOk, cleanPrev, esc, fmtAgo, fmtD, fmtDe, normDomain, normName, shortLoc, toast, today, uid} from '../util.js';
 import {fld, gv, n1, selFld, starHtml, stagePill} from './ui.js';
 import {letterBox} from './pipeline.js';
 import {addrParts, setAddrPart} from '../addr.js';
@@ -140,7 +140,8 @@ export function headHtml(r){
   const pr=r.kind!=='person'&&!isNew?primaryOf(r):null,others=pr?orgPeople(r).filter(p=>p!==pr&&!isDeadSelf(p)):[];
   const pLink=p=>'<a href="#rec/'+p.id+'">'+esc(fixUml(p.name||''))+'</a>';
   const pplLine=pr?' &middot; '+pLink(pr)+' (main contact)'+others.slice(0,2).map(p=>', '+pLink(p)).join('')+(others.length>2?' +'+(others.length-2):''):'';
-  return '<div class="rec-head"><button class="sm" id="recBack" title="Back (Esc)">&larr; Back</button>'
+  const av=r.kind==='person'&&!isNew?'<label class="av-edit" title="'+(photoOk(r)?'Foto ändern':'Foto hinzufügen')+'">'+avatarHtml(r,56)+'<input type="file" accept="image/*" hidden data-change="setPhoto|'+r.id+'|$el"></label>'+(photoOk(r)?'<button class="av-x" title="Foto entfernen" data-click="clearPhoto|'+r.id+'">&times;</button>':''):'';
+  return '<div class="rec-head"><button class="sm" id="recBack" title="Back (Esc)">&larr; Back</button>'+av
     +'<div class="rec-title"><h2>'+(isNew?'<span class="muted">New '+kind.toLowerCase()+'</span>':esc(fixUml(dispName(r))))+'</h2><div class="muted" style="font-size:11px">'+kind+' &middot; '+status+(r.kind==='person'&&isDeadSelf(r)?' <span class="chip">Dead</span>':'')+(org?' &middot; <a href="#rec/'+org.id+'">'+esc(fixUml(dispName(org)))+'</a>':'')+pplLine+' &middot; last contact '+(lastTouch(r)?fmtAgo(lastTouch(r)):'never')+callNotesLink(r)+'</div></div>'
     +'<div class="rec-tools">'+(isNew?'':(isDeadSelf(r)?'<button class="sm" data-click="reviveRec|'+r.id+'|$e">Zurückholen</button> ':'<button class="sm" data-click="markDead|'+r.id+'|$e">Dead</button> '))+starHtml(r)+'</div></div>';
 }
@@ -464,6 +465,9 @@ export function setPrimary(recId,personId){
   r.primaryId=p.id;r.primaryHand=true;if(p.orgId!==r.id)p.orgId=r.id; // chosen by hand: wins over the contact rule
   save();renderAll();if(profRec)renderRecordPage();toast(fixUml(p.name)+' is now primary');
 }
+// Photo upload lives in photo.js, loaded on first use (start-up budget)
+export function setPhoto(id,el){import('./photo.js').then(m=>m.setPhoto(id,el))}
+export function clearPhoto(id){import('./photo.js').then(m=>m.clearPhoto(id))}
 export function peopleBoxHtml(rec,ppl){
   // Everyone linked, one line each: star = main contact (primary), then role, email and numbers.
   const prim=primaryOf(rec);
@@ -474,7 +478,7 @@ export function peopleBoxHtml(rec,ppl){
     const nums=[p.phone,p.mobile].filter(Boolean).map(n=>'<a href="tel:'+esc(n.replace(/[^+\d]/g,''))+'" data-click="!">'+esc(n)+'</a>').join(' · ');
     return '<div class="pp-row" data-click="openRec|'+p.id+'|$e">'
       +(on?'<span class="pp-star on" title="Main contact (primary)">&#9733;</span>':'<span class="pp-star" data-click="!setPrimary|'+rec.id+'|'+p.id+'" title="Make main contact (primary)">&#9734;</span>')
-      +'<div><b>'+esc(fixUml(p.name))+'</b>'+(p.title?' <span class="muted">'+esc(fixUml(p.title))+'</span>':'')
+      +(photoOk(p)?avatarHtml(p,20):'')+'<div><b>'+esc(fixUml(p.name))+'</b>'+(p.title?' <span class="muted">'+esc(fixUml(p.title))+'</span>':'')
       +(on&&(p.email||nums)?'<div style="font-size:11px">'+(p.email?'<a href="mailto:'+esc(p.email)+'" data-click="!">'+esc(p.email)+'</a>':'')+(p.email&&nums?' · ':'')+nums+'</div>':'')
       +'</div></div>'}).join('');
   return out||'<span class="muted">No people linked</span>';
