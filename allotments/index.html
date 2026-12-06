@@ -227,7 +227,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <div id="archive" class="screen" hidden>
   <div class="bar">
     <button class="back" id="archBack">&#8249; Back</button>
-    <div class="title"><b>Archive</b><span>Last 60 days</span></div>
+    <div class="title"><b>Archive</b><span>Last 8 months</span></div>
     <div></div>
   </div>
   <div class="colhead"><span></span><span>Easy</span><span>Medium</span><span>Hard</span></div>
@@ -852,7 +852,7 @@ $('howBtn').onclick = howSheet;
 function renderArchive() {
   const list = $('archList'), t = today();
   list.innerHTML = '';
-  for (let k = 0; k < 60; k++) {
+  for (let k = 0; k < 240; k++) {
     const d = shift(t, -k), row = document.createElement('div');
     row.className = 'day';
     row.innerHTML = `<div class="d">${k === 0 ? 'Today' : k === 1 ? 'Yesterday' : asDate(d).toLocaleDateString(undefined, { weekday: 'short' })}<small>${shortDate(d)}</small></div>`;
