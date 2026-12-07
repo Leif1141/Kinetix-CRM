@@ -39,6 +39,24 @@ export function parseSignature(text,name){
   if(out.firm)out.firm=out.firm.replace(/[.\s]+$/,'');
   return out;
 }
+// A sender whose display name is only the address (s.koenig@...): the signature line whose surname matches the
+// address, and whose first name fits the initial if the address gives one, is the name (Leif 07.12.2026, FSG).
+const fold=s=>norm(s).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
+export function looksName(s){const t=String(s||'').trim();return !!t&&!/@|\d/.test(t)&&/^[A-ZÄÖÜ][^\s,]+(?:\s+[A-ZÄÖÜa-zäöü.'-]+){1,3}$/.test(t)&&!FIRMISH.test(t)}
+export function signatureByAddress(text,addr){
+  const lp=fold(String(addr||'').split('@')[0].replace(/[._-]+/g,' '));if(!lp)return null;
+  const parts=lp.split(' ').filter(Boolean),sur=parts[parts.length-1],ini=parts.length>1?parts[0]:'';
+  if(sur.length<3)return null;
+  const lines=String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  for(const l of lines){
+    if(!looksName(l))continue;
+    const w=fold(l).split(' ').filter(x=>!/^(dr|prof|ing|dipl)$/.test(x));
+    if(w[w.length-1]!==sur)continue;
+    if(ini&&!w[0].startsWith(ini))continue;
+    const sig=parseSignature(text,l);if(sig)return sig;
+  }
+  return null;
+}
 // "mittelstand-denken.de" -> "Mittelstand Denken", the name used when the signature names no firm
 export function firmFromDomain(dom){
   const base=String(dom||'').split('.').slice(0,-1).join(' ').replace(/[-_]+/g,' ');

@@ -9,8 +9,55 @@ import {isIgnoredAddr} from './triage.js';
 import {matchRecords} from './match.js';
 import {FREEMAIL} from '../constants.js';
 import {allRecs, findRec} from '../state.js';
-import {parseSignature, firmFromDomain} from './signature.js';
+import {parseSignature, firmFromDomain, looksName, signatureByAddress} from './signature.js';
 import {today, isGenericMail} from '../util.js';
+import {newPerson, dispName} from '../state.js';
+
+// A mail that matches a firm only by its domain, or by an address mapped to the firm, still has a person behind it.
+// That person gets a record with the address, and the mails move onto it (Leif 07.12.2026, FSG: the mail to
+// s.koenig@ lay at the firm, no person existed). The name comes from the signature or the display name, never
+// from the address alone; without a name the address waits in S.addrNoPerson for the daily run.
+const akey=a=>a.replace(/\./g,'_');
+function personHas(a){
+  if((S.people||[]).some(p=>!p.deleted&&String(p.email||'').toLowerCase().split(/[;,\s]+/).includes(a)))return true;
+  const id=S.senderMap&&S.senderMap[akey(a)],r=id&&findRec(id);
+  return !!(r&&r.kind==='person');
+}
+export function ensurePeople(msgs){
+  const mine=a=>MY_ADDR.some(m=>a.includes(m)),by={},made=[];
+  (msgs||[]).forEach(m=>{
+    if(m.isDraft)return;
+    const s=(m.sender?.emailAddress?.address||'').toLowerCase(),d=(m.receivedDateTime||'').slice(0,10);
+    const list=mine(s)?(m.toRecipients||[]).concat(m.ccRecipients||[]).map(r=>({a:(r.emailAddress?.address||'').toLowerCase(),n:r.emailAddress?.name||''}))
+      :[{a:s,n:m.sender?.emailAddress?.name||'',b:(m.uniqueBody&&m.uniqueBody.content)||m.bodyPreview||''}];
+    list.forEach(x=>{
+      if(!x.a||mine(x.a)||isGenericMail(x.a)||FREEMAIL.has(x.a.split('@')[1]||''))return;
+      const e=by[x.a]=by[x.a]||{a:x.a,names:[],bodies:[],date:''};
+      if(x.n)e.names.push(x.n);if(x.b)e.bodies.push(x.b);if(d>e.date)e.date=d;
+    });
+  });
+  Object.values(by).forEach(e=>{
+    if(personHas(e.a)||isIgnoredAddr(e.a))return;
+    const org=matchRecords('',e.a,true).find(r=>r.kind!=='person');if(!org)return;
+    const disp=e.names.find(looksName)||'';
+    let sig=null;for(const b of e.bodies){sig=(disp&&parseSignature(b,disp))||signatureByAddress(b,e.a);if(sig)break}
+    const name=(sig&&sig.name)||disp;
+    if(!name){S.addrNoPerson=S.addrNoPerson||{};S.addrNoPerson[akey(e.a)]={orgId:org.id,date:e.date};return}
+    // the person may already exist at the firm under another address: map the new address to that record
+    const nk=s=>String(s||'').toLowerCase().replace(/\b(dr|prof)\.?\s*/g,'').replace(/\s+/g,' ').trim();
+    const known=(S.people||[]).find(q=>!q.deleted&&q.orgId===org.id&&nk(q.name)===nk(name));
+    if(known){S.senderMap=S.senderMap||{};S.senderMap[akey(e.a)]=known.id;if(S.addrNoPerson)delete S.addrNoPerson[akey(e.a)];Object.entries(org.touches||{}).forEach(([k,t])=>{if(t&&String(t.who||'').toLowerCase().includes(e.a))addTouch(known,k,t)});return}
+    const p=newPerson();
+    Object.assign(p,{name,firm:dispName(org),orgId:org.id,email:e.a,ptype:(S.companies||[]).includes(org)?'Target contact':'',notes:'Aus Mail angelegt am '+today()+' ('+(sig?'Signatur':'Anzeigename')+', Mail vom '+e.date+'); prüfen'});
+    if(sig)['title','phone','mobile','linkedin'].forEach(k=>{if(sig[k])p[k]=sig[k]});
+    S.people.push(p);
+    S.senderMap=S.senderMap||{};S.senderMap[akey(e.a)]=p.id;
+    if(S.addrNoPerson)delete S.addrNoPerson[akey(e.a)];
+    Object.entries(org.touches||{}).forEach(([k,t])=>{if(t&&String(t.who||'').toLowerCase().includes(e.a))addTouch(p,k,t)});
+    made.push(name);
+  });
+  return made;
+}
 
 // A reply from someone at a firm Leif wrote to, with a full signature, becomes a record on the spot instead of
 // waiting unassigned in Inbox (Leif 07.11.2026). The record says where it came from and asks for review.
@@ -158,6 +205,7 @@ export async function syncOutlookEmails(){
         if(names.length)q.holders.forEach(r=>{if(r.touches&&r.touches[q.key])r.touches[q.key].att=names});
       }catch(e){}
     }
+    try{ensurePeople(allMsgs)}catch(e){console.warn('people from mail:',e)}
   }catch(e){console.warn('Outlook sync error:',e)}
   try{const h=await import('../views/home.js');h.closeAnsweredPromises()}catch(e){console.warn('promises',e)} // Leif 28.11.2026
   return added;

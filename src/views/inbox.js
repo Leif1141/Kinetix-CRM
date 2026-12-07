@@ -2,7 +2,8 @@ import {openDialog, confirmDialog} from './dialog.js';
 import {MY_ADDR} from '../constants.js';
 import {PTYPES} from '../constants.js';
 import {S, addTouch, allOrgs, dispName, findRec, newPerson, orgByDomain, orgPeople} from '../state.js';
-import {cleanPrev, esc, fmtD, normName, shortLoc, toast, today} from '../util.js';
+import {cleanPrev, esc, fmtD, isGenericMail, normName, shortLoc, toast, today} from '../util.js';
+import {looksName} from '../sync/signature.js';
 import {renderAll} from '../main.js';
 import {retriageUnmatched} from '../sync/triage.js';
 import {save} from '../store/firebase.js';
@@ -70,10 +71,20 @@ export function assignEmail(i,val){
   const _base=u.dir==='out'?(u.who||''):(u.sender||'');
   const senderAddr=(_base.toLowerCase().match(/[\w.+-]+@[\w.-]+/))?.[0]||'';
   // map counterparty address for future auto-match (Firebase key-safe: replace dots)
-  if(senderAddr&&!MY_ADDR.some(m=>senderAddr.includes(m))){S.senderMap=S.senderMap||{};S.senderMap[senderAddr.replace(/\./g,'_')]=val}
   let rec;
   if(val.startsWith('r'))rec=findRec(val);
   if(!rec)return;
+  // an address belongs to a person, never to the firm (Leif 10.11.2026, 07.12.2026 FSG): a personal address assigned
+  // to a firm gets its person here, named from the mail's display name; without a name it waits for the daily run
+  let mapTo=rec;
+  if(senderAddr&&rec.kind!=='person'&&!isGenericMail(senderAddr)){
+    const ex=(S.people||[]).find(p=>!p.deleted&&String(p.email||'').toLowerCase()===senderAddr);
+    if(ex)mapTo=ex;
+    else if(looksName(u.sname)){const p=newPerson();Object.assign(p,{name:u.sname.trim(),firm:dispName(rec),orgId:rec.id,email:senderAddr,ptype:(S.companies||[]).includes(rec)?'Target contact':'',notes:'Aus Inbox-Zuordnung angelegt am '+today()+'; prüfen'});S.people.push(p);mapTo=p}
+    else{S.addrNoPerson=S.addrNoPerson||{};S.addrNoPerson[senderAddr.replace(/\./g,'_')]={orgId:rec.id,date:(u.date||'').slice(0,10)};mapTo=null}
+  }
+  if(senderAddr&&mapTo&&!MY_ADDR.some(m=>senderAddr.includes(m))){S.senderMap=S.senderMap||{};S.senderMap[senderAddr.replace(/\./g,'_')]=mapTo.id}
+  if(mapTo&&mapTo!==rec)addTouch(mapTo,u.key,{date:u.date,dir:u.dir,subject:u.subject,link:u.link,src:u.src,who:u.who||u.sender,prev:u.prev||'',gid:u.gid});
   const t={date:u.date,dir:u.dir,subject:u.subject,link:u.link,src:u.src,who:u.who||u.sender,prev:u.prev||'',gid:u.gid};
   addTouch(rec,u.key,t);
   // also log to linked org
