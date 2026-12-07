@@ -36,6 +36,8 @@ export function ensurePeople(msgs){
       if(x.n)e.names.push(x.n);if(x.b)e.bodies.push(x.b);if(d>e.date)e.date=d;
     });
   });
+  // a parked address whose person now exists leaves the waiting list
+  Object.keys(S.addrNoPerson||{}).forEach(k=>{if(personHas(k.replace(/_/g,'.')))delete S.addrNoPerson[k]});
   Object.values(by).forEach(e=>{
     if(personHas(e.a)||isIgnoredAddr(e.a))return;
     const org=matchRecords('',e.a,true).find(r=>r.kind!=='person');if(!org)return;

@@ -5,7 +5,7 @@ import {CONTRACT, fieldAllowed} from '../contract.js';
 import {autoThread, invalidateThreads, seedThreads} from '../views/threads.js';
 import {backfillPersonTouches, retriageUnmatched} from './triage.js';
 import {dashApplyOp} from '../views/dash.js';
-import {normName, toast, today, uid} from '../util.js';
+import {isGenericMail, normName, toast, today, uid} from '../util.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
 
@@ -126,6 +126,8 @@ export function applyPatchOps(ops){
       }else if(o.op==='mapEmail'){
         const r=patchFind(o.match);
         if(!r)skip('no_match');else if(!o.email)skip('field_rejected');
+        // a personal address never maps to a firm (Leif 07.12.2026, FSG): it waits in addrNoPerson until its person exists
+        else if(r.kind!=='person'&&!isGenericMail(o.email)){S.addrNoPerson=S.addrNoPerson||{};S.addrNoPerson[o.email.toLowerCase().replace(/\./g,'_')]={orgId:r.id,date:today()};skip('personal_address_to_org')}
         else{S.senderMap=S.senderMap||{};S.senderMap[o.email.toLowerCase().replace(/\./g,'_')]=r.id;made++}
       }else if(o.op==='ignore'){
         S.ignoredSenders=S.ignoredSenders||{};S.ignoredDomains=S.ignoredDomains||{};
