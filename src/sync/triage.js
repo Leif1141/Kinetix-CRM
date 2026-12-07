@@ -16,6 +16,8 @@ export function migratePrevClean(){
 export function backfillPersonTouches(){
   const map={};
   (S.people||[]).forEach(p=>{const e=(p.email||'').toLowerCase();if(e){(map[e]=map[e]||[]).push(p)}});
+  const nk=x=>String(x||'').toLowerCase().replace(/\b(dr|prof)\.?\s*/g,'').replace(/\s+/g,' ').trim(),byName={};
+  (S.people||[]).forEach(p=>{const n=nk(p.name);if(!p.deleted&&p.orgId&&/\s/.test(n)){(byName[p.orgId+'|'+n]=byName[p.orgId+'|'+n]||[]).push(p)}});
   let n=0;
   [...(S.companies||[]),...(S.advisors||[])].forEach(o=>{
     Object.keys(o.touches||{}).forEach(k=>{
@@ -23,6 +25,8 @@ export function backfillPersonTouches(){
       (((t.who||'').toLowerCase().match(/[\w.+-]+@[\w.-]+/g))||[]).forEach(a=>{
         (map[a]||[]).forEach(p=>{if(!(p.touches||{})[k]){addTouch(p,k,t);n++}});
       });
+      // a touch that names the person instead of the address belongs to that person too (Leif 07.12.2026, FSG Christian Schulz)
+      const w=nk(t.who);if(w&&!/@/.test(w))(byName[o.id+'|'+w]||[]).forEach(p=>{if(!(p.touches||{})[k]){addTouch(p,k,t);n++}});
     });
   });
   return n;
