@@ -1,7 +1,7 @@
 # KinetixCRM
 
 Static ES-module app, Firebase RTDB, deployed by GitHub Pages from main. A push to main is a release: push only on Leif's go.
-The repo is public: no CRM data, names or contact details in code, tests or commit messages.
+The repo is public: no CRM data or contact details in code, tests or commit messages. Real company names may stand in comments and commit messages (Leif 08.12.2026); test fixtures stay invented.
 
 ## Verify before every commit
 1. `python tools/harness/build.py`

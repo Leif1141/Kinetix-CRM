@@ -31,6 +31,8 @@ export function parseSignature(text,name){
     if((m=l.match(ADR))&&!out.zip){out.street=sp(m[1]);out.zip=m[2];out.city=sp(m[3]);continue}
     if((m=l.match(ZIPC))&&!out.zip){out.zip=m[1];out.city=sp(m[2]);const prev=other[other.length-1];if(prev&&STREETL.test(prev)){out.street=prev;other.pop()}continue}
     if(/@|www\.|https?:/i.test(l))continue;
+    // an image placeholder (logo file, cid:) is never a title or a firm (Leif 26.11.2026, Raab)
+    if(/^\[.*\]$|cid:|\.(?:jpe?g|png|gif|bmp|svg|webp)\b/i.test(l))continue;
     if(/[a-zäöü]/i.test(l)&&l.length<90)other.push(l);
   }
   if(!(out.phone||out.mobile||out.zip))return null;

@@ -9,8 +9,8 @@ export function briefsFor(r){
   if(!r)return [];
   const o=r.kind==='person'&&r.orgId?findRec(r.orgId):null;
   const all=[...(r.callBriefs||[]),...(o&&o.callBriefs||[])];
-  // kept three months (Leif 30.11.2026): upcoming ones first, past ones folded below
-  const t=today(),from=addDays(t,-92);
+  // kept six months (Leif 04.12.2026, 08.12.2026: 183 days): upcoming ones first, past ones folded below
+  const t=today(),from=addDays(t,-183);
   return all.filter(b=>b&&b.at&&String(b.at).slice(0,10)>=from).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
 }
 
