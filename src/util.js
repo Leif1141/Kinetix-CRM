@@ -35,8 +35,10 @@ export function isGenericMail(a){return /^(info|kontakt|contact|office|mail|post
 // A mail that a system sends about Leif rather than to him (Leif 09.12.2026, DZ BANK: two data-protection notices
 // "Information über die Verarbeitung Ihrer Kontaktdaten" stood as the latest exchange and said "they wrote last").
 // It is not the conversation: no preview, no reply, no last contact.
-export const NOTICE_RE=/information (über|zur) (die )?verarbeitung (ihrer|von) (kontakt|personenbezogenen )?daten|information on the processing of your|datenschutzhinweis|datenschutzinformation|hinweise? zum datenschutz|privacy notice|data protection notice|eu-datenschutz-?grundverordnung|ihre einwilligung zur datenverarbeitung/i;
-export function isNoticeMail(t){return !!t&&(NOTICE_RE.test(String(t.subject||''))||/eu-datenschutz-?grundverordnung \(dsgvo\) in der gesamten|seit dem 25\. mai 2018 ist die/i.test(String(t.prev||'')))}
+export const NOTICE_RE=/information (über|zur) (die )?verarbeitung (ihrer|von) (kontakt|personenbezogenen )?daten|information on the processing of your|datenschutzhinweis|datenschutzinformation|hinweise? zum datenschutz|privacy notice|data protection notice|eu-datenschutz-?grundverordnung|ihre einwilligung zur datenverarbeitung|zustimmung zur datenschutzerkl|datenschutz-?zustimmung|hinweise zu ihrem datenschutz|vielen dank f(ü|ue)r ihre zustimmung|einwilligung (in|zur) (die )?(daten)?verarbeitung|consent to (the )?(processing|privacy)|^confirmation contact|we('ve| have) received your (request|application)|eingangsbest(ä|ae)tigung/i;
+// the notices differ by sender (Leif 09.12.2026: DZ BANK, Rochus Mummert, Odgers, Kern, Signium, Weick); a mail that only names
+// "Kontaktdaten" or carries "Privacy" in its signature stays a real mail
+export function isNoticeMail(t){return !!t&&(NOTICE_RE.test(String(t.subject||''))||/eu-datenschutz-?grundverordnung \(dsgvo\) in der gesamten|seit dem 25\. mai 2018 ist die|zur einhaltung der datenschutzbestimmungen \(dsgvo\)|we've received your request\. our consultant/i.test(String(t.prev||'')))}
 export function cleanPrev(s,max){
   if(!s)return '';
   // image placeholders and banner lines are not text (Leif 09.12.2026: "[cid:image.png@...]" and
