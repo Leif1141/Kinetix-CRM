@@ -1,7 +1,7 @@
 import {letterDoneStep, primaryName, partnerQuiet, draftChip} from '../state.js';
 import {ACTIVE_STAGES, LETTER_TARGET_WEEK, LIVE} from '../constants.js';
 import {S, allRecs, cadenceOf, cadDue, deadMail, dispName, findRec, fixUml, grpOf, GRP_DEF, isDeadRec, isDeadSelf, isDismissed, isIgnoredRec, isStale, isSysNote, lastTouch, liveOnly, orgPeople, orgTouches, rowLabel, tType, touchList, meetMode, foldConv} from '../state.js';
-import {addDays, cleanPrev, daysAgo, esc, fmtD, fmtDe, today, weekStart} from '../util.js';
+import {addDays, cleanPrev, daysAgo, isNoticeMail, esc, fmtD, fmtDe, today, weekStart} from '../util.js';
 import {grpChip, stagePill} from './ui.js';
 import {deadMailOk, logDone, markDead, reviveRec, sugAct, unignoreRec} from './actions.js';
 import {save} from '../store/firebase.js';
@@ -152,7 +152,7 @@ export function weekScore(ws){
     // own letters only: a letter a partner sent does not count against Leif's weekly target
     const let1=c.channel==='Partner letter'?null:ts.filter(t=>tType(t)==='Letter'&&t.dir!=='in').pop();
     if(let1)lists.letters.push({rec:c,date:let1.date,text:let1.subject});
-    const rep=ts.find(t=>t.dir==='in'&&tType(t)==='Email'&&!AUTO_RE.test(t.subject||''));
+    const rep=ts.find(t=>t.dir==='in'&&tType(t)==='Email'&&!AUTO_RE.test(t.subject||'')&&!isNoticeMail(t));
     if(rep)lists.replies.push({rec:c,date:rep.date,text:rep.subject});
     // a partner brings a deal (teaser, project name, already past first contact) or Leif gives a partner a name
     const first=(c.stageLog||[])[0];

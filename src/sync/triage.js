@@ -13,6 +13,15 @@ export function migratePrevClean(){
   (S.unmatched||[]).forEach(u=>{if(u.prev)u.prev=cleanPrev(u.prev)});
   S.prevCleanV1=1;save();
 }
+// second pass (Leif 09.12.2026): image placeholders, banner lines and legal boilerplate leave the stored previews;
+// the length a preview already has stays the limit, so full mail texts are not cut to 200 characters
+export function migratePrevClean2(){
+  if(S.prevCleanV2)return;
+  const fix=t=>{if(t&&t.prev){const c=cleanPrev(t.prev,t.prev.length);if(c!==t.prev)t.prev=c}};
+  [...(S.companies||[]),...(S.advisors||[]),...(S.people||[])].forEach(r=>Object.values(r.touches||{}).forEach(fix));
+  (S.unmatched||[]).forEach(fix);
+  S.prevCleanV2=1;save();
+}
 export function backfillPersonTouches(){
   const map={};
   (S.people||[]).forEach(p=>{const e=(p.email||'').toLowerCase();if(e){(map[e]=map[e]||[]).push(p)}});

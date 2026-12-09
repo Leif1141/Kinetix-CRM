@@ -9,13 +9,13 @@
 // auto-replies and sign-up confirmations are not an exchange.
 // ═══════════════════════════════════════════════════════════════
 import {S, allOrgs, dispName, fixUml, isDeadRec, isIgnoredRec, orgPeople, rowLabel, tType, touchList} from '../state.js';
-import {addDays, daysAgo, fmtDe, today} from '../util.js';
+import {addDays, daysAgo, fmtDe, isNoticeMail, today} from '../util.js';
 
 export const NOISE_RE=/^(zugesagt|angenommen|abgelehnt|mit vorbehalt|accepted|declined|tentative|automatische antwort|automatic reply|auto(matic)?[- ]?reply|abwesenheit|out of office|undeliverable|unzustellbar|mail delivery|delivery status)\b|newsletter|anmeldebestätigung|bestätigen sie ihre|confirm your (subscription|email)|registrierungsbestätigung|lesebestätigung|read receipt|ihre [\w-]*anmeldung|seminaranmeldung/i;
 export const REPLY_DAYS=60, WAIT_MIN=10, WAIT_MAX=60;
 
 export function realTouch(t){
-  if(!t||t.src==='Note')return false;
+  if(!t||t.src==='Note'||isNoticeMail(t))return false;
   const ty=tType(t);if(ty==='Note'||ty==='LinkedIn')return false;
   const s=String(t.subject||'').replace(/^[^\wÄÖÜäöü]+/,'').replace(/^((re|aw|wg|fw|fwd)\s*:\s*)+/i,'').trim();
   return !NOISE_RE.test(s)&&!NOISE_RE.test(String(t.subject||''));

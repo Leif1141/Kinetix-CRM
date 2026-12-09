@@ -2,7 +2,7 @@ import {openDialog, confirmDialog} from './dialog.js';
 import {invalidateThreads} from '../views/threads.js';
 import {ACT_TYPES, ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, PRIORITIES, PTYPES, STAGES, VERDICTS} from '../constants.js';
 import {S, addTouch, allOrgs, cadenceOf, chanOf, deadCatOf, dispName, findRec, fixUml, isDeadSelf, isSysNote, newPerson, orgByDomain, orgDomain, orgPeople, personOrg, primaryOf, splitPhones, tType, touchList, touchTomb, lastTouch, meetMode, foldConv} from '../state.js';
-import {addDays, avatarHtml, photoOk, cleanPrev, esc, fmtAgo, fmtD, fmtDe, normDomain, normName, shortLoc, toast, today, uid} from '../util.js';
+import {addDays, avatarHtml, photoOk, cleanPrev, isNoticeMail, esc, fmtAgo, fmtD, fmtDe, normDomain, normName, shortLoc, toast, today, uid} from '../util.js';
 import {fld, gv, n1, selFld, starHtml, stagePill} from './ui.js';
 import {letterBox} from './pipeline.js';
 import {addrParts, setAddrPart} from '../addr.js';
@@ -413,7 +413,7 @@ const subjOf=t=>String(t.subject||'').replace(/^📞\s*/,'');
 const CAL_RE=/^(?:\W{0,3}\s*)?(Angenommen|Akzeptiert|Zugesagt|Bestätigt|Abgelehnt|Abgesagt|Mit Vorbehalt angenommen|Neue vorgeschlagene Zeit|Vorgeschlagene Zeit|Ereignis angenommen|Accepted|Declined|Tentative|Tentatively accepted|New Time Proposed|Canceled event|Canceled|Updated invitation|Invitation)\s*:\s*/i;
 const AUTO_RE=/^(Automatic reply|Automatische Antwort|Abwesenheitsnotiz|Out of office|OOO)\b/i;
 export const isCalTouch=t=>!meetMode(t)&&(CAL_RE.test(String(t.subject||''))||(t.dir==='out'&&/^\s*(Teams-Einladung|Microsoft Teams|_{8,})/i.test(String(t.prev||''))));
-const isAutoTouch=t=>AUTO_RE.test(String(t.subject||''));
+const isAutoTouch=t=>AUTO_RE.test(String(t.subject||''))||isNoticeMail(t);
 function calLine(c){
   if(!c.length)return '';const t=c[0],m=String(t.subject||'').match(CAL_RE);
   const w=m?m[1].toLowerCase():'',what=!m?(t.dir==='out'?'invitation sent':'invitation'):/ablehn|declin/.test(w)?'declined':/absag|cancel/.test(w)?'cancelled':/vorbehalt|tentat/.test(w)?'tentative':/zeit|time/.test(w)?'new time proposed':/invit/.test(w)?'invitation':'accepted';

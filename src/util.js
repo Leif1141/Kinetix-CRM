@@ -32,15 +32,23 @@ export function nameTokens(s){return normName(s).split(' ').filter(w=>w.length>=
 // ═══════════════════════════════════════════════════════════════
 // A shared inbox (info@, kontakt@, office@ ...) is never a contact's email (Leif 08.11.2026)
 export function isGenericMail(a){return /^(info|kontakt|contact|office|mail|post|service|sales|vertrieb|zentrale|empfang|assistenz|sekretariat|hello|hallo|team|anfrage|anfragen|verwaltung|buero|büro|admin|support|noreply|no-reply|marketing|presse|press)@/i.test(String(a||'').trim())}
+// A mail that a system sends about Leif rather than to him (Leif 09.12.2026, DZ BANK: two data-protection notices
+// "Information über die Verarbeitung Ihrer Kontaktdaten" stood as the latest exchange and said "they wrote last").
+// It is not the conversation: no preview, no reply, no last contact.
+export const NOTICE_RE=/information (über|zur) (die )?verarbeitung (ihrer|von) (kontakt|personenbezogenen )?daten|information on the processing of your|datenschutzhinweis|datenschutzinformation|hinweise? zum datenschutz|privacy notice|data protection notice|eu-datenschutz-?grundverordnung|ihre einwilligung zur datenverarbeitung/i;
+export function isNoticeMail(t){return !!t&&(NOTICE_RE.test(String(t.subject||''))||/eu-datenschutz-?grundverordnung \(dsgvo\) in der gesamten|seit dem 25\. mai 2018 ist die/i.test(String(t.prev||'')))}
 export function cleanPrev(s,max){
   if(!s)return '';
-  let t=String(s).replace(/\s+/g,' ');
+  // image placeholders and banner lines are not text (Leif 09.12.2026: "[cid:image.png@...]" and
+  // "*** Please scroll down for the English version ***" opened every preview)
+  let t=String(s).replace(/\[cid:[^\]]*\]/gi,' ').replace(/\[[^\]]{0,120}\.(?:png|jpe?g|gif|bmp|svg|webp)\]/gi,' ').replace(/\[(?:image|bild|grafik|logo)[^\]]{0,80}\]/gi,' ')
+    .replace(/\*{2,}[^*]{0,90}\*{2,}/g,' ').replace(/\s+/g,' ');
   // a meeting invitation is a link block, not content (Leif 07.11.2026: a Teams URL filled the preview)
   const inv=t.match(/Microsoft Teams|teams\.microsoft\.com|zoom\.us\/j\/|meet\.google\.com|webex\.com\/meet/i);
   t=t.replace(/^[\s_\-=*]+/,'').replace(/<?\S*(https?:|https?%3A|www\.)\S{25,}>?/gi,'').replace(/\s+/g,' ');
   if(inv&&t.replace(/Microsoft Teams[- ]?(Besprechung|meeting)?|Teilnehmen|Join( the)? meeting( now)?|Besprechungs-ID[:\s\d]*|Meeting ID[:\s\d]*|Kennung[:\s\w]*|Passcode[:\s\w]*|Need help\?|Hilfe\?|_+|[|·:]/gi,'').trim().length<40)return /zoom/i.test(inv[0])?'Zoom-Einladung':'Teams-Einladung';
   // cut at quoted-thread markers and signature separators
-  const cutters=[/_{4,}/, / From: /i, / Von: /i, / Sent: /i, / Gesendet: /i, /-{3,}\s*(Original|Urspr)/i, / Am [A-Z][a-z]+, \d{1,2}\./, / On .{3,30} wrote:/i, /Diese E-Mail enth/i, /This e-?mail (and any attachments )?(is|are) confidential/i];
+  const cutters=[/_{4,}/, / From: /i, / Von: /i, / Sent: /i, / Gesendet: /i, /-{3,}\s*(Original|Urspr)/i, / Am [A-Z][a-z]+, \d{1,2}\./, / On .{3,30} wrote:/i, /Diese E-Mail enth/i, /This e-?mail (and any attachments )?(is|are) confidential/i, / Datenschutzhinweis/i, /Informationen? (zum|zur) Datenschutz/i, / Sitz der Gesellschaft/i, / Registergericht/i, / Gesch(ä|ae)ftsf(ü|ue)hr(er|erin|ung)\s*:/i, / Pflichtangaben/i, /Please consider the environment/i, /Bitte denken Sie an die Umwelt/i];
   cutters.forEach(rx=>{const m=t.search(rx);if(m>0)t=t.slice(0,m)});
   // drop leading salutation
   t=t.replace(/^\s*(Hallo|Hi|Liebe[rs]?|Sehr geehrte[rs]?|Dear|Guten (Tag|Morgen|Abend))[^,!.]{0,50}[,!.]\s*/i,'');

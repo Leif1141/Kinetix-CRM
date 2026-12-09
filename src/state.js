@@ -1,6 +1,6 @@
 import {FREEMAIL} from './constants.js';
 import {CAD_STEPS, CHANNELS, CH_MAP, DEADREASONS, STAGE_ALIAS, STALE_DAYS, VERDICTS} from './constants.js';
-import {addDays, daysAgo, daysBetween, normDomain, normName, toast, today, uid} from './util.js';
+import {addDays, daysAgo, daysBetween, isNoticeMail, normDomain, normName, toast, today, uid} from './util.js';
 import {renderAll} from './main.js';
 import {save} from './store/firebase.js';
 
@@ -100,7 +100,7 @@ export function orgTouches(o){
 // back outside a render never sees a stale value.
 let _rc=null;
 export function withRenderCache(fn){const outer=_rc;if(!outer)_rc={last:new Map(),people:null};try{return fn()}finally{if(!outer)_rc=null}}
-function lastTouchRaw(r){const t=(r.kind==='person'?touchList(r).filter(x=>!isSysNote(x)):orgTouches(r))[0];return t?t.date:null}
+function lastTouchRaw(r){const t=(r.kind==='person'?touchList(r).filter(x=>!isSysNote(x)):orgTouches(r)).find(x=>!isNoticeMail(x));return t?t.date:null}
 export function lastTouch(r){if(!_rc||!r)return lastTouchRaw(r);if(!_rc.last.has(r))_rc.last.set(r,lastTouchRaw(r));return _rc.last.get(r)}
 // A Granola or calendar touch is a call or an in-person meeting. t.mode ('call'|'meeting') from a patch wins;
 // otherwise in-person words decide (06.11.2026: a coffee in person was logged as a call).
