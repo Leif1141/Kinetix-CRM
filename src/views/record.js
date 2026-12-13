@@ -140,7 +140,8 @@ export function headHtml(r){
   const pr=r.kind!=='person'&&!isNew?primaryOf(r):null,others=pr?orgPeople(r).filter(p=>p!==pr&&!isDeadSelf(p)):[];
   const pLink=p=>'<a href="#rec/'+p.id+'">'+esc(fixUml(p.name||''))+'</a>';
   const pplLine=pr?' &middot; '+pLink(pr)+' (main contact)'+others.slice(0,2).map(p=>', '+pLink(p)).join('')+(others.length>2?' +'+(others.length-2):''):'';
-  const av=r.kind==='person'&&!isNew?'<label class="av-edit" title="'+(photoOk(r)?'Foto ändern':'Foto hinzufügen')+'">'+avatarHtml(r,56)+'<input type="file" accept="image/*" hidden data-change="setPhoto|'+r.id+'|$el"></label>'+(photoOk(r)?'<button class="av-x" title="Foto entfernen" data-click="clearPhoto|'+r.id+'">&times;</button>':''):'';
+  // A click on an existing photo shows it large (Leif 13.12.2026); changing it moves into that view
+  const av=r.kind==='person'&&!isNew?(photoOk(r)?'<button class="av-edit av-btn" title="Foto vergrößern" data-click="showPhoto|'+r.id+'">'+avatarHtml(r,56)+'</button><button class="av-x" title="Foto entfernen" data-click="clearPhoto|'+r.id+'">&times;</button>':'<label class="av-edit" title="Foto hinzufügen">'+avatarHtml(r,56)+'<input type="file" accept="image/*" hidden data-change="setPhoto|'+r.id+'|$el"></label>'):'';
   return '<div class="rec-head"><button class="sm" id="recBack" title="Back (Esc)">&larr; Back</button>'+av
     +'<div class="rec-title"><h2>'+(isNew?'<span class="muted">New '+kind.toLowerCase()+'</span>':esc(fixUml(dispName(r))))+'</h2><div class="muted" style="font-size:11px">'+kind+' &middot; '+status+(r.kind==='person'&&isDeadSelf(r)?' <span class="chip">Dead</span>':'')+(org?' &middot; <a href="#rec/'+org.id+'">'+esc(fixUml(dispName(org)))+'</a>':'')+pplLine+' &middot; last contact '+(lastTouch(r)?fmtAgo(lastTouch(r)):'never')+callNotesLink(r)+'</div></div>'
     +'<div class="rec-tools">'+(isNew?'':(isDeadSelf(r)?'<button class="sm" data-click="reviveRec|'+r.id+'|$e">Zurückholen</button> ':'<button class="sm" data-click="markDead|'+r.id+'|$e">Dead</button> '))+starHtml(r)+'</div></div>';
@@ -468,6 +469,7 @@ export function setPrimary(recId,personId){
 // Photo upload lives in photo.js, loaded on first use (start-up budget)
 export function setPhoto(id,el){import('./photo.js').then(m=>m.setPhoto(id,el))}
 export function clearPhoto(id){import('./photo.js').then(m=>m.clearPhoto(id))}
+export function showPhoto(id){import('./photo.js').then(m=>m.showPhoto(id))}
 export function peopleBoxHtml(rec,ppl){
   // Everyone linked, one line each: star = main contact (primary), then role, email and numbers.
   const prim=primaryOf(rec);

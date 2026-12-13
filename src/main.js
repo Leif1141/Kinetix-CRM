@@ -120,7 +120,7 @@ document.getElementById('tabs').addEventListener('click',e=>{
 // edited handle their own Escape first; a note being typed is never thrown away.
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||e.defaultPrevented)return;
-  if(document.querySelector('#kxDialog,#palette:not([hidden]),#p-record .rfe'))return;
+  if(document.querySelector('#kxDialog,#kxPhoto,#palette:not([hidden]),#p-record .rfe'))return;
   const t=e.target;
   if(t&&t.tagName==='TEXTAREA'&&t.value.trim())return;
   if(t&&t.blur&&/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))t.blur();

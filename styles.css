@@ -534,4 +534,11 @@ table.gaps tbody tr:hover{background:#F4F5F9}
 .av-ini{display:inline-flex;align-items:center;justify-content:center;color:var(--deep);font-weight:600}
 .av-edit{cursor:pointer;line-height:0}
 .av-edit:hover .av{outline:2px solid var(--deep)}
+.av-btn{border:0;background:none;padding:0;cursor:zoom-in}
+.photo-lb{position:fixed;inset:0;z-index:10000;background:rgba(20,24,32,.72);display:flex;align-items:center;justify-content:center}
+.photo-lb-box{position:relative;background:#fff;border-radius:10px;padding:16px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.photo-lb-box img{display:block;width:320px;height:320px;max-width:80vw;max-height:80vh;object-fit:cover;border-radius:8px}
+.photo-lb-cap{margin-top:10px}
+.photo-lb-chg{display:inline-block;margin-top:8px;cursor:pointer;border:1px solid var(--deep);color:var(--deep);border-radius:4px;padding:3px 10px;font-size:12px}
+.photo-lb-x{position:absolute;top:4px;right:8px;border:0;background:none;font-size:22px;color:#666;cursor:pointer}
 .av-x{border:0;background:none;color:#999;cursor:pointer;margin-left:-10px;align-self:flex-start;font-size:14px;padding:0}
