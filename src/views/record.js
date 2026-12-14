@@ -25,7 +25,7 @@ const F=(key,label,type,opts)=>Object.assign({key,label,type:type||'text'},opts|
 // Financials, score, verdict, ownership and flag live in MASTER Scoring (Leif 03.11.2026): the CRM shows them read-only,
 // with the patch file and date they arrived with. Corrections are made in the workbook and come back through the daily run.
 const RO={ro:true};
-function finSrcText(c){const f=c.finSrc;if(!f)return '';if(f.held)return 'MASTER Scoring, as held on '+fmtDe(f.date);return 'MASTER Scoring'+(f.file?' via '+f.file:'')+(f.date?', '+fmtDe(f.date):'')}
+function finSrcText(c){const f=c.finSrc;if(!f)return '';if(f.lock)return (f.src||'Set by '+(f.by||'Leif'))+(f.date?', '+fmtDe(f.date):'')+' (locked: MASTER Scoring does not overwrite)';if(f.held)return 'MASTER Scoring, as held on '+fmtDe(f.date);return 'MASTER Scoring'+(f.file?' via '+f.file:'')+(f.date?', '+fmtDe(f.date):'')}
 function fieldSpecs(r){
   const next=[F('nextAction','Next action','textarea'),F('nextDate','Due','date'),F('priority','Priority','select',{options:PRIORITIES})];
   if(r.kind==='target')return {

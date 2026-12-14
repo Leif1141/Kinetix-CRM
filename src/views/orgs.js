@@ -34,7 +34,7 @@ export function renderOrgs(){
   // Detail (Leif 13.11.2026): where things stand now, not how the contact came about, and no city (Address has it).
   // The open next step first, else the last summary; targets lead with revenue and EBIT.
   const nowText=o=>{const na=String(o.nextAction||'').replace(/^kein offener punkt:\s*/i,'').trim();return na||String(o.lastSummary||'').trim()||String(o.description||o.notes||'').trim()};
-  const detailCell=o=>[(o.kind==='target'&&o.revenue?fmtM(o.revenue)+' rev / '+fmtM(o.ebit)+' EBIT':''),nowText(o)].filter(Boolean).join(' · ');
+  const detailCell=o=>[(o.kind==='target'&&o.revenue?fmtM(o.revenue)+' rev'+(o.ebitda!=null&&o.ebitda!==''?' / '+fmtM(o.ebitda)+' EBITDA':o.ebit!=null&&o.ebit!==''?' / '+fmtM(o.ebit)+' EBIT':''):''),nowText(o)].filter(Boolean).join(' · ');
   // Contact (Leif 13.11.2026): the person of the most recent exchange, the primary contact only when there is none;
   // someone from another firm (the sell-side adviser on a deal) shows with that firm
   const byMail=new Map();(S.people||[]).forEach(p=>{if(p.email)byMail.set(String(p.email).toLowerCase(),p)});

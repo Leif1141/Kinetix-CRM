@@ -63,11 +63,16 @@ export function mergeRecs(dup,keep){
   dup.archived=true;dup.archivedAt=today();dup.archivedReason='Merged into '+dispName(keep);dup.mergedInto=keep.id;
   return true;
 }
-function stampFin(r,k){if(r.kind==='target'&&FIN_FIELDS.includes(k))r.finSrc={file:_patchName,date:today()}}
+function stampFin(r,k){if(r.kind==='target'&&FIN_FIELDS.includes(k)&&!(r.finSrc&&r.finSrc.lock))r.finSrc={file:_patchName,date:today()}}
+// Figures from the adviser, management or Leif lock the record (finSrc.lock): a MASTER Scoring patch no longer
+// overwrites revenue, EBITDA or EBIT (Leif 14.12.2026, Schüßler: filed KG figures replaced the group figure).
+// An empty workbook cell arrives as null, never as 0 (23 records showed "EBIT 0.0").
+const NUM_FIN=['revenue','ebitda','ebit'];
 export function patchSet(r,set,src,d){
   if(!set)return;
   for(const k of Object.keys(set)){
     if(['id','kind','touches','stageLog','stage'].includes(k))continue;
+    if(NUM_FIN.includes(k)){if(r.finSrc&&r.finSrc.lock)continue;if(set[k]===''||set[k]===undefined)set[k]=null}
     if(k==='email'&&r.kind!=='person'&&set[k])continue; // addresses live on people only (Leif 10.11.2026)
     if(k==='notes'&&r.notes&&set.notes){if(!r.notes.includes(set.notes))r.notes=(r.notes+' | '+set.notes).trim();continue}
     if(k==='nextAction'&&set[k]!==r[k])r.nextSet=today();
@@ -155,8 +160,10 @@ export function applyPatchOps(ops){
         if(!r)skip('no_match',{field:f});
         else if(isArchTarget(r)&&f!=='archived')skip('archived_target',{id:r.id,field:f});
         else if(!f||!fieldAllowed(r.kind,f)||(f==='email'&&r.kind!=='person'&&o.value))skip('field_rejected',{id:r.id,field:f});
-        else if(same(r[f],o.value))skip('noop',{id:r.id,field:f});
+        else if(NUM_FIN.includes(f)&&r.finSrc&&r.finSrc.lock)skip('fin_locked',{id:r.id,field:f});
+        else if(same(r[f],NUM_FIN.includes(f)&&(o.value===''||o.value==null)?null:o.value))skip('noop',{id:r.id,field:f});
         else{
+          if(NUM_FIN.includes(f)&&(o.value===''||o.value===undefined))o.value=null;
           if(f==='nextAction'&&o.value&&o.value!==r.nextAction)r.nextSet=today();
           if(f==='stage'&&r.stage!==o.value){r.stageLog=r.stageLog||[];r.stageLog.push({stage:o.value,date:o.date||today()})}
           putVal(r,f,o.value);stampFin(r,f);stampSrc(r,f,o.source,o.date);if(f==='phone')splitPhones(r);
