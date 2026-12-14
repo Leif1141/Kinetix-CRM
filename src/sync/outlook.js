@@ -9,7 +9,7 @@ import {isIgnoredAddr} from './triage.js';
 import {matchRecords} from './match.js';
 import {FREEMAIL} from '../constants.js';
 import {allRecs, findRec} from '../state.js';
-import {parseSignature, firmFromDomain, looksName, signatureByAddress, displayToName} from './signature.js';
+import {parseSignature, firmFromDomain, looksName, signatureByAddress, displayToName, cleanSig} from './signature.js';
 import {today, isGenericMail} from '../util.js';
 import {newPerson, dispName} from '../state.js';
 
@@ -70,6 +70,7 @@ export function sigFor(p,body,disp,addr){
 }
 export function fillPerson(p,sig){
   if(!p||!sig)return [];
+  sig=cleanSig(sig,p.name);
   const f=[];
   // the address is taken only whole and only when the person has none, so street and city never mix two firms
   const addrFree=!p.street&&!p.zip&&!p.city;

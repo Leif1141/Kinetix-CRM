@@ -66,3 +66,19 @@ export function firmFromDomain(dom){
   const base=String(dom||'').split('.').slice(0,-1).join(' ').replace(/[-_]+/g,' ');
   return base.replace(/\b\w/g,c=>c.toUpperCase());
 }
+
+// Before a signature fills an existing person: a "title" that is the name, the firm, a bank or chamber, a
+// greeting, an address line or only a degree is dropped; "Firma | Straße 1" keeps the street; "München • Germany"
+// keeps the city; a mobile number read as office phone moves to mobile (Leif 14.12.2026, backfill of 70 contacts).
+const BADT=/(gmbh|\bag\b|\bkg\b|bank|sparkasse|kammer|\bihk\b|deutschland|germany|standort|^team\b|gruß|gruss|regards|fragen|durchwahl|floor|avenue|straße|strasse|unternehmensservice|unternehmerbörse|\bdub\b|^notar\b|^(dipl|diplom|bachelor|master|b\.?\s?sc|b\.?\s?a\.?|m\.?\s?sc|mba|phd|dr\.?-?ing)\b|^dr\.)/i;
+const MOB=/^\s*(\+49\s*\(?0?\)?\s*|0)1[5-7]\d/;
+export function cleanSig(sig,name){
+  if(!sig)return sig;
+  const s={...sig},sur=String(name||'').trim().split(/\s+/).pop().toLowerCase();
+  if(s.title){let t=s.title.replace(/^[\s\-\u200b(]+|[\s\-\u200b)]+$/g,'').split('|')[0].trim();
+    if(!t||(sur&&t.toLowerCase().includes(sur))||BADT.test(t)||/^(B\.?Sc\.?|MBA|PhD|[ \/.])+$/i.test(t))delete s.title;else s.title=t}
+  if(s.street)s.street=s.street.split('|').pop().trim();
+  if(s.city)s.city=s.city.split(/\s*[●•·]\s*/)[0].trim();
+  if(s.phone&&MOB.test(s.phone)){if(!s.mobile)s.mobile=s.phone;delete s.phone}
+  return s;
+}
