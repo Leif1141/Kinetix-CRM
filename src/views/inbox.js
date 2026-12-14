@@ -1,3 +1,4 @@
+import {displayToName} from '../sync/signature.js';
 import {openDialog, confirmDialog} from './dialog.js';
 import {MY_ADDR} from '../constants.js';
 import {PTYPES} from '../constants.js';
@@ -80,7 +81,7 @@ export function assignEmail(i,val){
   if(senderAddr&&rec.kind!=='person'&&!isGenericMail(senderAddr)){
     const ex=(S.people||[]).find(p=>!p.deleted&&String(p.email||'').toLowerCase()===senderAddr);
     if(ex)mapTo=ex;
-    else if(looksName(u.sname)){const p=newPerson();Object.assign(p,{name:u.sname.trim(),firm:dispName(rec),orgId:rec.id,email:senderAddr,ptype:(S.companies||[]).includes(rec)?'Target contact':'',notes:'Aus Inbox-Zuordnung angelegt am '+today()+'; prüfen'});S.people.push(p);mapTo=p}
+    else if(looksName(displayToName(u.sname))){const p=newPerson();Object.assign(p,{name:displayToName(u.sname).trim(),firm:dispName(rec),orgId:rec.id,email:senderAddr,ptype:(S.companies||[]).includes(rec)?'Target contact':'',notes:'Aus Inbox-Zuordnung angelegt am '+today()+'; prüfen'});S.people.push(p);mapTo=p}
     else{S.addrNoPerson=S.addrNoPerson||{};S.addrNoPerson[senderAddr.replace(/\./g,'_')]={orgId:rec.id,date:(u.date||'').slice(0,10)};mapTo=null}
   }
   if(senderAddr&&mapTo&&!MY_ADDR.some(m=>senderAddr.includes(m))){S.senderMap=S.senderMap||{};S.senderMap[senderAddr.replace(/\./g,'_')]=mapTo.id}

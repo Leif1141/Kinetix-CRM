@@ -28,8 +28,8 @@ export function ensurePeople(msgs){
   (msgs||[]).forEach(m=>{
     if(m.isDraft)return;
     const s=(m.sender?.emailAddress?.address||'').toLowerCase(),d=(m.receivedDateTime||'').slice(0,10);
-    const list=mine(s)?(m.toRecipients||[]).concat(m.ccRecipients||[]).map(r=>({a:(r.emailAddress?.address||'').toLowerCase(),n:r.emailAddress?.name||''}))
-      :[{a:s,n:m.sender?.emailAddress?.name||'',b:(m.uniqueBody&&m.uniqueBody.content)||m.bodyPreview||''}];
+    const list=mine(s)?(m.toRecipients||[]).concat(m.ccRecipients||[]).map(r=>({a:(r.emailAddress?.address||'').toLowerCase(),n:displayToName(r.emailAddress?.name||'')}))
+      :[{a:s,n:displayToName(m.sender?.emailAddress?.name||''),b:(m.uniqueBody&&m.uniqueBody.content)||m.bodyPreview||''}];
     list.forEach(x=>{
       if(!x.a||mine(x.a)||isGenericMail(x.a)||FREEMAIL.has(x.a.split('@')[1]||''))return;
       const e=by[x.a]=by[x.a]||{a:x.a,names:[],bodies:[],date:''};
@@ -231,7 +231,7 @@ export async function syncOutlookEmails(){
       cand.forEach(a=>{matchRecords(text,a,true).forEach(x=>{if(!recs.includes(x))recs.push(x)})});
       const t={date:msg.receivedDateTime,dir,subject:msg.subject||'(no subject)',link:msg.webLink||'',src:'Kinetix',who:dir==='out'?recipients.join(', '):sAddr,prev:cleanPrev((msg.uniqueBody&&msg.uniqueBody.content)||msg.bodyPreview,1500)};
       if(recs.length){recs.forEach(r=>{addTouch(r,key,t)});added++;if(msg.hasAttachments)attQueue.push({key,id:msg.id,holders:recs})}
-      else{if(!isDismissedUnmatched(key)&&!(S.unmatched||[]).some(u=>u.key===key)){S.unmatched=S.unmatched||[];S.unmatched.push({...t,key,sender:sAddr,sname:dir==='in'?(msg.sender?.emailAddress?.name||''):(((msg.toRecipients||[]).find(r=>!MY_ADDR.some(m=>(r.emailAddress?.address||'').toLowerCase().includes(m)))||{}).emailAddress?.name||'')})}}
+      else{if(!isDismissedUnmatched(key)&&!(S.unmatched||[]).some(u=>u.key===key)){S.unmatched=S.unmatched||[];S.unmatched.push({...t,key,sender:sAddr,sname:displayToName(dir==='in'?(msg.sender?.emailAddress?.name||''):(((msg.toRecipients||[]).find(r=>!MY_ADDR.some(m=>(r.emailAddress?.address||'').toLowerCase().includes(m)))||{}).emailAddress?.name||''))})}}
     });
     for(const q of attQueue.slice(0,25)){
       try{

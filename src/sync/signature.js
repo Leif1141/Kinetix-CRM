@@ -13,7 +13,8 @@ const STOP=/^(haftungsausschluss|disclaimer|diese e-?mail|this e-?mail|ust|amtsg
 const FIRMISH=/\b(gmbh|ag|kg|se|mbh|ug|e\.?\s?v\.?|partner|partners|consulting|beratung|group|gruppe|holding|capital|bank|kanzlei|& co)\b/i;
 
 // "Königer, Michael" (Outlook display name, surname first) is matched as "Michael Königer" (Leif 14.12.2026)
-export function displayToName(n){const m=String(n||'').match(/^\s*([^,]+),\s*([^,]+?)\s*$/);return m?m[2]+' '+m[1]:String(n||'')}
+// Two full names ("Ronny Unger, Heiko Unger") stay as they are; only "Surname, First name(s)" turns round.
+export function displayToName(n){const t=String(n||'').trim(),m=t.match(/^([^,@]+),\s*([^,@]+)$/);if(!m)return t;const w=x=>x.trim().split(/\s+/).length;if(/^(jr|sr|ii|iii|phd|mba)\.?$/i.test(m[2].trim()))return t;return w(m[1])>1&&w(m[2])>1?t:m[2].trim()+' '+m[1].trim()}
 export function parseSignature(text,name){
   const nn=norm(displayToName(name));
   if(!nn||nn.indexOf(' ')<0)return null;
