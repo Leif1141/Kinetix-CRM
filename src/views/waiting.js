@@ -12,7 +12,7 @@ import {S, allOrgs, dispName, fixUml, isDeadRec, isIgnoredRec, orgPeople, rowLab
 import {addDays, daysAgo, fmtDe, isNoticeMail, today} from '../util.js';
 
 export const NOISE_RE=/^(zugesagt|angenommen|abgelehnt|mit vorbehalt|accepted|declined|tentative|automatische antwort|automatic reply|auto(matic)?[- ]?reply|abwesenheit|out of office|undeliverable|unzustellbar|mail delivery|delivery status)\b|newsletter|anmeldebestätigung|bestätigen sie ihre|confirm your (subscription|email)|registrierungsbestätigung|lesebestätigung|read receipt|ihre [\w-]*anmeldung|seminaranmeldung/i;
-export const REPLY_DAYS=60, WAIT_MIN=10, WAIT_MAX=60;
+export const REPLY_DAYS=60, WAIT_MIN=7, WAIT_MAX=60;
 
 export function realTouch(t){
   if(!t||t.src==='Note'||isNoticeMail(t))return false;
@@ -35,11 +35,15 @@ export function lastReal(u){
 }
 // a next step on the organisation or on one of its people already covers the thread
 // "Kein offener Punkt" closes the thread only up to the day it was set (nextSet): a mail after it counts again
-const planOf=(r,d)=>{const a=(r.nextAction||'').trim();if(r.nextDate)return true;if(!a)return false;
+// Leif's own unanswered question is never closed by an undated "Kein offener Punkt" (Leif 14.12.2026, Concentro:
+// the call request of 11.12. vanished from Waiting); it shows after WAIT_MIN days until a dated step exists
+const asks=t=>!!t&&t.dir==='out'&&/\?/.test(String(t.prev||''));
+const planOf=(r,d,t)=>{const a=(r.nextAction||'').trim();if(r.nextDate)return true;if(!a)return false;
+  if(/^kein offener punkt/i.test(a)&&asks(t)&&!/ohne antwort|kein weiteres nachfassen/i.test(a))return false;
   return !/^kein offener punkt/i.test(a)||!r.nextSet||r.nextSet>=d};
-function hasPlan(u,d){
-  if(planOf(u,d))return true;
-  return u.kind!=='person'&&orgPeople(u).some(p=>planOf(p,d));
+function hasPlan(u,d,t){
+  if(planOf(u,d,t))return true;
+  return u.kind!=='person'&&orgPeople(u).some(p=>planOf(p,d,t));
 }
 // A thread can be split across records (Leif 12.11.2026, Projekt Horizon): the adviser's mail sits on the deal
 // record, Leif's answer on the adviser. Records linked by channelVia (deal -> adviser, adviser -> its deals) count as
@@ -82,7 +86,7 @@ export function waitingItems(older){
   units().forEach(u=>{
     const t=lastReal(u);if(!t||t.dir!=='out')return;
     const ty=tType(t);if(ty!=='Email'&&ty!=='Letter')return;
-    const d=(t.date||'').slice(0,10);const n=daysAgo(d);if(!d||n<WAIT_MIN||(older?n<=WAIT_MAX:n>WAIT_MAX)||hasPlan(u,d))return;
+    const d=(t.date||'').slice(0,10);const n=daysAgo(d);if(!d||n<WAIT_MIN||(older?n<=WAIT_MAX:n>WAIT_MAX)||hasPlan(u,d,t))return;
     if(answeredElsewhere(u,t,'in'))return;
     const key='wait_'+u.id+'_'+d;
     if(S.dismissed&&S.dismissed[key])return;
