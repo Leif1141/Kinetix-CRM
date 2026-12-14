@@ -9,7 +9,7 @@ import {isIgnoredAddr} from './triage.js';
 import {matchRecords} from './match.js';
 import {FREEMAIL} from '../constants.js';
 import {allRecs, findRec} from '../state.js';
-import {parseSignature, firmFromDomain, looksName, signatureByAddress} from './signature.js';
+import {parseSignature, firmFromDomain, looksName, signatureByAddress, displayToName} from './signature.js';
 import {today, isGenericMail} from '../util.js';
 import {newPerson, dispName} from '../state.js';
 
@@ -61,6 +61,40 @@ export function ensurePeople(msgs){
   return made;
 }
 
+// Every mail from a known person fills that person's empty fields from the signature: office phone, mobile,
+// title, LinkedIn and office address. Filled fields are never overwritten (Leif 14.12.2026, Königer: the
+// signature held phone, mobile and address, the record stayed empty because only new contacts were read).
+export const SIG_FIELDS=['phone','mobile','title','linkedin','street','zip','city'];
+export function sigFor(p,body,disp,addr){
+  return parseSignature(body,p.name)||parseSignature(body,p.name.replace(/\b(dr|prof|dipl\.?-?\w*)\.?\s+/gi,''))||(disp&&parseSignature(body,disp))||signatureByAddress(body,addr);
+}
+export function fillPerson(p,sig){
+  if(!p||!sig)return [];
+  const f=[];
+  // the address is taken only whole and only when the person has none, so street and city never mix two firms
+  const addrFree=!p.street&&!p.zip&&!p.city;
+  SIG_FIELDS.forEach(k=>{if(!sig[k]||p[k])return;if(['street','zip','city'].includes(k)&&!addrFree)return;p[k]=sig[k];f.push(k)});
+  if(f.length)p.updatedAt=Date.now();
+  return f;
+}
+export function fillFromSignatures(msgs){
+  const mine=a=>MY_ADDR.some(m=>a.includes(m)),seen=new Set(),out=[];
+  // newest mail first, so the current signature wins
+  [...(msgs||[])].sort((a,b)=>String(b.receivedDateTime).localeCompare(String(a.receivedDateTime))).forEach(m=>{
+    if(m.isDraft)return;
+    const a=(m.sender?.emailAddress?.address||'').toLowerCase();
+    if(!a||mine(a)||isGenericMail(a)||seen.has(a))return;
+    const p=(S.people||[]).find(q=>!q.deleted&&String(q.email||'').toLowerCase().split(/[;,\s]+/).includes(a))||(()=>{const id=S.senderMap&&S.senderMap[akey(a)],r=id&&findRec(id);return r&&r.kind==='person'?r:null})();
+    if(!p||!p.name)return;
+    if(!SIG_FIELDS.some(k=>!p[k]))return;
+    const sig=sigFor(p,(m.uniqueBody&&m.uniqueBody.content)||m.bodyPreview||'',m.sender?.emailAddress?.name||'',a);
+    if(!sig)return;
+    seen.add(a);
+    const f=fillPerson(p,sig);if(f.length)out.push(p.name+': '+f.join(', '));
+  });
+  return out;
+}
+
 // A reply from someone at a firm Leif wrote to, with a full signature, becomes a record on the spot instead of
 // waiting unassigned in Inbox (Leif 07.11.2026). The record says where it came from and asks for review.
 export async function createFromSignatures(msgs){
@@ -73,7 +107,7 @@ export async function createFromSignatures(msgs){
     const a=(m.sender?.emailAddress?.address||'').toLowerCase(),dom=a.split('@')[1]||'';
     if(!dom||mine(a)||FREEMAIL.has(dom)||!sentDom.has(dom)||done.has(dom)||isIgnoredAddr(a))return;
     if(matchRecords('',a,true).length)return;
-    const sig=parseSignature((m.uniqueBody&&m.uniqueBody.content)||m.bodyPreview,m.sender?.emailAddress?.name||'');
+    const sig=parseSignature((m.uniqueBody&&m.uniqueBody.content)||m.bodyPreview,displayToName(m.sender?.emailAddress?.name||''));
     if(!sig)return;
     done.add(dom);
     const firm=sig.firm||firmFromDomain(dom),d=(m.receivedDateTime||'').slice(0,10)||today();
@@ -208,6 +242,7 @@ export async function syncOutlookEmails(){
       }catch(e){}
     }
     try{ensurePeople(allMsgs)}catch(e){console.warn('people from mail:',e)}
+    try{fillFromSignatures(allMsgs)}catch(e){console.warn('signature fill:',e)}
   }catch(e){console.warn('Outlook sync error:',e)}
   try{const h=await import('../views/home.js');h.closeAnsweredPromises()}catch(e){console.warn('promises',e)} // Leif 28.11.2026
   return added;

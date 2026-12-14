@@ -12,13 +12,15 @@ const STREETL=/^[A-ZÄÖÜ][^@:]*?\s?\d+\s?[a-z]?(?:\s?-\s?\d+[a-z]?)?$/;
 const STOP=/^(haftungsausschluss|disclaimer|diese e-?mail|this e-?mail|ust|amtsgericht|registergericht|hrb\b|handelsregister|geschäftsführ(?:er|ung)\s*:|sitz der|am \d{1,2}\.\d{1,2}\.|von:|from:|-{2,}\s*original)/i;
 const FIRMISH=/\b(gmbh|ag|kg|se|mbh|ug|e\.?\s?v\.?|partner|partners|consulting|beratung|group|gruppe|holding|capital|bank|kanzlei|& co)\b/i;
 
+// "Königer, Michael" (Outlook display name, surname first) is matched as "Michael Königer" (Leif 14.12.2026)
+export function displayToName(n){const m=String(n||'').match(/^\s*([^,]+),\s*([^,]+?)\s*$/);return m?m[2]+' '+m[1]:String(n||'')}
 export function parseSignature(text,name){
-  const nn=norm(name);
+  const nn=norm(displayToName(name));
   if(!nn||nn.indexOf(' ')<0)return null;
   const lines=String(text||'').split(/\r?\n/).map(l=>{let x=l.replace(/ /g,' ');try{x=decodeURIComponent(x)}catch(e){}return x.trim()}).filter(Boolean);
   const i=lines.findIndex((l,n)=>n>0&&(norm(l)===nn||norm(l).startsWith(nn+' ')));
   if(i<0)return null;
-  const out={name:sp(name)},other=[];
+  const out={name:sp(displayToName(name))},other=[];
   const tail=lines.slice(i+1,i+18);
   for(let j=0;j<tail.length;j++){
     const l=tail[j];let m;
