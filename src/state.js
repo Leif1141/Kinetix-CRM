@@ -174,10 +174,15 @@ export function cadenceOf(c){
   let base=sent;const steps=CAD_STEPS.map((s,i)=>{const due=addDays(s.abs?sent:base,s.d);const from=i===0?sent:(s.k==='m6'?addDays(base,90):base);
     const doneOn=(typeof done[s.k]==='string'&&done[s.k])||(done[s.k]?due:'')||first(match[s.k],from);base=doneOn||due;
     return {k:s.k,label:s.label,due,done:!!doneOn}});
-  // a partner letter (e.g. via a sourcing partner) is followed up by the partner: no follow-up steps in the CRM (Leif 27.10.2026)
-  const partner=c.channel==='Partner letter';
+  // a partner letter (e.g. via a sourcing partner) is followed up by the partner: no follow-up steps in the CRM (Leif 27.10.2026).
+  // The same once Leif has handed an own-letter target to a partner, by Via or a recorded share (Leif 16.12.2026, Schwer
+  // Fittings: given to FalkenSteg, the follow-up email still came due); a partner who brought the deal in does not count.
+  const pl=c.channel==='Partner letter';
+  const sh=(c.sharedWith||[]).map(e=>findRec(e.recId)).find(Boolean);
+  const viaOut=!!c.channelVia&&c.channelDir!=='in'&&!/^(trade fair|messe)/i.test(c.channel||'');
+  const partner=pl||viaOut||!!sh;
   const next=(replied||partner||paused)?null:steps.find(s=>!s.done)||null;
-  return {sent,via:partner?(c.channelVia||''):'',partner,replied,paused,steps,next};
+  return {sent,via:partner?(c.channelVia||(sh?dispName(sh):'')):'',partner,handed:partner&&!pl,replied,paused,steps,next};
 }
 export function cadDue(c){const cd=cadenceOf(c);return !!(cd&&cd.next&&cd.next.due<=today())}
 // A target whose letter went out on or after the date of its next step: the letter was that step and the
