@@ -72,6 +72,12 @@ export function mergeRecs(dup,keep){
   dup.archived=true;dup.archivedAt=today();dup.archivedReason='Merged into '+dispName(keep);dup.mergedInto=keep.id;
   return true;
 }
+export function unmergeRecs(dup,keep,ids){
+  delete dup.archived;delete dup.archivedAt;delete dup.archivedReason;delete dup.mergedInto;
+  (S.people||[]).forEach(p=>{if(ids.includes(p.id)&&p.orgId===keep.id)p.orgId=dup.id});
+  if(ids.includes(keep.primaryId)){if(!dup.primaryId)dup.primaryId=keep.primaryId;delete keep.primaryId}
+  return true;
+}
 function stampFin(r,k){if(r.kind==='target'&&FIN_FIELDS.includes(k)&&!(r.finSrc&&r.finSrc.lock))r.finSrc={file:_patchName,date:today()}}
 // Figures from the adviser, management or Leif lock the record (finSrc.lock): a MASTER Scoring patch no longer
 // overwrites revenue, EBITDA or EBIT (Leif 14.12.2026, Schüßler: filed KG figures replaced the group figure).
@@ -187,6 +193,12 @@ export function applyPatchOps(ops){
       }else if(o.op==='merge'){
         const dup=o.match&&o.match.id?findRec(o.match.id):patchFind(o.match),keep=o.into&&o.into.id?findRec(o.into.id):patchFind(o.into);
         if(mergeRecs(dup,keep))made++;else skip('no_match');
+      }else if(o.op==='unmerge'){
+        // undoes a wrong merge (Leif 16.12.2026, Schlösser Olpe merged into Schlösser Mengen): looked up by id without
+        // following mergedInto; the record is live again and the named people go back to it
+        const dup=o.match&&o.match.id?findRec(o.match.id):null,keep=dup&&dup.mergedInto?findRec(dup.mergedInto):null;
+        if(!dup||!keep)skip('no_match');
+        else{const ids=Array.isArray(o.people)?o.people:[];unmergeRecs(dup,keep,ids);made++}
       }else if(o.op==='addList'){
         S.customLists=S.customLists||[];
         if(!o.name)skip('field_rejected');else if(S.customLists.includes(o.name))skip('noop');else{S.customLists.push(o.name);made++}

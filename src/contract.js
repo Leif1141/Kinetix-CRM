@@ -4,8 +4,8 @@ import {ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, OUTREACH, PTYPES, STAGES} f
 const SET_FIELDS=['metrics','namedOn','street','zip','homeStreet','homeZip','homeCity','notes','nextAction','nextDate','nextSet','angle','flag','description','contact','email','domain','title','city','address','networkPath','introPath','ptype','market','geo','status','category','ownership','location','priority','firm','cadence','orgId','linkedin','phone','mobile','detail','lastSummary','lastSummaryDate','deadReason','revisitDate','revenue','ebitda','ebit','gm','industry','tier','website','rationale','score','verdict','outreachChannel','stage','channel','channelVia','letterSent','letterStatus','fav','ignored','cadDone','archived','deadCat','primaryId','relevantFor','relevantCos','notShared','sharedWith','callBriefs','email2','channelDir','career','primaryHand','photo','photoSrc'];
 
 export const CONTRACT={
-  version:1,
-  updated:'2026-11-16',
+  version:2,
+  updated:'2026-12-16',
   ops:{
     upsertAdvisor:['match','set'],
     upsertCompany:['match','set'],
@@ -22,6 +22,7 @@ export const CONTRACT={
     setField:['match','field','value'],
     noteDone:['match','at'],
     merge:['match','into'],
+    unmerge:['match'],
     addList:['name'],
     addToList:['match','name'],
     removeFromList:['match','name'],
