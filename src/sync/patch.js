@@ -1,6 +1,6 @@
 import {openDialog, confirmDialog} from '../views/dialog.js';
 import {addrParts, composeAddress, setAddrPart} from '../addr.js';
-import {S, addTouch, allRecs, dispName, findRec, newAdvisor, newCompany, newPerson, orgByDomain, splitPhones} from '../state.js';
+import {S, addTouch, allRecs, dispName, findRec, newAdvisor, newCompany, newPerson, orgByDomain, rawRecs, splitPhones} from '../state.js';
 import {CONTRACT, fieldAllowed} from '../contract.js';
 import {autoThread, invalidateThreads, seedThreads} from '../views/threads.js';
 import {backfillPersonTouches, retriageUnmatched} from './triage.js';
@@ -13,7 +13,16 @@ import {save} from '../store/firebase.js';
 // ═══════════════════════════════════════════════════════════════
 // CLAUDE PATCH FILES — merge updates without replacing state
 // ═══════════════════════════════════════════════════════════════
+// A record merged into another (mergedInto) passes every patch on to the kept record: a group merged into its
+// operating company stays one project when a later run names the merged firm (Leif 16.12.2026, GTS and IDG).
 export function patchFind(m){
+  let r=patchFind0(m);
+  // by name a merged record is not live: its exact name still leads to the kept record, so no new card is made
+  if(!r&&m&&!m.id){const nn=normName(m.firm||m.name||'');if(nn)r=rawRecs().find(x=>x.mergedInto&&normName(dispName(x))===nn)||null}
+  for(let i=0;r&&r.mergedInto&&i<5;i++)r=findRec(r.mergedInto)||r;
+  return r;
+}
+function patchFind0(m){
   if(!m)return null;
   if(m.id){const r=findRec(m.id);if(r)return r}
   const nn=normName(m.firm||m.name||'');
