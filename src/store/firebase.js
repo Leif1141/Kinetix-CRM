@@ -34,11 +34,14 @@ export function initFirebase(){
 export function signIn(){
   const provider=new firebase.auth.GoogleAuthProvider();
   provider.setCustomParameters({prompt:'select_account'});
-  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
-    .then(()=>auth.signInWithPopup(provider))
+  // Popup straight from the tap: iPhone browsers (Safari and Chrome, both WebKit) block a popup opened after
+  // an async step, and the redirect fallback then loses its state to tracking protection (Leif 20.12.2026).
+  // Persistence LOCAL is already set in initFirebase().
+  auth.signInWithPopup(provider)
     .catch(e=>{
       const c=(e&&e.code)||'';
-      if(c.indexOf('popup')>-1||c.indexOf('cancelled-popup')>-1){auth.signInWithRedirect(provider);return}
+      if(c.indexOf('popup-blocked')>-1){auth.signInWithRedirect(provider);return}
+      if(c.indexOf('popup-closed')>-1||c.indexOf('cancelled-popup')>-1)return;
       document.getElementById('authError').textContent='Sign-in failed: '+e.message;
     });
 }
