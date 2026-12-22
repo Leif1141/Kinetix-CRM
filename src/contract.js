@@ -50,7 +50,23 @@ export const CONTRACT={
     outreachChannel:OUTREACH,
     threadVerdict:['OPEN_LEIF','OPEN_THEM','CLOSED','DEAD','UNCLEAR']
   },
-  skipReasons:['unknown_op','no_match','field_rejected','archived_target','noop'],
+  skipReasons:['unknown_op','no_match','field_rejected','archived_target','noop','fin_locked','ambiguous_match','personal_address_to_org'],
   redirectReasons:['contact_to_person']
 };
+// One check before a value is stored: patches (upserts and setField) and the edit form use it.
+// An empty value always passes (it clears the field). Returns {ok, value}; value is the normalised form.
+const V_DATE=['nextDate','revisitDate','letterSent'],V_NUM=['revenue','ebitda','ebit','gm'],V_MAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export function validate(kind,field,value){
+  if(value===null||value===undefined||value==='')return {ok:true,value};
+  if(field==='stage')return {ok:kind!=='target'||CONTRACT.enums.targetStage.includes(value),value};
+  if(V_DATE.includes(field))return {ok:/^\d{4}-\d{2}-\d{2}$/.test(String(value))&&!isNaN(new Date(value+'T12:00:00')),value};
+  if(V_NUM.includes(field)){const n=typeof value==='number'?value:+String(value).trim().replace(',','.');return {ok:!isNaN(n),value:n}}
+  if(field==='email'||field==='email2'){const v=String(value).trim();return {ok:v.split(/[;,\s]+/).filter(Boolean).every(p=>V_MAIL.test(p)),value:v}}
+  if(field==='phone'||field==='mobile'){
+    // one number per field; 'office / M mobile' in phone is split by splitPhones after the write, so it passes here
+    const v=String(value).trim(),dg=(v.match(/\d/g)||[]).length,two=/\d[\d\s\-()]{5,}\s*[\/;|,]\s*(?:M(?:obil|obile)?[.:]?\s*)?\+?\d[\d\s\-()]{6,}/i.test(v);
+    return {ok:dg>=6&&dg<=(field==='phone'&&two?34:17)&&!(field==='mobile'&&two)&&!/[A-Za-zÄÖÜäöü]{4,}/.test(v.replace(/Mobile?|Zentrale|Durchwahl/gi,'')),value:v};
+  }
+  return {ok:true,value};
+}
 export function fieldAllowed(kind,field){return ((CONTRACT.setFieldAllowed[kind]||[])).includes(field)}

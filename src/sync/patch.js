@@ -1,7 +1,7 @@
 import {openDialog, confirmDialog} from '../views/dialog.js';
 import {addrParts, composeAddress, setAddrPart} from '../addr.js';
-import {S, addTouch, allRecs, dispName, findRec, newAdvisor, newCompany, newPerson, orgByDomain, rawRecs, splitPhones} from '../state.js';
-import {CONTRACT, fieldAllowed} from '../contract.js';
+import {S, addTouch, allRecs, dispName, findRec, newAdvisor, newCompany, newPerson, orgByDomain, personByAddress, rawRecs, splitPhones} from '../state.js';
+import {CONTRACT, fieldAllowed, validate} from '../contract.js';
 import {autoThread, invalidateThreads, seedThreads} from '../views/threads.js';
 import {backfillPersonTouches, retriageUnmatched} from './triage.js';
 import {dashApplyOp} from '../views/dash.js';
@@ -21,6 +21,23 @@ export function patchFind(m){
   if(!r&&m&&!m.id){const nn=normName(m.firm||m.name||'');if(nn)r=rawRecs().find(x=>x.mergedInto&&normName(dispName(x))===nn)||null}
   for(let i=0;r&&r.mergedInto&&i<5;i++)r=findRec(r.mergedInto)||r;
   return r;
+}
+const persName=s=>normName(String(s||'').replace(/\b(Dr|Prof|Dipl|Ing|h\.?c)\b\.?(-\S+)?/gi,' '));
+function findPerson(m,set){
+  m=m||{};set=set||{};
+  if(m.id){const r=patchFind({id:m.id});if(r)return {rec:r}}
+  const byAddr=personByAddress(m.email||set.email);if(byAddr)return {rec:byAddr};
+  const nn=persName(m.name||set.name);if(!nn)return {rec:null};
+  const merged=rawRecs().find(x=>x.kind==='person'&&x.mergedInto&&persName(x.name)===nn);
+  const live=(S.people||[]).filter(p=>!p.archived&&!p.mergedInto&&!p.deleted&&persName(p.name)===nn);
+  if(!live.length&&merged){let r=merged;for(let i=0;r&&r.mergedInto&&i<5;i++)r=findRec(r.mergedInto)||r;return {rec:r}}
+  const firm=normName(set.firm||m.firm||''),orgId=set.orgId||m.orgId||'';
+  if(!firm&&!orgId)return live.length>1?{ambiguous:true}:{rec:live[0]||null};
+  const orgOf=p=>{const o=p.orgId?findRec(p.orgId):null;return o?normName(dispName(o)):''};
+  const sameOrg=p=>(orgId&&p.orgId===orgId)||(firm&&(normName(p.firm||'')===firm||orgOf(p)===firm));
+  const hit=live.filter(sameOrg);if(hit.length)return {rec:hit[0]};
+  const free=live.filter(p=>!p.orgId&&!p.firm);
+  return {rec:free.length===1?free[0]:null};
 }
 function patchFind0(m){
   if(!m)return null;
@@ -83,15 +100,16 @@ function stampFin(r,k){if(r.kind==='target'&&FIN_FIELDS.includes(k)&&!(r.finSrc&
 // overwrites revenue, EBITDA or EBIT (Leif 14.12.2026, Schüßler: filed KG figures replaced the group figure).
 // An empty workbook cell arrives as null, never as 0 (23 records showed "EBIT 0.0").
 const NUM_FIN=['revenue','ebitda','ebit'];
-export function patchSet(r,set,src,d){
+export function patchSet(r,set,src,d,rej){
   if(!set)return;
   for(const k of Object.keys(set)){
     if(['id','kind','touches','stageLog','stage'].includes(k))continue;
+    const vd=validate(r.kind,k,set[k]);if(!vd.ok){if(rej)rej(k);continue}
     if(NUM_FIN.includes(k)){if(r.finSrc&&r.finSrc.lock)continue;if(set[k]===''||set[k]===undefined)set[k]=null}
     if(k==='email'&&r.kind!=='person'&&set[k])continue; // addresses live on people only (Leif 10.11.2026)
     if(k==='notes'&&r.notes&&set.notes){if(!r.notes.includes(set.notes))r.notes=(r.notes+' | '+set.notes).trim();continue}
     if(k==='nextAction'&&set[k]!==r[k])r.nextSet=today();
-    putVal(r,k,set[k]);stampFin(r,k);stampSrc(r,k,src,d);
+    putVal(r,k,set[k]);stampFin(r,k);stampSrc(r,k,src,d);if(k==='phone')splitPhones(r);
   }
 }
 // Runs still write contact, email, mobile and title onto organisations (phase 3 part A). After every patch the
@@ -122,16 +140,20 @@ export function applyPatchOps(ops){
         let r=patchFind(Object.assign({kind:'advisor'},o.match));
         if(!r&&o.set&&o.set.domain){const d=orgByDomain(o.set.domain);if(d&&d.kind==='advisor')r=d} // one organisation per domain
         if(!r){r=newAdvisor();r.firm=(o.match&&o.match.firm)||(o.set&&o.set.firm)||'';S.advisors.push(r)}
-        patchSet(r,o.set,o.source,o.date);made++;
+        patchSet(r,o.set,o.source,o.date,k=>skip('field_rejected',{id:r.id,field:k}));made++;
       }else if(o.op==='upsertCompany'){
         let r=patchFind(Object.assign({kind:'target'},o.match));
         if(!r&&o.set&&o.set.domain){const d=orgByDomain(o.set.domain);if(d&&d.kind==='target')r=d} // one organisation per domain
         if(!r){r=newCompany();r.name=(o.match&&o.match.name)||(o.set&&o.set.name)||'';S.companies.push(r)}
-        patchSet(r,o.set,o.source,o.date);made++;
+        patchSet(r,o.set,o.source,o.date,k=>skip('field_rejected',{id:r.id,field:k}));made++;
       }else if(o.op==='upsertPerson'){
-        let r=patchFind(Object.assign({kind:'person'},o.match));
+        // A person is found by id, then by address, then by name within the organisation named in the op.
+        // A namesake at another organisation is a new person; a name alone that fits several people is not applied.
+        const pf=findPerson(o.match,o.set);
+        if(pf.ambiguous){skip('ambiguous_match');return}
+        let r=pf.rec;
         if(!r){r=newPerson();r.name=(o.match&&o.match.name)||(o.set&&o.set.name)||'';S.people.push(r)}
-        patchSet(r,o.set,o.source,o.date);made++;
+        patchSet(r,o.set,o.source,o.date,k=>skip('field_rejected',{id:r.id,field:k}));made++;
       }else if(o.op==='addTouch'){
         const r=patchFind(o.match);
         if(!r)skip('no_match');else if(isArchTarget(r))skip('archived_target');else if(!o.key||!o.touch)skip('field_rejected');
@@ -175,6 +197,7 @@ export function applyPatchOps(ops){
         if(!r)skip('no_match',{field:f});
         else if(isArchTarget(r)&&f!=='archived')skip('archived_target',{id:r.id,field:f});
         else if(!f||!fieldAllowed(r.kind,f)||(f==='email'&&r.kind!=='person'&&o.value))skip('field_rejected',{id:r.id,field:f});
+        else if(!validate(r.kind,f,o.value).ok)skip('field_rejected',{id:r.id,field:f});
         else if(NUM_FIN.includes(f)&&r.finSrc&&r.finSrc.lock)skip('fin_locked',{id:r.id,field:f});
         else if(same(r[f],NUM_FIN.includes(f)&&(o.value===''||o.value==null)?null:o.value))skip('noop',{id:r.id,field:f});
         else{

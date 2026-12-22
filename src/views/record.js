@@ -1,3 +1,4 @@
+import {validate} from '../contract.js';
 import {openDialog, confirmDialog} from './dialog.js';
 import {invalidateThreads} from '../views/threads.js';
 import {ACT_TYPES, ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, PRIORITIES, PTYPES, STAGES, VERDICTS} from '../constants.js';
@@ -102,6 +103,7 @@ export function commitField(r,s,raw){
   if(s.required&&(v===''||v===null)){toast(s.label+' cannot be empty');return false}
   if(s.set)v=s.set(v);
   if(s.key==='email'&&/^@/.test(v))v='';
+  if(['email','email2','phone','mobile','nextDate','revisitDate'].includes(s.key)&&!validate(r.kind,s.key,v).ok){toast(s.label+': '+(/email/.test(s.key)?'not a mail address':/Date/.test(s.key)?'not a date':'one phone number per field'));return false}
   if(r.kind!=='person'&&v&&(s.key==='domain'||(isNew&&(s.key==='name'||s.key==='firm')))){
     const dup=s.key==='domain'?orgByDomain(v,{except:r.id}):allOrgs().find(o=>o.id!==r.id&&!o.mergedInto&&normName(dispName(o)||'')===normName(v));
     if(dup){offerExisting(dup,s.key==='domain'?normDomain(v):v,s.key==='domain');return false}

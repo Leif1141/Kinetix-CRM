@@ -1,5 +1,5 @@
 import {FREEMAIL} from '../constants.js';
-import {S, allOrgs, dispName, findRec, orgByDomain} from '../state.js';
+import {S, allOrgs, dispName, findRec, orgByDomain, personByAddress} from '../state.js';
 import {nameTokens, normName} from '../util.js';
 
 
@@ -13,13 +13,14 @@ export function matchRecords(text,senderEmail,strict){
   let hit=null;
   // 1. try sender-map first (exact email -> record mapping)
   if(se&&S.senderMap[se.replace(/\./g,'_')]){hit=findRec(S.senderMap[se.replace(/\./g,'_')]);if(hit)out.push(hit)}
-  // 2. try domain match (never on freemail domains)
+  // 2. the person who owns the address, with their organisation
+  const per=se?personByAddress(se):null;
+  if(per){const org=per.orgId?findRec(per.orgId):null;if(org&&!org.archived&&!out.includes(org))out.push(org);if(!out.includes(per))out.push(per)}
+  // 3. the organisation that owns the domain (never a freemail domain), only when neither the sender map nor a person answered:
+  // a known person writing from another organisation's domain belongs to their own organisation.
+  // Another record's mail address on that domain counts only when no one owns the domain.
   const dom=se.split('@')[1]||'';
-  // The organisation that owns the domain wins; another record's mail address on that domain counts only when no one owns it
-  // (Leif 22.12.2026: a target whose email field held an adviser's deal address took that adviser's mails).
-  if(!hit&&dom&&!FREEMAIL.has(dom)){const byDom=orgByDomain(dom)||allOrgs().find(o=>((o.email||'').split('@')[1]||'').toLowerCase()===dom);if(byDom)out.push(byDom)}
-  // 3. people email match
-  if(se)(S.people||[]).forEach(p=>{if((p.email||'').toLowerCase()===se&&!out.includes(p)){out.push(p);if(p.orgId){const org=findRec(p.orgId);if(org&&!out.includes(org))out.push(org)}}});
+  if(!hit&&!per&&dom&&!FREEMAIL.has(dom)){const byDom=orgByDomain(dom)||allOrgs().find(o=>((o.email||'').split('@')[1]||'').toLowerCase()===dom);if(byDom)out.push(byDom)}
   // 4. fuzzy name-token matching -- ONLY when strict=false (manual/inbox use)
   if(!strict&&!out.length){
     const STOPTOK=new Set(['invest','investment','investments','deutsche','deutsches','deutschland','german','germany','capital','partners','partner','group','gruppe','holding','holdings','private','equity','industrie','industrial','industries','industriebedarf','mittelstand','unternehmen','company','advisors','advisory','consulting','beratung','bank','banking','finance','financial','financing','european','europe','international','management','solutions','systems','service','services','technik','technology','office','network']);
