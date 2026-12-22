@@ -41,8 +41,19 @@ function run(spec,e,el){
   try{fn(...parts.slice(1).map(a=>arg(a,e,el)))}catch(err){console.error('action '+parts[0],err)}
   return stop;
 }
+// Text can be selected and copied everywhere (Leif 22.12.2026): a click that ends a text selection inside the
+// clicked element does not open or run anything; buttons, links and fields still work.
+function selecting(e){
+  const s=window.getSelection&&window.getSelection();if(!s||s.isCollapsed||!s.toString().trim())return false;
+  if(e.target.closest&&e.target.closest('button,input,select,textarea,a,label,.mini,.star'))return false;
+  const host=e.target.closest&&e.target.closest('[data-click]');return !!(host&&host.contains(s.anchorNode));
+}
+// Draggable cards and rows: a press on their text selects it, a press elsewhere on the card drags.
+const SELTEXT='.nm,.na,.q-name,.q-step,.seltext';
+function pressDrag(e){const d=e.target.closest&&e.target.closest('[draggable]');if(d)d.draggable=!e.target.closest(SELTEXT)}
 function dispatch(type,e){
   if(type==='keydown'&&e.key!=='Enter')return;
+  if(type==='click'&&selecting(e))return;
   const attr='data-'+ATTR[type];
   let stopped=false;
   const orig=e.stopPropagation;
@@ -56,6 +67,7 @@ function dispatch(type,e){
 let _wired=false;
 export function initEvents(){
   if(_wired)return;_wired=true;
+  document.addEventListener('mousedown',pressDrag,true);
   for(const type of Object.keys(ATTR)){
     // toggle does not bubble, so it is caught on the way down
     document.addEventListener(type,e=>dispatch(type,e),type==='toggle');

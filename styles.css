@@ -542,3 +542,4 @@ table.gaps tbody tr:hover{background:#F4F5F9}
 .photo-lb-chg{display:inline-block;margin-top:8px;cursor:pointer;border:1px solid var(--deep);color:var(--deep);border-radius:4px;padding:3px 10px;font-size:12px}
 .photo-lb-x{position:absolute;top:4px;right:8px;border:0;background:none;font-size:22px;color:#666;cursor:pointer}
 .av-x{border:0;background:none;color:#999;cursor:pointer;margin-left:-10px;align-self:flex-start;font-size:14px;padding:0}
+.bcard .nm,.bcard .na{user-select:text;cursor:text}
