@@ -1,6 +1,6 @@
 import {S, allRecs, addTouch, dispName, findRec, fixUml, lastTouch, rowLabel} from '../state.js';
 import {addDays, esc, fmtAgo, foldSearch, toast, today, uid, wordHas, termHas} from '../util.js';
-import {searchHay} from './search.js';
+import {searchHay, digitQuery} from './search.js';
 import {openProfile} from './record.js';
 import {save} from '../store/firebase.js';
 import {renderAll} from '../main.js';
@@ -42,8 +42,8 @@ export function closePalette(){const el=document.getElementById('palette');if(el
 export function togglePalette(){const el=document.getElementById('palette');if(!el)return;if(el.hidden)openPalette();else closePalette()}
 
 function search(q){
-  q=foldSearch(q);if(q.length<1)return [];
-  const terms=q.split(' ').filter(Boolean);
+  const dq=digitQuery(q);q=foldSearch(q);if(q.length<1)return [];
+  const terms=dq?[dq]:q.split(' ').filter(Boolean);
   const scored=allRecs().map(r=>{
     const name=foldSearch(dispName(r)||'');
     let score=0;
