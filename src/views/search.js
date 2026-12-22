@@ -22,7 +22,9 @@ export function renderGlobalSearch(){
     if(o){add(o.id,{r:o,people:[]}).people.push(r)}else add(r.id,{r,people:[]});
   });
   const hits=order.map(k=>rows[k]);
-  hits.forEach(x=>{if(x.r.kind!=='person'&&!x.people.length)x.people=orgPeople(x.r).slice(0,3)});
+  // Contacts column (Leif 22.12.2026): the people who matched come first,
+  // then the org's other people, up to five names; the rest as "+N".
+  hits.forEach(x=>{if(x.r.kind==='person')return;const all=orgPeople(x.r);x.more=0;all.forEach(p=>{if(x.people.includes(p))return;if(x.people.length<5)x.people.push(p);else x.more++})});
   const kindRank={target:0,advisor:1,person:2};
   // ranking (Leif 04.12.2026): firm name first, then person name, then city, notes and the rest
   const nm=r=>terms.every(t=>termHas(foldSearch(dispName(r)||''),t));
@@ -38,9 +40,11 @@ export function renderGlobalSearch(){
         else{
           const names=[];const pn=primaryName(r);if(pn&&!x.people.some(p=>p.name===pn))names.push(esc(fixUml(pn)));
           x.people.forEach(p=>{const n=fixUml(p.name||'');if(!n||names.some(s=>s.indexOf(esc(n))>=0))return;names.push('<span data-click="!openRec|'+p.id+'|$e" style="cursor:pointer;text-decoration:underline dotted">'+esc(n)+'</span>')});
-          contact=names.join(', ');
+          contact=names.join(', ')+(x.more?' <span class="muted">+'+x.more+'</span>':'');
         }
-        const detail=[r.kind==='person'?r.title:'',r.category||r.ptype||'',r.email||'',r.city||r.location||''].filter(Boolean).join(' &middot; ');
+        // Detail: role or type, a mail address, city. An organisation without its own address shows its main contact's (Leif 22.12.2026)
+        const pr=r.kind!=='person'&&!r.email&&r.primaryId?allRecs().find(p=>p.id===r.primaryId):null;
+        const detail=[r.kind==='person'?r.title:'',r.category||r.ptype||'',r.email||(pr&&pr.email)||'',r.city||r.location||''].filter(Boolean).map(v=>esc(v)).join(' &middot; ');
         return '<tr class="rowlink" data-click="openRec|'+r.id+'|$e"><td><span class="chip">'+kindLbl[r.kind]+'</span></td><td><b>'+esc(fixUml(rowLabel(r).top))+'</b></td><td class="muted">'+contact+'</td><td class="muted">'+detail+'</td><td class="muted">'+fmtAgo(lastTouch(r))+'</td></tr>';
       }).join('')+'</table>'+(hits.length>80?'<p class="muted" style="padding:8px 12px">Showing the first 80.</p>':'')
     : '<p class="muted" style="padding:12px">Nothing found. Umlauts do not matter here - Koehler, Kohler and Köhler all match.</p>';
