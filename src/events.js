@@ -80,6 +80,9 @@ export const helperActions={
   newRecord(kind){const f={target:ACT.newCompany,advisor:ACT.newAdvisor,person:ACT.newPerson}[kind];if(f)ACT.openProfile(f())},
   newFromSelect(el){const v=el.value;el.value='';if(v==='t')helperActions.newRecord('target');else if(v==='a')helperActions.newRecord('advisor')},
   toggleBodyClass(c){document.body.classList.toggle(c)},
+  // phone bottom bar
+  botTab(t){document.body.classList.remove('tabs-open');const x=document.querySelector('.tab[data-t="'+t+'"]');if(x)x.click()},
+  botSearch(){helperActions.botTab('home');window.scrollTo(0,0);const g=document.getElementById('gSearch');if(g){g.focus();g.select()}document.querySelectorAll('#botbar button').forEach(b=>b.classList.toggle('on',b.dataset.bt==='search'))},
   toggleClass(el,c){el.classList.toggle(c)},
   addClass(el,c){el.classList.add(c)},
   removeClass(el,c){el.classList.remove(c)},
