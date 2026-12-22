@@ -1,5 +1,5 @@
 import {FREEMAIL} from '../constants.js';
-import {S, allOrgs, dispName, findRec} from '../state.js';
+import {S, allOrgs, dispName, findRec, orgByDomain} from '../state.js';
 import {nameTokens, normName} from '../util.js';
 
 
@@ -15,7 +15,9 @@ export function matchRecords(text,senderEmail,strict){
   if(se&&S.senderMap[se.replace(/\./g,'_')]){hit=findRec(S.senderMap[se.replace(/\./g,'_')]);if(hit)out.push(hit)}
   // 2. try domain match (never on freemail domains)
   const dom=se.split('@')[1]||'';
-  if(!hit&&dom&&!FREEMAIL.has(dom)){const byDom=allOrgs().find(o=>(o.domain||'').toLowerCase()===dom||((o.email||'').split('@')[1]||'').toLowerCase()===dom);if(byDom)out.push(byDom)}
+  // The organisation that owns the domain wins; another record's mail address on that domain counts only when no one owns it
+  // (Leif 22.12.2026: a target whose email field held an adviser's deal address took that adviser's mails).
+  if(!hit&&dom&&!FREEMAIL.has(dom)){const byDom=orgByDomain(dom)||allOrgs().find(o=>((o.email||'').split('@')[1]||'').toLowerCase()===dom);if(byDom)out.push(byDom)}
   // 3. people email match
   if(se)(S.people||[]).forEach(p=>{if((p.email||'').toLowerCase()===se&&!out.includes(p)){out.push(p);if(p.orgId){const org=findRec(p.orgId);if(org&&!out.includes(org))out.push(org)}}});
   // 4. fuzzy name-token matching -- ONLY when strict=false (manual/inbox use)
