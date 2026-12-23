@@ -1,8 +1,13 @@
-import {allRecs, dispName, fixUml, lastTouch, orgPeople, personOrg, rowLabel, primaryName} from '../state.js';
+import {allRecs, dispName, fixUml, lastTouch, orgPeople, personOrg, rowLabel, primaryName, touchList} from '../state.js';
 import {esc, fmtAgo, foldSearch, termHas} from '../util.js';
 
+// A phone number is found by its digits, in international and national form (+49 171 ... and 0171 ...).
+function phoneKeys(v){const d=String(v||'').replace(/\(0\)/g,'').replace(/\D/g,'');if(d.length<6)return '';return d+(d.startsWith('49')?' 0'+d.slice(2):d.startsWith('0049')?' 0'+d.slice(4):'')}
+export function digitQuery(raw){raw=String(raw||'').trim();return /^[\d\s+\/().-]{5,}$/.test(raw)&&/\d/.test(raw)?raw.replace(/\(0\)/g,'').replace(/\D/g,'').replace(/^00/,''):''}
 export function searchHay(r){
-  return foldSearch([dispName(r),r.name,r.firm,primaryName(r),r.email,r.domain,r.city,r.location,r.title,r.category,r.ptype,r.stage,r.status,(r.lists||[]).join(' '),r.description,(r.notes||'').slice(0,600)].filter(Boolean).join(' '));
+  // second address, phone numbers, the open next step and the subjects of the last mails and calls are searchable too
+  const tl=touchList(r);
+  return foldSearch([dispName(r),r.name,r.firm,primaryName(r),r.email,r.email2,r.domain,r.city,r.location,r.title,r.category,r.ptype,r.stage,r.status,(r.lists||[]).join(' '),r.description,(r.notes||'').slice(0,600),r.nextAction,tl.slice(0,8).map(t=>t.subject||'').join(' ')].filter(Boolean).join(' '))+' '+phoneKeys(r.phone)+' '+phoneKeys(r.mobile);
 }
 export function renderGlobalSearch(){
   const q=foldSearch((document.getElementById('gSearch')||{}).value||'');
@@ -10,7 +15,8 @@ export function renderGlobalSearch(){
   if(!wrap)return;
   if(q.length<2){wrap.style.display='none';return}
   wrap.style.display='';
-  const terms=q.split(' ').filter(Boolean);
+  const dq=digitQuery((document.getElementById('gSearch')||{}).value);
+  const terms=dq?[dq]:q.split(' ').filter(Boolean);
   const hitRecs=allRecs().filter(r=>{const h=searchHay(r);return terms.every(t=>termHas(h,t))});
   // One row per organisation. A person who belongs to an org (linked or by firm name) is folded into that org's row,
   // even when only the person matched. People without any org record keep their own row.

@@ -1,6 +1,6 @@
 import {openDialog, confirmDialog} from './dialog.js';
 import {CAD_LABEL, DEADREASONS} from '../constants.js';
-import {S, deadMail, dismissSugg, dispName, findRec, fixUml, orgPeople} from '../state.js';
+import {S, deadMail, dismissSugg, dispName, findRec, fixUml, isDeadSelf, orgPeople} from '../state.js';
 import {addDays, fmtDe, toast, today, uid} from '../util.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
@@ -37,6 +37,14 @@ export function completeAction(id,ev){
   partnerFallback(r);
   if(S.dismissed)delete S.dismissed['due_'+r.id];
   save();renderAll();toast('Logged as done');
+  if(!r.nextDate&&!isDeadSelf(r))askNext(r);
+}
+// Done leaves no gap: the next step is asked for at once, ten days ahead by default; closing the box means nothing follows.
+async function askNext(r){
+  const v=await openDialog({title:'Done. What comes next?',text:dispName(r)+': leave empty if nothing follows.',fields:[{key:'a',label:'Next step',type:'textarea',value:''},{key:'d',label:'Due',type:'date',value:addDays(today(),10)}],ok:'Set'});
+  if(!v||!String(v.a||'').trim()||r.nextDate)return;
+  r.nextAction=v.a.trim();r.nextDate=/^\d{4}-\d{2}-\d{2}$/.test((v.d||'').trim())?v.d.trim():addDays(today(),10);r.nextSet=today();
+  save();renderAll();
 }
 export async function quickSetAction(id,ev){
   if(ev)ev.stopPropagation();

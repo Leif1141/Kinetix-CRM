@@ -8,7 +8,7 @@ import {isDismissedUnmatched} from '../views/inbox.js';
 import {isIgnoredAddr} from './triage.js';
 import {matchRecords} from './match.js';
 import {FREEMAIL} from '../constants.js';
-import {allRecs, findRec} from '../state.js';
+import {allRecs, findRec, personByAddress} from '../state.js';
 import {parseSignature, firmFromDomain, looksName, signatureByAddress, displayToName, cleanSig} from './signature.js';
 import {today, isGenericMail} from '../util.js';
 import {newPerson, dispName} from '../state.js';
@@ -19,7 +19,7 @@ import {newPerson, dispName} from '../state.js';
 // from the address alone; without a name the address waits in S.addrNoPerson for the daily run.
 const akey=a=>a.replace(/\./g,'_');
 function personHas(a){
-  if((S.people||[]).some(p=>!p.deleted&&String(p.email||'').toLowerCase().split(/[;,\s]+/).includes(a)))return true;
+  if(personByAddress(a))return true;
   const id=S.senderMap&&S.senderMap[akey(a)],r=id&&findRec(id);
   return !!(r&&r.kind==='person');
 }
@@ -85,7 +85,7 @@ export function fillFromSignatures(msgs){
     if(m.isDraft)return;
     const a=(m.sender?.emailAddress?.address||'').toLowerCase();
     if(!a||mine(a)||isGenericMail(a)||seen.has(a))return;
-    const p=(S.people||[]).find(q=>!q.deleted&&String(q.email||'').toLowerCase().split(/[;,\s]+/).includes(a))||(()=>{const id=S.senderMap&&S.senderMap[akey(a)],r=id&&findRec(id);return r&&r.kind==='person'?r:null})();
+    const p=personByAddress(a)||(()=>{const id=S.senderMap&&S.senderMap[akey(a)],r=id&&findRec(id);return r&&r.kind==='person'?r:null})();
     if(!p||!p.name)return;
     if(!SIG_FIELDS.some(k=>!p[k]))return;
     const sig=sigFor(p,(m.uniqueBody&&m.uniqueBody.content)||m.bodyPreview||'',m.sender?.emailAddress?.name||'',a);

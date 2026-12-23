@@ -5,7 +5,8 @@ import {LEGAL} from './constants.js';
 // HELPERS
 // ═══════════════════════════════════════════════════════════════
 export function uid(){return 'r'+Math.random().toString(36).slice(2,10)}
-export function today(){return new Date().toISOString().slice(0,10)}
+// the user's local calendar day; the UTC day was a day behind from midnight to 01:00 CET (02:00 CEST)
+export function today(){const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')}
 export function addDays(d,n){const x=new Date((d||today())+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
 export function daysAgo(d){if(!d)return 9999;return Math.floor((Date.now()-new Date(d).getTime())/864e5)}
 // Profile photo (Leif 06.12.2026): small JPEG data URL on the record; nothing is loaded from outside

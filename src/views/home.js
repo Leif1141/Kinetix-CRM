@@ -46,7 +46,7 @@ export function openPromises(r){
   return (r&&r.nextAction?r.nextAction.split('|'):[]).map(s=>s.trim()).filter(s=>/^Promised\b/.test(s));
 }
 const PARTNER_CH=['Partner letter','M&A house / advisor','Tax adviser / auditor','Network / referral','Bank','Platform'];
-export const QUEUE_KINDS={deadmail:'Dead',reply:'Reply owed',overdue:'Overdue',promise:'Promise made',due:'Due today',cadence:'Letter cadence',noaction:'Live deal without next step',stale:'Stale live deal',revisit:'Revisit date reached'};
+export const QUEUE_KINDS={deadmail:'Dead',reply:'Reply owed',overdue:'Overdue',promise:'Promise made',due:'Due today',cadence:'Letter cadence',noaction:'Live deal without next step',advnoact:'Adviser in dialogue without next step',stale:'Stale live deal',revisit:'Revisit date reached'};
 let homeGrp='',homeQ='',homeKind='';
 try{homeGrp=localStorage.getItem('kxHomeGrp')||''}catch(e){}
 
@@ -97,11 +97,16 @@ export function buildQueue(){
   live.filter(c=>isStale(c)&&!c.nextDate&&!partnerQuiet(c)&&!(cadenceOf(c)&&(cadenceOf(c).next||cadenceOf(c).partner))&&!isDismissed('stale_'+c.id)).forEach(c=>{
     items.push({rec:c,kind:'stale',key:'stale_'+c.id,text:c.stage+', last contact '+(lastTouch(c)?fmtDe(lastTouch(c)):'never'),due:'',sort:'4'+(lastTouch(c)||'')});
   });
-  // Leif wrote last within 14 days: the ball is with them and the deal is listed under Waiting, not as a decision
+  // Leif wrote last within 10 days (follow-up interval, Leif 22.12.2026; before 14): the ball is with them and the deal is listed under Waiting, not as a decision
   // (Leif 28.11.2026, Mankenberg: mail to Weidner on 27.11.)
-  const ballWithThem=c=>{const l=lastReal(c);return !!(l&&l.dir==='out'&&daysAgo((l.date||'').slice(0,10))<=14)};
+  const ballWithThem=c=>{const l=lastReal(c);return !!(l&&l.dir==='out'&&daysAgo((l.date||'').slice(0,10))<=10)};
   live.filter(c=>!c.nextDate&&!isStale(c)&&!partnerQuiet(c)&&!(cadenceOf(c)&&(cadenceOf(c).next||cadenceOf(c).partner))&&!ballWithThem(c)&&!isDismissed('noact_'+c.id)).forEach(c=>{
     items.push({rec:c,kind:'noaction',key:'noact_'+c.id,text:c.stage+', no next step scheduled',due:'',sort:'3'+(lastTouch(c)||'')});
+  });
+  // An adviser, bank or investor in a running dialogue with no dated step on the firm or its people and no contact
+  // for 60 days is listed once, so the relationship does not fall out of every list (Leif 22.12.2026).
+  (S.advisors||[]).filter(a=>!a.archived&&['In dialogue','Active relationship'].includes(a.status)&&!isIgnoredRec(a)&&!a.nextDate&&!orgPeople(a).some(p=>p.nextDate)&&daysAgo(lastTouch(a)||'2000-01-01')>60&&!isDismissed('advnoact_'+a.id)).forEach(a=>{
+    items.push({rec:a,kind:'advnoact',key:'advnoact_'+a.id,text:a.status+', no next step, last contact '+(lastTouch(a)?fmtDe(lastTouch(a)):'never'),due:'',sort:'6'+(lastTouch(a)||'')});
   });
   (S.companies||[]).filter(c=>(c.stage==='Dead'||c.stage==='On hold')&&c.revisitDate&&c.revisitDate<=t&&!isDismissed('rev_'+c.id)).forEach(c=>{
     items.push({rec:c,kind:'revisit',key:'rev_'+c.id,text:'Revisit: '+(c.deadReason||c.lastSummary||'').slice(0,120),due:c.revisitDate,sort:'5'+c.revisitDate});
@@ -209,7 +214,7 @@ function rowHtml(it,sec){
     :it.kind==='reply'
     // same four buttons as every other row (Leif 08.11.2026): Done = answered, +2w = remind again in two weeks
     ?'<button class="sm primary" data-act="dismiss" data-id="'+r.id+'" data-key="'+it.key+'" title="Answered or nothing to answer">Done</button> <button class="sm" data-act="rsnooze" data-id="'+r.id+'" data-key="'+it.key+'" title="Remind me again in two weeks">+2w</button> <button class="sm" data-act="ignore" data-id="'+r.id+'" data-key="'+it.key+'" title="bis zur nächsten Aktivität">Hide</button>'+deadBtn
-    :it.kind==='stale'||it.kind==='noaction'||it.kind==='revisit'
+    :it.kind==='stale'||it.kind==='noaction'||it.kind==='revisit'||it.kind==='advnoact'
     ?'<button class="sm" data-act="set" data-id="'+r.id+'">Set action</button> <button class="sm" data-act="note" data-id="'+r.id+'" title="Tell the next run what you did">Note</button> <button class="sm" data-act="dismiss" data-id="'+r.id+'" data-key="'+it.key+'">Dismiss</button>'+deadBtn
     :'<button class="sm primary" data-act="done" data-id="'+r.id+'" data-key="'+it.key+'" title="Log as done">Done</button> <button class="sm" data-act="2w" data-id="'+r.id+'" data-key="'+it.key+'" title="Push by two weeks">+2w</button> <button class="sm" data-act="ignore" data-id="'+r.id+'" data-key="'+it.key+'" title="bis zur nächsten Aktivität">Hide</button>'+deadBtn;
   return '<div class="qrow" data-open="'+r.id+'" data-key="'+esc(it.key)+'"'+(sec?' data-sec="'+sec+'" draggable="true"':'')+'>'
@@ -222,7 +227,7 @@ function rowHtml(it,sec){
     +'</div>';
 }
 const URGENT_KINDS=['deadmail','overdue','promise','reply','due','cadence'];
-const DECIDE_KINDS=['noaction','stale','revisit'];
+const DECIDE_KINDS=['noaction','stale','revisit','advnoact'];
 // Manual order (Leif 04.11.2026): rows are dragged up and down within Today and within Needs a decision.
 // S.homeOrder holds a rank per queue key. An item without a rank (new in the queue) keeps its default slot;
 // the ranked items fill the other slots in rank order. Done, +2w, Hide, Dismiss and Dead drop the rank.

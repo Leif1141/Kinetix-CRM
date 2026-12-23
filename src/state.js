@@ -262,6 +262,9 @@ export function orgByDomain(dom,o){dom=normDomain(dom);if(!dom||FREEMAIL.has(dom
   const hit=orgs.find(x=>orgDomain(x)===dom);if(hit||!o.viaPeople)return hit||null;
   const p=(S.people||[]).find(p=>!p.archived&&p.orgId&&normDomain((p.email||'').includes('@')?p.email:'')===dom);
   return p?orgs.find(x=>x.id===p.orgId)||null:null}
+// One answer to "whose address is this": every address field of a live person (email, email2, emails; several in one field).
+export function personAddrs(p){return [p.email,p.email2,...(p.emails||[])].flatMap(x=>String(x||'').toLowerCase().split(/[;,\s]+/)).filter(x=>x.includes('@'))}
+export function personByAddress(a){a=String(a||'').toLowerCase().trim();if(!a||!a.includes('@'))return null;return (S.people||[]).find(p=>!p.deleted&&!p.archived&&!p.mergedInto&&personAddrs(p).includes(a))||null}
 // The organisation a person belongs to: linked record, else a record whose name matches the firm text, else null.
 export function personOrg(p){
   if(p.orgId){const o=findRec(p.orgId);if(o)return o}

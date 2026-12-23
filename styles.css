@@ -543,3 +543,18 @@ table.gaps tbody tr:hover{background:#F4F5F9}
 .photo-lb-x{position:absolute;top:4px;right:8px;border:0;background:none;font-size:22px;color:#666;cursor:pointer}
 .av-x{border:0;background:none;color:#999;cursor:pointer;margin-left:-10px;align-self:flex-start;font-size:14px;padding:0}
 .bcard .nm,.bcard .na{user-select:text;cursor:text}
+
+/* ---- Phone only: bottom bar, the tab strip opens from More ---- */
+.botbar{display:none}
+@media(max-width:720px){
+  .botbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-top:1px solid var(--lgray);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .botbar button{flex:1;border:0;background:none;font-size:11px;font-weight:600;color:var(--navy);padding:9px 2px;border-radius:6px;min-height:40px}
+  .botbar button.on{background:var(--navy);color:#fff}
+  .wrap{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .tabs{display:none}
+  body.tabs-open .tabs{display:flex;flex-wrap:wrap;position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));z-index:59;background:#fff;border-top:1px solid var(--lgray);border-bottom:0;padding:8px;margin:0;gap:6px;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+  body.tabs-open .tab{border-radius:6px;padding:10px 12px}
+  .toast{bottom:calc(64px + env(safe-area-inset-bottom))}
+  input,select,textarea{font-size:16px}
+  body.rec-open .botbar{display:flex}
+}

@@ -110,6 +110,8 @@ document.getElementById('tabs').addEventListener('click',e=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
   t.classList.add('active');
+  document.body.classList.remove('tabs-open');
+  document.querySelectorAll('#botbar button').forEach(b=>b.classList.toggle('on',b.dataset.bt===t.dataset.t||(b.dataset.bt==='more'&&!['home','threads','pipeline'].includes(t.dataset.t))));
   document.getElementById('p-'+t.dataset.t).classList.add('active');
   // the map needs a visible container to size itself, so it always renders on opening
   renderView(v);window.scrollTo(0,0);
