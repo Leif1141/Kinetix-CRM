@@ -13,7 +13,10 @@ export let pipeView=null,pipeSort={},pipeExpand={},pipeMore={},pipeKpi='',pipeDr
 export function resetPipeView(){pipeKpi='';pipeDrill='';pipeMore={};pipeExpand={}}
 export function chDe(c){return CH_DE[chanOf(c)]||chanOf(c)||'(no channel)'}
 export function cadChip(c){const cd=cadenceOf(c);if(!cd)return '';if(cd.replied)return '<span class="chch" style="background:#E3F1E4;color:#2E7D32">Reply received</span>';if(cd.paused)return '<span class="chch">Cadence paused</span>';if(!cd.next)return '<span class="chch">Cadence complete</span>';const od=cd.next.due<=today();return '<span class="chch" title="Letter of '+fmtDe(cd.sent)+'" style="'+(od?'background:#FBE3D6;color:#9A3B12':'')+'">'+cd.next.label+' by '+fmtDe(cd.next.due)+'</span>'}
-export function lsChip(c){if(c.letterSent)return '';const v=c.letterStatus;if(!v||!LS_DE[v])return '';return '<span class="chch" style="'+(v==='ready'?'background:#E3F1E4;color:#2E7D32':'')+'">'+LS_DE[v]+'</span>'}
+// A planned or drafted letter is only open while the company has not been approached: from Contacted on, or when a
+// partner writes the letter, the chip says nothing any more (28.12.2026).
+export const letterOpen=c=>!c.letterSent&&(c.stage||'Identified')==='Identified'&&c.channel!=='Partner letter';
+export function lsChip(c){if(!letterOpen(c))return '';const v=c.letterStatus;if(!v||!LS_DE[v])return '';return '<span class="chch" style="'+(v==='ready'?'background:#E3F1E4;color:#2E7D32':'')+'">'+LS_DE[v]+'</span>'}
 export function dueDe(d,id){
   const edit=id?' data-click="!editDue|'+id+'|$el" title="Click to change"':'';
   if(!d)return id?'<span class="duechip" style="background:#EEF0F5;color:#595959"'+edit+'>no date</span>':'';
@@ -32,11 +35,11 @@ export function shiftDue(id,days,ev){if(ev)ev.stopPropagation();const r=findRec(
 export function toggleFav(id,ev){if(id&&typeof id==='object'&&id.stopPropagation){const t=id;id=ev;ev=t}if(ev&&ev.stopPropagation)ev.stopPropagation();const r=findRec(id);if(!r)return;r.fav=!r.fav;save();renderAll();if(profRec&&profRec.id===id)openProfile(r)}
 export function letterBox(rec){
   const cd=cadenceOf(rec);
-  const st=cd?('Letter sent on '+fmtDe(cd.sent)+(cd.via?' via '+esc(cd.via):'')+' · '+(cd.replied?'Reply received, cadence ended':cd.paused?'Cadence paused (On hold)':cd.partner?'follow-up by the partner, no cadence in the CRM':cd.next?'next step: '+cd.next.label+' by '+fmtDe(cd.next.due):'Cadence complete')):(LS_DE[rec.letterStatus]||'No letter yet');
+  const st=cd?('Letter sent on '+fmtDe(cd.sent)+(cd.via?' via '+esc(cd.via):'')+' · '+(cd.replied?'Reply received, cadence ended':cd.paused?'Cadence paused (On hold)':cd.partner?'follow-up by the partner, no cadence in the CRM':cd.next?'next step: '+cd.next.label+' by '+fmtDe(cd.next.due):'Cadence complete')):letterOpen(rec)?(LS_DE[rec.letterStatus]||'No letter yet'):rec.channel==='Partner letter'?'Approach through '+esc(rec.channelVia||'the partner')+', no own letter':'No own letter on record';
   const steps=cd&&!cd.partner?'<div style="font-size:11px;margin-top:4px">'+cd.steps.map(s=>(s.done?'&#10003; ':'&#9675; ')+s.label+' '+fmtDe(s.due)).join(' &nbsp; ')+'</div>':'';
   const b=(v,t)=>'<button class="sm'+(rec.letterStatus===v?' vbtn on':'')+'" data-click="setLetterStatus|'+rec.id+'|'+v+'">'+t+'</button> ';
   return '<div style="margin-top:8px;padding:8px;border:1px solid #E3E5EC;border-radius:5px"><label style="margin:0">Letter and cadence</label><div style="font-size:12px">'+st+'</div>'+steps+
-    '<div style="margin-top:6px">'+(cd?'':b('planned','Letter planned')+b('ready','Letter drafted'))+'<button class="sm" data-click="markLetterSent|'+rec.id+'">Letter sent...</button></div></div>';
+    '<div style="margin-top:6px">'+(cd||!letterOpen(rec)?'':b('planned','Letter planned')+b('ready','Letter drafted'))+'<button class="sm" data-click="markLetterSent|'+rec.id+'">Letter sent...</button></div></div>';
 }
 // Contact was made (letter, mail, call, meeting); a note alone is not contact
 // A channel counts as an approach too: a deal passed through an adviser leaves no touch on the record (a company passed on by a law firm).
