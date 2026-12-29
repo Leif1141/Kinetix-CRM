@@ -62,9 +62,10 @@ export function goTab(t){if(t==='followups'||t==='overview')t='home';document.qu
 // Views by tab. A change marks every view stale; only the visible one renders at once, the others
 // render when their tab is opened. Badges are counted separately so hidden tabs stay current.
 // Reports loads on first open (start-up size); its actions register then
-let _insReg=false;
+let _insReg=false,_fnReg=false;
 export const VIEWS={
   home:()=>{renderHome();renderGlobalSearch()},
+  funnel:()=>import('./views/funnel.js').then(m=>{if(!_fnReg){registerActions(m,'views/funnel');_fnReg=true}withRenderCache(()=>m.renderFunnelTab())}),
   orgs:renderOrgs, people:renderPeople, pipeline:renderPipeline, threads:renderThreads, inbox:renderInbox,
   locations:renderLocations, gaps:()=>import('./views/gaps.js').then(m=>withRenderCache(()=>m.renderGaps())), reports:()=>Promise.all([import('./views/insights.js'),import('./views/reports.js')]).then(([m,r])=>{if(!_insReg){registerActions(m,'views/insights');registerActions(r,'views/reports');_insReg=true}withRenderCache(()=>{m.renderInsights();try{r.renderWeekTable()}catch(e){console.warn('week table',e)}})}), screening:()=>import('./views/screening.js').then(m=>withRenderCache(()=>m.renderScreening())), data:renderData, dash:dashRefresh
 };
@@ -103,6 +104,7 @@ document.getElementById('tabs').addEventListener('click',e=>{
   if(v==='pipeline'){const f=document.getElementById('fFav');if(f)f.checked=false}
   // the global search and its results clear too, so nothing stays selected (Leif 20.11.2026)
   const gs=document.getElementById('gSearch');if(gs&&gs.value){gs.value='';try{renderGlobalSearch()}catch(err){}}
+  if(v==='funnel')import('./views/funnel.js').then(m=>m.setFunnelDrill(null));
   if(v==='screening')import('./views/screening.js').then(m=>m.resetScreeningView());
   ({home:resetHomeView,people:resetPeopleView,pipeline:resetPipeView,threads:resetThreadsView,reports:()=>{if(_insReg)import('./views/insights.js').then(m=>m.closeRepDrill())}}[v]||(()=>{}))();
   if(document.body.classList.contains('rec-open'))closeProfile();
