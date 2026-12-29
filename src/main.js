@@ -1,5 +1,6 @@
 import {registerActions, initEvents, helperActions} from './events.js';
 import {invalidateShares} from './shares.js';
+import {watchVersion} from './update.js';
 import {ALLOWED_EMAILS} from './config.js';
 import {S, fixKinds, migrateChannels, migrateStages, withRenderCache} from './state.js';
 
@@ -134,6 +135,7 @@ document.addEventListener('keydown',e=>{
 });
 
 // BOOT
+watchVersion();
 if(initFirebase()){
   window.__authGate=setTimeout(()=>{const a=document.getElementById('authScreen');if(a&&!currentUser)a.style.display='flex'},6000);
   auth.getRedirectResult().catch(()=>{});

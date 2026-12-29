@@ -72,7 +72,17 @@ function stampSrc(r,k,src,d){if(src&&SRC_FIELDS.includes(k)){r.src=r.src||{};r.s
 // On a person the address is their own office; empty means the organisation's address (Leif 05.11.2026).
 // A title holds the person's own role; an assistant named in it is a person of their own (Leif 29.12.2026).
 const ownTitle=v=>typeof v==='string'?v.replace(/\s*[;,|]\s*(sekretariat|assistenz|assistentin|assistent|vorzimmer|office|pa)\s*:\s*.+$/i,''):v;
+// One home for the verdict (Leif 29.12.2026: verdict "watch" next to a flag "Profile: Pursue"): a flag that opens with
+// "Profile <date>: Pursue, reason" sets the verdict field and keeps only the reason. A pass proposal on a company
+// already in talks counts as watch; a Dead record keeps its verdict.
+export function splitFlag(v){
+  const m=/^"?\s*Profile?\b[^:]{0,60}:\s*(pursue|watch|pass(?:ed)?)\b\s*(?:\((?:Vorschlag|proposal)\))?\s*[,;:.-]*\s*/i.exec(typeof v==='string'?v:'');
+  if(!m)return {verdict:'',flag:v};
+  const w=m[1].toLowerCase(),rest=v.slice(m[0].length).replace(/^"+|"+$/g,'').trim();
+  return {verdict:w.startsWith('pass')?'passed':w,flag:rest.charAt(0).toUpperCase()+rest.slice(1)};
+}
 function putVal(r,k,v){
+  if(k==='flag'&&r.kind==='target'){const f=splitFlag(v);v=f.flag;if(f.verdict&&r.stage!=='Dead')r.verdict=f.verdict==='passed'&&!['','Identified','On hold'].includes(r.stage||'')?'watch':f.verdict}
   if(k==='title'&&r.kind==='person')v=ownTitle(v);
   if(k==='street'||k==='zip'||(k==='city'&&(r.street||r.zip))){setAddrPart(r,k,v==null?'':String(v));fillAddress(r);return}
   r[k]=v;
