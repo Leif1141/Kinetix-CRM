@@ -13,7 +13,7 @@ export function daysAgo(d){if(!d)return 9999;return Math.floor((Date.now()-new D
 export function photoOk(p){return !!(p&&typeof p.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p.photo))}
 export function initialsOf(name){const w=String(name||'').replace(/^(Dr\.|Prof\.|Dipl\.-\S+)\s+/g,'').trim().split(/\s+/).filter(Boolean);return ((w[0]||'')[0]||'').concat(w.length>1?w[w.length-1][0]:'').toUpperCase()}
 export function avatarHtml(p,size){size=size||22;const st='width:'+size+'px;height:'+size+'px';
-  return photoOk(p)?'<img class="av" style="'+st+'" src="'+p.photo+'" alt="">':'<span class="av av-ini" style="'+st+';font-size:'+Math.round(size*0.4)+'px">'+esc(initialsOf(p&&p.name))+'</span>'}
+  return photoOk(p)?'<img class="av" style="'+st+'" src="'+p.photo+'" alt="" loading="lazy" decoding="async">':'<span class="av av-ini" style="'+st+';font-size:'+Math.round(size*0.4)+'px">'+esc(initialsOf(p&&p.name))+'</span>'}
 export function esc(s){return (s??'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 export function fmtM(v){return (v===''||v===null||v===undefined||isNaN(v))?'-':Number(v).toFixed(1)}
 export function fmtD(d){if(!d)return '-';return new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}

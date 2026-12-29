@@ -1,6 +1,7 @@
 import {registerActions, initEvents, helperActions} from './events.js';
 import {invalidateShares} from './shares.js';
 import {watchVersion} from './update.js';
+import {lib, preloadLibs} from './libs.js';
 import {ALLOWED_EMAILS} from './config.js';
 import {S, fixKinds, migrateChannels, migrateStages, withRenderCache} from './state.js';
 
@@ -15,7 +16,7 @@ import {initPalette} from './views/palette.js';
 import {undoLast} from './store/firebase.js';
 import {renderGlobalSearch} from './views/search.js';
 import {renderInbox} from './views/inbox.js';
-import {renderLocations} from './views/map.js';
+import {renderLocations, showMap} from './views/map.js';
 import {renderOrgs} from './views/orgs.js';
 import {renderPeople, resetPeopleView} from './views/people.js';
 import {renderPipeline, resetPipeView} from './views/pipeline.js';
@@ -68,7 +69,7 @@ export const VIEWS={
   home:()=>{renderHome();renderGlobalSearch()},
   funnel:()=>import('./views/funnel.js').then(m=>{if(!_fnReg){registerActions(m,'views/funnel');_fnReg=true}withRenderCache(()=>m.renderFunnelTab())}),
   orgs:renderOrgs, people:renderPeople, pipeline:renderPipeline, threads:renderThreads, inbox:renderInbox,
-  locations:renderLocations, gaps:()=>import('./views/gaps.js').then(m=>withRenderCache(()=>m.renderGaps())), reports:()=>Promise.all([import('./views/insights.js'),import('./views/reports.js')]).then(([m,r])=>{if(!_insReg){registerActions(m,'views/insights');registerActions(r,'views/reports');_insReg=true}withRenderCache(()=>{m.renderInsights();try{r.renderWeekTable()}catch(e){console.warn('week table',e)}})}), screening:()=>import('./views/screening.js').then(m=>withRenderCache(()=>m.renderScreening())), data:renderData, dash:dashRefresh
+  locations:renderLocations, gaps:()=>import('./views/gaps.js').then(m=>withRenderCache(()=>m.renderGaps())), reports:()=>Promise.all([import('./views/insights.js'),import('./views/reports.js'),lib('chart').catch(()=>{})]).then(([m,r])=>{if(!_insReg){registerActions(m,'views/insights');registerActions(r,'views/reports');_insReg=true}withRenderCache(()=>{m.renderInsights();try{r.renderWeekTable()}catch(e){console.warn('week table',e)}})}), screening:()=>import('./views/screening.js').then(m=>withRenderCache(()=>m.renderScreening())), data:renderData, dash:dashRefresh
 };
 const _stale=new Set(Object.keys(VIEWS));
 export function activeView(){const t=document.querySelector('#tabs .tab.active');return t?t.dataset.t:'home'}
@@ -101,7 +102,7 @@ document.getElementById('tabs').addEventListener('click',e=>{
   // a tab always opens the base view of its section (Leif 29.10.2026): an open record closes,
   // searches, filters and drill-downs reset
   const v=t.dataset.t;
-  ({home:['homeSearch'],orgs:['oSearch','oKind','oStage','oList'],people:['pSearch','pType','pHas'],pipeline:['fSearch','fChan'],threads:['thSearch','thCat'],locations:['locKind']}[v]||[]).forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+  ({home:['homeSearch'],orgs:['oSearch','oKind','oStage','oList'],people:['pSearch','pType','pHas'],pipeline:['fSearch','fChan'],threads:['thSearch','thCat']}[v]||[]).forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
   if(v==='pipeline'){const f=document.getElementById('fFav');if(f)f.checked=false}
   // the global search and its results clear too, so nothing stays selected (Leif 20.11.2026)
   const gs=document.getElementById('gSearch');if(gs&&gs.value){gs.value='';try{renderGlobalSearch()}catch(err){}}
@@ -117,7 +118,9 @@ document.getElementById('tabs').addEventListener('click',e=>{
   document.querySelectorAll('#botbar button').forEach(b=>b.classList.toggle('on',b.dataset.bt===t.dataset.t||(b.dataset.bt==='more'&&!['home','threads','pipeline'].includes(t.dataset.t))));
   document.getElementById('p-'+t.dataset.t).classList.add('active');
   // the map needs a visible container to size itself, so it always renders on opening
-  renderView(v);window.scrollTo(0,0);
+  // unchanged data: the drawn map comes back as it was
+  if(!(v==='locations'&&!viewIsStale(v)&&showMap()))renderView(v);
+  window.scrollTo(0,0);
 });
 
 // Escape (Leif 04.11.2026) does what a click on the active tab does: any open record closes and the section is
@@ -135,7 +138,7 @@ document.addEventListener('keydown',e=>{
 });
 
 // BOOT
-watchVersion();
+watchVersion();preloadLibs();
 if(initFirebase()){
   window.__authGate=setTimeout(()=>{const a=document.getElementById('authScreen');if(a&&!currentUser)a.style.display='flex'},6000);
   auth.getRedirectResult().catch(()=>{});

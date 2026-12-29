@@ -1,4 +1,4 @@
-import {GRP_DEF, grpOf} from '../state.js';
+import {GRP_DEF, grpOf, withRenderCache} from '../state.js';
 import {PRIO_COL, PRIO_DEF} from '../constants.js';
 import {daysAgo, esc} from '../util.js';
 
@@ -6,6 +6,14 @@ import {daysAgo, esc} from '../util.js';
 // ═══════════════════════════════════════════════════════════════
 // UI HELPERS
 // ═══════════════════════════════════════════════════════════════
+// Long tables: the first rows at once, the rest in small steps right after, so a tab opens without waiting for all rows.
+export function fillRows(box,head,rows,rowHtml,foot,first=40,step=120){
+  box.innerHTML=head+rows.slice(0,first).map(rowHtml).join('')+foot;
+  const tok=box._fill=(box._fill||0)+1,tb=box.querySelector('tbody');let i=first;
+  const more=()=>{if(box._fill!==tok||!tb||!tb.isConnected||i>=rows.length)return;
+    withRenderCache(()=>tb.insertAdjacentHTML('beforeend',rows.slice(i,i+step).map(rowHtml).join('')));i+=step;setTimeout(more,12)};
+  if(rows.length>first)setTimeout(more,30);
+}
 export function stagePill(s){const col={'Identified':'#8C97B8','Contacted':'#434F80','Replied':'#C6943E','Meeting':'#C6943E','NDA':'#2E7D32','LOI':'#1565C0','Diligence':'#1565C0','Closed':'#2E7D32','Dead':'#999'};return '<span class="pill" style="background:'+(col[s]||'#888')+';color:#fff">'+esc(s)+'</span>'}
 export function prioChip(r){return r.priority?'<span class="pill" style="background:'+(PRIO_COL[r.priority]||'#8C97B8')+';color:#fff" title="'+(PRIO_DEF[r.priority]||'')+'">'+r.priority+'</span>':''}
 export function dueChip(d){if(!d)return '';const n=-daysAgo(d);const t=n<0?Math.abs(n)+'d overdue':n===0?'due today':'due in '+n+'d';const c=n<0?'var(--red)':n===0?'#C6943E':'#2E7D32';return '<span class="duechip" style="background:'+c+'22;color:'+c+'">'+t+'</span>'}

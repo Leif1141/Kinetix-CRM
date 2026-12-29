@@ -1,6 +1,6 @@
 import {GRP_DEF, S, liveOnly, allOrgs, dispName, grpOf, introOf, introducedBy, lastTouch, personOrg, primaryOf, resetIntroIndex, tType} from '../state.js';
 import {avatarHtml, esc, fmtAgo, normName, wordHit} from '../util.js';
-import {starHtml, dueChip} from './ui.js';
+import {fillRows, starHtml, dueChip} from './ui.js';
 
 export let psortK='lastc';
 export let psortD=-1;
@@ -128,14 +128,13 @@ export function renderPeople(){
   const nextCell=p=>{if(p.nextAction)return '<div class="nx">'+esc(p.nextAction)+'</div>'+(p.nextDate?dueChip(p.nextDate):'');
     const o=firmStep(p);return o?'<div class="nx" title="Next step of '+esc(dispName(o))+'">'+esc(o.nextAction)+'</div><div class="sub">'+(o.nextDate?dueChip(o.nextDate)+' ':'')+'(firm)</div>':''};
   const chip=p=>{const g=GRP_DEF.find(x=>x.k===personGrp(p))||GRP_DEF[5];return '<span class="gchip" style="background:'+g.c+'">'+(g.s||g.t)+'</span>'};
-  document.getElementById('peopleTable').innerHTML='<table class="ppl"><colgroup><col style="width:21%"><col style="width:84px"><col style="width:14%"><col style="width:16%"><col style="width:20%"><col style="width:86px"><col></colgroup><tr>'+hdr('name','Name')+'<th>Type</th>'+hdr('firm','Organization')+'<th>Email / phone</th><th>Intro</th>'+hdr('lastc','Last contact')+'<th>Next step</th></tr>'
-    +rows.slice(0,400).map(p=>'<tr class="rowlink" data-click="openRec|'+p.id+'|$e">'
+  fillRows(document.getElementById('peopleTable'),'<table class="ppl"><colgroup><col style="width:21%"><col style="width:84px"><col style="width:14%"><col style="width:16%"><col style="width:20%"><col style="width:86px"><col></colgroup><tr>'+hdr('name','Name')+'<th>Type</th>'+hdr('firm','Organization')+'<th>Email / phone</th><th>Intro</th>'+hdr('lastc','Last contact')+'<th>Next step</th></tr>',rows.slice(0,400),p=>'<tr class="rowlink" data-click="openRec|'+p.id+'|$e">'
       +'<td><div class="pn">'+starHtml(p)+avatarHtml(p,44)+'<div><b class="pnm">'+esc(p.name)+'</b>'+(p.title?'<div class="ptt">'+esc(p.title)+'</div>':'')+'</div></div></td>'
       +'<td>'+chip(p)+'</td>'
       +'<td>'+esc(p.firm||'-')+'</td>'
       +'<td><div class="em">'+(p.email?'<a href="mailto:'+esc(p.email)+'" data-click="!">'+esc(p.email)+'</a>':'')+'</div>'+(p.__general?'<div class="sub">general address</div>':'')+((p.mobile||p.phone)?'<div class="sub">'+esc(p.mobile||p.phone)+'</div>':'')+'</td>'
       +'<td>'+introCell(p)+'</td>'
       +'<td>'+lastCell(p)+'</td>'
-      +'<td>'+nextCell(p)+'</td></tr>').join('')+'</table>';
+      +'<td>'+nextCell(p)+'</td></tr>','</table>');
 }
 export function sortPeople(k){if(psortK===k)psortD*=-1;else{psortK=k;psortD=k==='lastc'?-1:1}renderPeople()}

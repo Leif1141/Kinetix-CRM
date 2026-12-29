@@ -48,7 +48,17 @@ export function archiveRecs(recs,reason){
 }
 export function unarchiveAll(){let n=0;rawRecs().forEach(r=>{if(r.archived){delete r.archived;delete r.archivedAt;delete r.archivedReason;n++}});save();renderAll();toast(n+' records restored');}
 export function toggleArchived(on){S.showArchived=!!on;save();renderAll()}
-export function findRec(id){return rawRecs().find(r=>r.id===id)}
+// Lookup by id through an index that is rebuilt when a collection is replaced, grows or shrinks; a hit is checked, a
+// miss falls back to the scan. The scan alone cost most of a page render (Leif 29.12.2026, speed).
+let _ix=null;
+const _ixSig=()=>['companies','advisors','people'].map(k=>{const a=S[k]||[];return [S[k],a.length,a[a.length-1]]}).flat();
+export function findRec(id){
+  const sig=_ixSig();
+  if(!_ix||sig.some((v,i)=>v!==_ix.sig[i])){const m=new Map();rawRecs().forEach(r=>{if(r&&!m.has(r.id))m.set(r.id,r)});_ix={sig,m}}
+  const hit=_ix.m.get(id);if(hit&&hit.id===id)return hit;
+  if(id===undefined||id===null||id==='')return undefined;
+  return rawRecs().find(r=>r.id===id);
+}
 export function dispName(r){return r.name||r.firm}
 // Two-line label for lists (Leif 27.10.2026): the organisation on top, the person below. A person shows the
 // organisation they belong to (linked record, else the firm field) on top and their own name below; a company
@@ -248,7 +258,8 @@ export function umlMap(){
   out.sort((a,b)=>b[0].length-a[0].length);
   _umlMap=out;return out;
 }
-export function fixUml(s){if(!s)return s;let t=String(s);umlMap().forEach(p=>{if(t.indexOf(p[0])>=0)t=t.split(p[0]).join(p[1])});return t}
+const _umlDone=new Map();
+export function fixUml(s){if(!s)return s;s=String(s);let t=_umlDone.get(s);if(t!==undefined)return t;t=s;umlMap().forEach(p=>{if(t.indexOf(p[0])>=0)t=t.split(p[0]).join(p[1])});if(_umlDone.size>20000)_umlDone.clear();_umlDone.set(s,t);return t}
 export function splitPhones(r){ // 22.10.2026 (Leif): one number per field. 'Festnetz / M Mobil' wird in phone und mobile getrennt.
   if(!r||!r.phone)return;const m=String(r.phone).match(/^(.+?)\s+[\/;|]\s+(?:M(?:obil|obile)?[.:]?\s*)?(\+?\d[\d\s\-()]+)$/i);
   const dg=x=>(x.match(/\d/g)||[]).length;

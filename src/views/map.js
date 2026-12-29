@@ -1,7 +1,8 @@
-import {S, allOrgs, allRecs, dispName, findRec, fixUml, lastTouch, liveOnly, orgPeople, personOrg, primaryName} from '../state.js';
+import {S, allOrgs, dispName, allRecs, findRec, fixUml, lastTouch, liveOnly, orgPeople, personOrg, primaryName, withRenderCache} from '../state.js';
 import {daysAgo, esc, normName, toast} from '../util.js';
 import {save} from '../store/firebase.js';
 import {addrParts} from '../addr.js';
+import {lib} from '../libs.js';
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -42,7 +43,8 @@ export function distKm(a,b){const R=6371,t=x=>x*Math.PI/180;
   return 2*R*Math.asin(Math.sqrt(h));}
 export const MEET_RE=/kaffee|coffee|treffen|pers[oö]nlich|vorbeikommen|besuch|vor ort|wenn ich (da|dort|in)\b|sobald ich|lunch|mittagessen|meet in person|come by|drop by|in t[oó]uch once/i;
 export function meetSignal(r){return MEET_RE.test(((r.nextAction||'')+' '+(r.notes||'')+' '+(r.detail||'')+' '+(r.lastSummary||'')))}
-export function nearRecords(city,km){
+export function nearRecords(city,km){return withRenderCache(()=>nearRecs(city,km))}
+function nearRecs(city,km){
   const ll=cityLL(city); if(!ll)return null;
   const out=[];
   locGroups('').forEach(g=>{
@@ -103,27 +105,27 @@ export function copyBriefing(){
   if(!window.__brief){toast('Click "Show" first');return}
   navigator.clipboard.writeText(window.__brief).then(()=>toast('Briefing copied'),()=>toast('Clipboard blocked'));
 }
-export function renderClusters(){
+export function renderClusters(groups){
   const box=document.getElementById('locClusters'); if(!box)return;
   const km=+((document.getElementById('locKm')||{}).value)||75;
-  const tg=allRecs().filter(r=>r.kind==='target'&&!offTarget(r)&&cityLL(recCity(r)));
-  const seen={},rows=[];
-  tg.forEach(r=>{const c=recCity(r); if(seen[c])return; seen[c]=1;
-    const near=nearRecords(c,km)||[];
-    const t=near.filter(x=>x.r.kind==='target'&&!offTarget(x.r));
-    const a=near.filter(x=>x.r.kind!=='target');
-    if(t.length>=3)rows.push({c,t,a});
+  // the places of every firm once, then plain distances: the full nearby search per town took seven seconds
+  const all=(groups||locGroups('')).map(g=>({g,pts:[...new Set([g.city].concat(g.people.map(recCity)).filter(Boolean))].map(cityLL).filter(Boolean)})).filter(x=>x.pts.length);
+  const seen={},rows=[],near=(ll,p)=>Math.abs(p[0]-ll[0])*111<=km&&distKm(ll,p)<=km;
+  all.forEach(({g})=>{if(g.rec.kind!=='target')return;const c=recCity(g.rec),ll=cityLL(c);if(!ll||seen[c])return;seen[c]=1;
+    const hit=all.filter(x=>x.pts.some(p=>near(ll,p)));
+    const t=hit.filter(x=>x.g.rec.kind==='target');
+    if(t.length>=3)rows.push({c,t:t.map(x=>x.g).sort((a,b)=>distKm(ll,cityLL(a.city)||ll)-distKm(ll,cityLL(b.city)||ll)),a:hit.length-t.length});
   });
   rows.sort((x,y)=>y.t.length-x.t.length);
   box.innerHTML=rows.length?rows.slice(0,10).map(x=>
     '<div style="padding:8px 12px;border-bottom:1px solid #E8E8EC"><b>'+esc(x.c)+'</b> '
     +'<span class="chip" style="background:#C00000;color:#fff">'+x.t.length+' targets</span> '
-    +'<span class="chip">'+x.a.length+' contacts</span> '
+    +'<span class="chip">'+x.a+' contacts</span> '
     +'<button class="sm" data-click="nearbyFor|'+esc(x.c)+'">Briefing</button>'
-    +'<div class="muted" style="font-size:12px;margin-top:3px">'+x.t.slice(0,6).map(y=>esc(dispName(y.r))).join(' · ')+(x.t.length>6?' …':'')+'</div></div>'
+    +'<div class="muted" style="font-size:12px;margin-top:3px">'+x.t.slice(0,6).map(g=>esc(g.name)).join(' · ')+(x.t.length>6?' …':'')+'</div></div>'
   ).join(''):'<p class="muted" style="padding:12px">No region with three or more targets within '+km+' km yet.</p>';
 }
-export let locMap=null,locLayer=null;
+export let locMap=null;
 let locPins=[]; // {m,gr,city} per marker, for the in-view list
 // Colour and label per record category. Used by the map markers, the region list and the nearby briefing.
 export function locParty(r){
@@ -216,76 +218,97 @@ export function clusterCities(byCity,km){
     recs:cl.cities.reduce((a,c)=>a.concat(byCity[c]),[])
   })).sort((a,b)=>b.recs.length-a.recs.length);
 }
-export function setLocRadius(v){S.locRadius=+v;save();renderLocations()}
-export function renderLocations(){
-  const kind=document.getElementById('locKind').value;
-  const groups0=locGroups(kind);
-  const nPeople=groups0.reduce((a,g)=>a+g.people.length,0);
-  document.getElementById('locCount').textContent=groups0.length+' firms and contacts with a city ('+nPeople+' people folded into their firms)';
-  const byCity={};groups0.forEach(g=>{(byCity[g.city]=byCity[g.city]||[]).push(g)});
-  const cities=Object.keys(byCity).sort((a,b)=>byCity[b].length-byCity[a].length);
-  const km=S.locRadius||100;
-  const groups=clusterCities(byCity,km);
+export function setLocRadius(v){S.locRadius=+v;save();later(drawRegions)}
+// Categories on the map: one switch each, All and None (Leif 29.12.2026: "pick category select deselect easily eg
+// targets"). The choice stays in this browser. Every category has its own layer, so a switch only shows or hides it.
+const CATS=[['Target','#C00000','Targets'],['M&A advisor','#2E3C65','M&A advisers'],['Financing','#2E7D32','Financing'],['Investor / FO','#7030A0','Investors / FO'],['DD / industry advisor','#C6943E','DD / industry'],['HR / interns','#FFC000','HR'],['Admin','#595959','Admin'],['Personal','#A9A4C6','Personal'],['Other','#8C97B8','Other'],['Contact','#434F80','Contacts without firm']];
+let locOff=new Set((()=>{try{return JSON.parse(localStorage.getItem('kxMapOff')||'[]')}catch(e){return []}})());
+let locAll=[],locCat={};
+const catOn=g=>!locOff.has(g.cat[0]);
+export function mapCat(k){
+  const have=CATS.map(c=>c[0]);
+  if(k==='all')locOff=new Set();else if(k==='none')locOff=new Set(have);
+  else if(CATS[+k]){const c=CATS[+k][0];if(locOff.has(c))locOff.delete(c);else locOff.add(c)}
+  try{localStorage.setItem('kxMapOff',JSON.stringify([...locOff]))}catch(e){}
+  drawCats();applyCats();renderInView();later(()=>{drawRegions();});
+}
+function drawCats(){
+  const el=document.getElementById('locCats');if(!el)return;
+  const n={};locAll.forEach(g=>{n[g.cat[0]]=(n[g.cat[0]]||0)+1});
+  el.innerHTML='<button class="sm mapall" data-click="mapCat|all">All</button><button class="sm mapall" data-click="mapCat|none">None</button>'
+    +CATS.map(([c,col,t],i)=>n[c]?'<button class="mapcat'+(locOff.has(c)?'':' on')+'" aria-pressed="'+!locOff.has(c)+'" data-click="mapCat|'+i+'"><span style="background:'+col+'"></span>'+t+' '+n[c]+'</button>':'').join('');
+  const on=locAll.filter(catOn),nP=on.reduce((a,g)=>a+g.people.length,0);
+  document.getElementById('locCount').textContent=on.length+' of '+locAll.length+' firms and contacts shown ('+nP+' people in their firms)';
+}
+function applyCats(){if(!locMap)return;Object.entries(locCat).forEach(([c,l])=>{const on=!locOff.has(c);if(on&&!locMap.hasLayer(l))l.addTo(locMap);else if(!on&&locMap.hasLayer(l))l.remove()})}
+let _later=0;function later(fn){clearTimeout(_later);_later=setTimeout(()=>withRenderCache(fn),40)}
+function drawRegions(){
+  const byCity={};locAll.filter(catOn).forEach(g=>{(byCity[g.city]=byCity[g.city]||[]).push(g)});
+  const km=S.locRadius||100,groups=clusterCities(byCity,km);
   const ctl='<div style="padding:8px 12px;border-bottom:1px solid #E8E8EC;font-size:11px">Region size '
     +'<select data-change="setLocRadius|$v">'+[50,75,100,150,200].map(v=>'<option value="'+v+'"'+(km===v?' selected':'')+'>'+v+' km</option>').join('')+'</select>'
     +' <span class="muted">'+groups.length+' regions from '+Object.keys(byCity).length+' places</span></div>';
   const catOrder=g=>g.cat[0]==='Target'?0:g.cat[0]==='Contact'?9:1;
-  document.getElementById('locList').innerHTML=ctl+(groups.map(g=>'<div style="padding:8px 12px;border-bottom:1px solid #E8E8EC"><b style="cursor:pointer;text-decoration:underline dotted" title="Auf der Karte zeigen" data-click="locFocus|'+esc(g.head)+'">'+esc(g.head)+'</b> <span class="muted">('+g.recs.length+')</span>'+(g.cities.length>1?' <span class="muted" style="font-size:10px">incl. '+esc(g.cities.filter(c=>c!==g.head).join(', '))+'</span>':'')+'<br>'+g.recs.slice().sort((a,b)=>catOrder(a)-catOrder(b)||a.name.localeCompare(b.name)).map(groupChip).join(' ')+'</div>').join('')||'<p class="muted" style="padding:12px">No records with a city yet.</p>');
-  if(typeof L==='undefined')return;
-  if(!locMap){locMap=L.map('locMap').setView([51.1,10.3],6);locMap.setMaxBounds([[46.5,4.5],[55.5,16.5]]);locMap.setMinZoom(5);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(locMap)}
-  if(!locMap._inView){locMap.on('moveend',renderInView);locMap._inView=1}
-  if(locLayer)locLayer.remove();locLayer=L.layerGroup().addTo(locMap);locPins=[];
+  document.getElementById('locList').innerHTML=ctl+(groups.map(g=>'<div class="locreg"><b style="cursor:pointer;text-decoration:underline dotted" title="Show on the map" data-click="locFocus|'+esc(g.head)+'">'+esc(g.head)+'</b> <span class="muted">('+g.recs.length+')</span>'+(g.cities.length>1?' <span class="muted" style="font-size:10px">incl. '+esc(g.cities.filter(c=>c!==g.head).join(', '))+'</span>':'')+'<br>'+g.recs.slice().sort((a,b)=>catOrder(a)-catOrder(b)||a.name.localeCompare(b.name)).map(groupChip).join(' ')+'</div>').join('')||'<p class="muted" style="padding:12px">No records with a city in this selection.</p>');
+}
+// The map as it was drawn last, when nothing changed since. False: it has to be drawn.
+export function showMap(){if(!locMap||!locPins.length)return false;try{locMap.invalidateSize()}catch(e){}return true}
+function popup(gr,city,pr,ex){
+  const [lbl,col]=gr.cat,ppl=gr.people.map(p=>fixUml(p.name)).join(', ')||fixUml(gr.contact||'');
+  const at=t=>'<br><span style="font-size:10px">'+t+'</span>';
+  return '<b>'+esc(gr.name)+'</b><br><span style="color:'+col+';font-weight:700">'+lbl+'</span> · '+esc(city)+(ppl?'<br>'+esc(ppl):'')
+    +(ex?at(esc(pr.address||'')):addrParts(pr).street?at(esc(pr.address||'')+' (pin at the city centre until the address is located)'):at('Only the city is known, no street address in the CRM'))
+    +'<br><a href="#" data-click="openRec|'+gr.rec.id+'|$e">Open profile →</a>';
+}
+export function renderLocations(){
+  locAll=locGroups('');drawCats();
+  // the lists below the map follow once the map stands
+  later(()=>{drawRegions();try{renderClusters(locAll)}catch(e){console.warn('clusters',e)}});
+  if(typeof L==='undefined'){lib('leaflet').then(()=>{if(document.getElementById('p-locations').classList.contains('active'))withRenderCache(renderLocations)},()=>toast('Map could not be loaded, check the connection'));return}
+  if(!locMap){
+    // all pins on one canvas instead of one page element each
+    locMap=L.map('locMap',{preferCanvas:true,renderer:L.canvas({padding:.4,tolerance:6})}).setView([51.1,10.3],6);
+    locMap.setMaxBounds([[46.5,4.5],[55.5,16.5]]);locMap.setMinZoom(5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',keepBuffer:4,updateWhenIdle:false}).addTo(locMap);
+    let raf=0;locMap.on('moveend',()=>{clearTimeout(raf);raf=setTimeout(renderInView,60)});
+  }
+  Object.values(locCat).forEach(l=>l.remove());locCat={};locPins=[];
   S.geoCache=S.geoCache||{};
-  let plotted=0;const pts=[];
-  cities.forEach(c=>{
-    const g=S.geoCache[c.toLowerCase()];if(!g)return;
+  const byCity={};locAll.forEach(g=>{(byCity[g.city]=byCity[g.city]||[]).push(g)});
+  let missing=0;
+  Object.keys(byCity).forEach(c=>{
+    const g=S.geoCache[c.toLowerCase()];if(!g){missing++;return}
     if(!(g[0]>=47&&g[0]<=55.2&&g[1]>=5.5&&g[1]<=15.2))return;
-    plotted++;pts.push(g);
+    const n=byCity[c].length,off=n>1?0.012:0;
     byCity[c].forEach((gr,i)=>{
-      const n=byCity[c].length;
-      const ang=2*Math.PI*i/Math.max(n,1);
-      const off=n>1?0.012:0;
-      const [lbl,col]=gr.cat;
+      const ang=2*Math.PI*i/n,[lbl,col]=gr.cat;
       const pr=gr.pin||(gr.office?{}:gr.rec);const ex=addrLL(pr); // an office pin never takes the head-office address
       const pos=ex?ex:[g[0]+off*Math.sin(ang),g[1]+off*Math.cos(ang)];
-      const m=L.circleMarker(pos,{radius:ex?7:8,color:ex?'#000':'#fff',weight:1.5,fillColor:col,fillOpacity:0.92}).addTo(locLayer);
-      locPins.push({m,gr,city:c});
-      const ppl=gr.people.map(p=>fixUml(p.name)).join(', ')||fixUml(gr.contact||'');
-      m.bindPopup('<b>'+esc(gr.name)+'</b><br><span style="color:'+col+';font-weight:700">'+lbl+'</span> · '+esc(c)+(ppl?'<br>'+esc(ppl):'')+(ex?'<br><span style="font-size:10px">'+esc(pr.address||'')+'</span>':(addrParts(pr).street?'<br><span style="font-size:10px">'+esc(pr.address||'')+' (pin at the city centre until the address is located)</span>':'<br><span style="font-size:10px">Only the city is known, no street address in the CRM</span>'))+'<br><a href="#" data-click="openRec|'+gr.rec.id+'|$e">Open profile →</a>');
+      const m=L.circleMarker(pos,{radius:ex?7:8,color:ex?'#000':'#fff',weight:1.5,fillColor:col,fillOpacity:0.92}).bindPopup(()=>popup(gr,c,pr,ex));
+      (locCat[lbl]=locCat[lbl]||L.layerGroup()).addLayer(m);
+      locPins.push({m,gr,city:c,i:locPins.length});
     });
   });
-  if(!locMap._legend){
-    const lg=L.control({position:'bottomright'});
-    lg.onAdd=function(){
-      const d=L.DomUtil.create('div');
-      d.style.cssText='background:#fff;padding:8px 12px;border:1px solid #D3D3D2;border-radius:4px;font:11px Arial;line-height:1.7';
-      d.innerHTML=[['Target','#C00000'],['M&A advisor','#2E3C65'],['Financing','#2E7D32'],['Investor / FO','#7030A0'],['DD / industry advisor','#C6943E'],['HR / interns','#FFC000'],['Admin','#595959'],['Personal','#A9A4C6'],['Contact (no firm record)','#434F80']].map(x=>'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+x[1]+';margin-right:6px"></span>'+x[0]).join('<br>');
-      return d;
-    };
-    lg.addTo(locMap);locMap._legend=lg;
-  }
-  const missing=cities.filter(c=>!S.geoCache[c.toLowerCase()]).length;
-  if(missing)geocodeMissing(true); // new or changed places are geocoded in the background, one request per second
-  try{renderClusters()}catch(e){}
-  renderInView();
+  applyCats();
+  if(missing)setTimeout(()=>geocodeMissing(true),1500); // new or changed places are geocoded in the background, one request per second
   // Always frame Germany. Foreign records are listed under Abroad, they do not widen the map.
   // framed once the map has a real size (a hidden tab has none, which left the whole of Europe in view)
-  const frame=()=>{locMap.invalidateSize();if(!locMap._fitted&&locMap.getSize().x>0){locMap.fitBounds([[47.3,5.9],[55.1,15.0]],{padding:[10,10]});locMap._fitted=1;renderInView()}};
-  try{frame()}catch(e){}setTimeout(()=>{try{frame()}catch(e){}},120);
+  const frame=()=>{locMap.invalidateSize();if(!locMap._fitted&&locMap.getSize().x>0){locMap.fitBounds([[47.3,5.9],[55.1,15.0]],{padding:[10,10],animate:false});locMap._fitted=1}};
+  try{frame()}catch(e){}renderInView();setTimeout(()=>{try{frame()}catch(e){}},120);
 }
-let _geoRun=false;
+let _geoRun=false,_geoStop=0;
 export async function geocodeMissing(quiet){
-  if(_geoRun)return;
+  if(_geoRun||(quiet&&Date.now()-_geoStop<36e5))return;
   S.geoCache=S.geoCache||{};S.geoMiss=S.geoMiss||{};
   const byCity={};allRecs().forEach(r=>{const c=recCity(r);if(!c||S.geoCache[c.toLowerCase()])return;const z=recZip(r),k=c.toLowerCase();if(!byCity[k]||(!byCity[k].zip&&z))byCity[k]={c,zip:isDE(r)?z:'',de:isDE(r),ctry:GEO_CTRY[r.geo]||''}});
   const cities=Object.values(byCity).map(x=>x.c);
-  const addrs=[];allRecs().forEach(r=>{const k=addrKey(r);if(k&&!S.geoCache[k]&&!addrs.some(x=>x[0]===k))addrs.push([k,addrQuery(r)])});
+  const addrs=[],seenA=new Set();allRecs().forEach(r=>{const k=addrKey(r);if(k&&!S.geoCache[k]&&!seenA.has(k)){seenA.add(k);addrs.push([k,addrQuery(r)])}});
   // a place Nominatim did not find is not asked again for 30 days
   // misses from before 23.11.2026 came from the broken ", Europe" query and are asked again
   const fresh=k=>{const t=S.geoMiss[k.replace(/[.#$\/\[\]]/g,'_')];return !t||t<'2026-11-23'||Date.now()-new Date(t).getTime()>30*864e5};
   const todo=[...cities.filter(c=>fresh(c.toLowerCase())),...addrs.filter(a=>fresh(a[0]))];
   if(!todo.length){if(!quiet)toast('All cities and addresses geocoded');return}
-  _geoRun=true;if(!quiet)toast('Geocoding '+todo.length+' places…');let found=0;
+  _geoRun=true;if(!quiet)toast('Geocoding '+todo.length+' places…');let found=0;let refused=0;
   try{
     for(const c of todo){
       try{
@@ -295,8 +318,8 @@ export async function geocodeMissing(quiet){
           ...(info.zip?['postalcode='+info.zip+'&city='+encodeURIComponent(c)+'&countrycodes=de','postalcode='+info.zip+'&countrycodes=de']:[]),
           'q='+encodeURIComponent(c+(info.de?', Germany':info.ctry?', '+info.ctry:''))];
         let j=[];for(const q of qs){j=await (await fetch(url(q))).json();if(j[0])break;await new Promise(r=>setTimeout(r,1100))}
-        if(j[0]){S.geoCache[k]=[+j[0].lat,+j[0].lon];found++}else S.geoMiss[k.replace(/[.#$\/\[\]]/g,'_')]=new Date().toISOString().slice(0,10);
-      }catch(e){}
+        refused=0;if(j[0]){S.geoCache[k]=[+j[0].lat,+j[0].lon];found++}else S.geoMiss[k.replace(/[.#$\/\[\]]/g,'_')]=new Date().toISOString().slice(0,10);
+      }catch(e){if(++refused>=3){_geoStop=Date.now();break}} // the service refuses: stop, try again in an hour
       await new Promise(r=>setTimeout(r,1100));
     }
   }finally{_geoRun=false}
@@ -310,15 +333,15 @@ export function renderInView(){
   if(locMap.getZoom()<IN_VIEW_ZOOM){el.innerHTML='<p class="muted" style="padding:8px 12px;margin:0">Zoom in on a region to list who is in view.</p>';return}
   const b=locMap.getBounds();
   const rank=x=>x.gr.cat[0]==='Target'?0:x.gr.cat[0]==='Contact'?9:1;
-  const vis=locPins.filter(x=>b.contains(x.m.getLatLng())).sort((a,c)=>rank(a)-rank(c)||a.gr.name.localeCompare(c.gr.name));
+  const vis=locPins.filter(x=>catOn(x.gr)&&b.contains(x.m.getLatLng())).sort((a,c)=>rank(a)-rank(c)||a.gr.name.localeCompare(c.gr.name));
   if(!vis.length){el.innerHTML='<p class="muted" style="padding:8px 12px;margin:0">Nobody in this part of the map.</p>';return}
-  el.innerHTML='<div style="padding:6px 12px;font-size:11px" class="muted">'+vis.length+' in view'+(vis.length>IN_VIEW_MAX?', first '+IN_VIEW_MAX+' shown':'')+'</div>'+vis.slice(0,IN_VIEW_MAX).map((x,i)=>{
+  el.innerHTML='<div style="padding:6px 12px;font-size:11px" class="muted">'+vis.length+' in view'+(vis.length>IN_VIEW_MAX?', first '+IN_VIEW_MAX+' shown':'')+'</div>'+vis.slice(0,IN_VIEW_MAX).map(x=>{
     const g=x.gr,ppl=g.people.map(p=>fixUml(p.name)).join(', ')||fixUml(g.contact||'');
-    return '<div class="inview-row" data-pin="'+locPins.indexOf(x)+'" style="padding:6px 12px;border-top:1px solid #E8E8EC;display:flex;gap:8px;align-items:baseline">'
+    return '<div class="inview-row" data-pin="'+x.i+'" style="padding:6px 12px;border-top:1px solid #E8E8EC;display:flex;gap:8px;align-items:baseline">'
       +'<span style="flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:'+g.cat[1]+'"></span>'
       +'<span style="flex:1"><a href="#" data-click="openRec|'+g.rec.id+'|$e"><b>'+esc(g.name)+'</b></a>'+(ppl?' · '+esc(ppl):'')
       +'<br><span class="muted" style="font-size:11px">'+esc(g.cat[0])+' · '+esc(x.city)+(g.rec.nextAction?' · '+esc(String(g.rec.nextAction).slice(0,90)):'')+'</span></span>'
-      +'<a href="#" style="flex:none;font-size:11px" data-click="showPin|'+locPins.indexOf(x)+'|$e">on map</a></div>';
+      +'<a href="#" style="flex:none;font-size:11px" data-click="showPin|'+x.i+'|$e">on map</a></div>';
   }).join('');
 }
 export function showPin(i,e){if(e&&e.preventDefault)e.preventDefault();const x=locPins[+i];if(!x)return;x.m.openPopup();document.getElementById('locMap').scrollIntoView({behavior:'smooth',block:'start'})}

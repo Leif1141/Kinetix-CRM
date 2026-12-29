@@ -1,8 +1,9 @@
+import {lib} from '../libs.js';
 import {validate} from '../contract.js';
 import {openDialog, confirmDialog} from './dialog.js';
 import {invalidateThreads} from '../views/threads.js';
 import {ACT_TYPES, ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, PRIORITIES, PTYPES, STAGES, VERDICTS} from '../constants.js';
-import {S, addTouch, allOrgs, cadenceOf, chanOf, deadCatOf, dispName, findRec, fixUml, isDeadSelf, isSysNote, newPerson, orgByDomain, orgDomain, orgPeople, personOrg, primaryOf, splitPhones, tType, touchList, touchTomb, lastTouch, meetMode, foldConv} from '../state.js';
+import {S, addTouch, allOrgs, cadenceOf, chanOf, deadCatOf, dispName, findRec, fixUml, isDeadSelf, isSysNote, newPerson, orgByDomain, orgDomain, orgPeople, personOrg, primaryOf, splitPhones, tType, touchList, touchTomb, lastTouch, meetMode, foldConv, withRenderCache} from '../state.js';
 import {addDays, avatarHtml, photoOk, cleanPrev, isNoticeMail, esc, fmtAgo, fmtD, fmtDe, normDomain, normName, shortLoc, toast, today, uid} from '../util.js';
 import {fld, gv, n1, selFld, starHtml, stagePill} from './ui.js';
 import {letterBox} from './pipeline.js';
@@ -185,7 +186,8 @@ function relevantHtml(r){
     cs.map(c=>{const t=(S.companies||[]).find(x=>x.name&&c.n&&x.name.toLowerCase()===String(c.n).toLowerCase());
       return '<tr>'+td(t?'<span style="cursor:pointer;text-decoration:underline dotted" data-click="openRec|'+t.id+'|$e">'+esc(fixUml(c.n))+'</span>':esc(fixUml(c.n||'')))+td(esc((c.f||'')+(c.row?' #'+c.row:'')))+td(esc(c.v||''))+td(esc(c.sl||''))+'</tr>'}).join('')+'</table></div>';
 }
-export function renderRecordPage(){
+export function renderRecordPage(){withRenderCache(drawRecordPage)}
+function drawRecordPage(){
   const r=profRec;const el=document.getElementById('p-record');if(!r||!el)return;
   const spec=fieldSpecs(r);const isT=r.kind==='target',isP=r.kind==='person';
   const ppl=isP?[]:orgPeople(r);
@@ -371,7 +373,7 @@ export function drawTimeline(r){
     out.push(ts.filter(t=>!isMeet(t)&&t.dir==='out').length);
     inn.push(ts.filter(t=>!isMeet(t)&&t.dir==='in').length);
   }
-  if(typeof Chart==='undefined')return;
+  if(typeof Chart==='undefined'){lib('chart').then(()=>{if(profRec===r)drawTimeline(r)},()=>{});return}
   profChart=new Chart(el,{type:'bar',data:{labels,datasets:[{label:'Out (sent)',data:out,backgroundColor:'#2E3C65'},{label:'In (received)',data:inn,backgroundColor:'#FFC000'},{label:'Calls / meetings',data:mtg,backgroundColor:'#2E7D32'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'bottom',labels:{font:{size:10}}}},scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}}}});
 }
 export function srcLabel(t){const s=t.src||'';if(s==='Granola'||s==='Meeting'||s==='Call')return meetMode(t)==='meeting'?'Meeting':'Call';if(s==='Kinetix'||s==='Gmail'||s==='Email')return 'Email';return s}

@@ -1,3 +1,4 @@
+import {whenFresh} from '../store/firebase.js';
 import {S} from '../state.js';
 import {applyPatchObj} from './patch.js';
 import {db, save, serverGet, currentUser} from '../store/firebase.js';
@@ -63,6 +64,7 @@ export async function driveMoveToArchive(fileId){
   }catch(e){console.warn('archive move failed',e);return false}
 }
 export async function autoDriveBackup(){
+  await whenFresh(); // never a backup or a patch on the local copy
   if(!driveReady())return;
   if(driveProxy){
     try{
@@ -115,6 +117,7 @@ export async function autoDriveBackup(){
   }catch(e){toast('⚠ Drive backup FAILED: '+e.message+'. Data is safe in Firebase, but weekly briefings go stale');console.warn('Drive backup failed:',e)}
 }
 export async function checkDriveUpdates(auto){
+  await whenFresh();
   if(!driveReady()){if(!auto){toast('Drive proxy not configured (crm-config/driveProxy in Firebase) and no Google token');}return}
   try{
     let all;

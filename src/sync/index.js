@@ -3,7 +3,7 @@ import {autoDriveBackup, checkDriveUpdates} from './drive.js';
 import {backfillPersonTouches, reconcileDraftActions, retriageUnmatched} from './triage.js';
 import {reconcileStatuses} from '../views/orgs.js';
 import {renderAll} from '../main.js';
-import {save} from '../store/firebase.js';
+import {save, whenFresh} from '../store/firebase.js';
 import {syncGranolaCalls} from './granola.js';
 import {syncOutlookEmails} from './outlook.js';
 import {toast} from '../util.js';
@@ -13,6 +13,7 @@ export async function syncEmails(){
   const st=document.getElementById('syncStatus');
   let total=0;
   try{
+    await whenFresh();
     const [ol,gr]=await Promise.all([syncOutlookEmails(),syncGranolaCalls()]);
     total=ol+gr;
     try{await checkDriveUpdates(true)}catch(e){}

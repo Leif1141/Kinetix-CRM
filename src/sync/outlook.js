@@ -164,6 +164,8 @@ export let msalInstance=null;
 // ═══════════════════════════════════════════════════════════════
 // OUTLOOK (Microsoft Graph) SYNC
 // ═══════════════════════════════════════════════════════════════
+// the sign-in library loads without holding up the page; a page without its tag (harness) does not wait
+async function msalReady(){if(!document.querySelector('script[src*="msal"]'))return;for(let i=0;i<100&&!(window.msal&&window.msal.PublicClientApplication);i++)await new Promise(r=>setTimeout(r,100))}
 export function ensureMsal(){
   if(!msalInstance)msalInstance=new msal.PublicClientApplication({auth:{clientId:AZURE_CLIENT_ID,authority:'https://login.microsoftonline.com/'+AZURE_TENANT,redirectUri:window.location.origin+window.location.pathname.replace(/index\.html$/,'')},cache:{cacheLocation:'localStorage'}});
   return msalInstance;
@@ -172,6 +174,7 @@ export function setConnUI(id,txt){const el=document.getElementById(id);if(el){el
 export async function connectOutlook(){
   if(!AZURE_CLIENT_ID){toast('Set AZURE_CLIENT_ID in the config');return}
   try{
+    if(!(window.msal&&window.msal.PublicClientApplication))await msalReady();
     ensureMsal();
     await msalInstance.initialize();
     const login=await msalInstance.loginPopup({scopes:['Mail.Read']});
@@ -185,6 +188,7 @@ export async function connectOutlook(){
 export async function silentOutlook(){
   if(!AZURE_CLIENT_ID)return false;
   try{
+    await msalReady();
     ensureMsal();
     await msalInstance.initialize();
     const accs=msalInstance.getAllAccounts();

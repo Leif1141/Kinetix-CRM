@@ -11,6 +11,9 @@ Add &check=1 to _harness.html to run the view-level checks in tools/harness/chec
 """
 import os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import preload
+preload.write()
 DROP = re.compile(r'^<script[^>]*(?:gstatic\.com/firebasejs|accounts\.google\.com/gsi|apis\.google\.com/js/api|msal)[^\n]*\n', re.M)
 STUB = '<script src="tools/harness/firebase-stub.js"></script>\n'
 

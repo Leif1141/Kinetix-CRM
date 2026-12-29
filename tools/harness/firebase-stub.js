@@ -44,11 +44,14 @@
     }
   }
   function whenReady(fn){if(ready)fn();else waiters.push(fn)}
+  // ?slow=3000: the database answers that much later than the sign-in, to test the start from the local copy
+  const slow=+new URLSearchParams(location.search).get('slow')||0;
+  function whenServed(fn){whenReady(()=>slow?setTimeout(fn,slow):fn())}
   function Ref(path){this.path=segs(path).join('/')}
   Ref.prototype.child=function(p){return new Ref(this.path+'/'+p)};
-  Ref.prototype.on=function(ev,cb){const l={path:this.path,ev,cb,children:new Map()};listeners.push(l);whenReady(()=>{if(ev==='value'){cb(snap(l.path))}else if(ev==='child_added'){const now=getAt(l.path)||{};Object.keys(now).forEach(k=>{l.children.set(k,JSON.stringify(now[k]));cb(snap(l.path+'/'+k))})}else{const now=getAt(l.path)||{};Object.keys(now).forEach(k=>l.children.set(k,JSON.stringify(now[k])))}});return cb};
+  Ref.prototype.on=function(ev,cb){const l={path:this.path,ev,cb,children:new Map()};listeners.push(l);whenServed(()=>{if(ev==='value'){cb(snap(l.path))}else if(ev==='child_added'){const now=getAt(l.path)||{};Object.keys(now).forEach(k=>{l.children.set(k,JSON.stringify(now[k]));cb(snap(l.path+'/'+k))})}else{const now=getAt(l.path)||{};Object.keys(now).forEach(k=>l.children.set(k,JSON.stringify(now[k])))}});return cb};
   Ref.prototype.off=function(ev,cb){for(let i=listeners.length-1;i>=0;i--){const l=listeners[i];if(l.path===this.path&&(!ev||l.ev===ev)&&(!cb||l.cb===cb))listeners.splice(i,1)}};
-  Ref.prototype.once=function(ev){return new Promise(res=>whenReady(()=>res(snap(this.path))))};
+  Ref.prototype.once=function(ev){return new Promise(res=>whenServed(()=>res(snap(this.path))))};
   Ref.prototype.set=function(v){window.__writes.push({op:'set',path:this.path,bytes:JSON.stringify(v===undefined?null:v).length});setAt(this.path,v);notify([this.path]);return Promise.resolve()};
   Ref.prototype.update=function(obj){const paths=[];for(const[k,v]of Object.entries(obj||{})){const p=segs(this.path+'/'+k).join('/');setAt(p,v);paths.push(p)}window.__writes.push({op:'update',path:this.path,keys:Object.keys(obj||{}).length,bytes:JSON.stringify(obj).length});notify(paths);return Promise.resolve()};
   Ref.prototype.remove=function(){return this.set(null)};

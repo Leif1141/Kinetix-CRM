@@ -24,23 +24,31 @@ const tokHit=(w,k)=>w===k||(k.length>=6&&w.length<=k.length+2&&w.startsWith(k));
 // the name's words in a row; one word alone counts only capitalised or followed by its legal form
 function nameAt(ow,tok){for(let i=0;i<ow.length;i++){if(!tok.every((k,j)=>ow[i+j]&&tokHit(ow[i+j].f,k)))continue;
   if(tok.length>1||(ow[i].u&&(tok[0].length>=5||LEGAL.has((ow[i+1]||{}).f))))return true}return false}
+// a mail text cut into words, kept per text: the texts hardly change between two renders (Leif 29.12.2026, speed)
+const _cut=new Map();
+function cutText(raw){
+  let c=_cut.get(raw);if(c)return c;
+  c={ow:raw.split(/[^A-Za-zÄÖÜäöüß0-9]+/).filter(w=>w.length>1).map(w=>({f:foldSearch(w),u:/^[A-ZÄÖÜ]/.test(w)})),wl:foldSearch(raw).split(/[^a-z0-9]+/)};
+  if(_cut.size>12000)_cut.clear();_cut.set(raw,c);return c;
+}
 export let _shareIdx=null;
 export function invalidateShares(){_shareIdx=null}
 export function shareIndex(){
   if(_shareIdx)return _shareIdx;
   const idx={};                       // companyId -> [{recId,date,subject,auto}]
   const cos=(S.companies||[]).map(c=>({c,tok:shareTokens(c)})).filter(x=>x.tok.length);
+  // companies by the first word of their name: a text is compared only with the companies whose first word it holds
+  const byTok=new Map();cos.forEach((x,i)=>{x.i=i;const k=x.tok[0];(byTok.get(k)||byTok.set(k,[]).get(k)).push(x)});
   // archived records are internal or parked; they are not a third party holding the name
   liveOnly([...(S.advisors||[]),...(S.people||[])]).forEach(r=>{
     touchList(r).filter(t=>!isSysNote(t)&&t.dir==='out').forEach(t=>{
-      const raw=(t.subject||'')+' '+(t.prev||'')+' '+(t.note||'');const hay=foldSearch(raw);
-      if(!hay)return;
-      const ow=raw.split(/[^A-Za-zÄÖÜäöüß0-9]+/).filter(w=>w.length>1).map(w=>({f:foldSearch(w),u:/^[A-ZÄÖÜ]/.test(w)}));
-      // whole words only (Leif 15.11.2026): "permanente" is not perma-tec
-      // a token of 6+ letters also matches with up to two letters more ("werkstoff" in "werkstoffe")
-      const wl=hay.split(/[^a-z0-9]+/),words=new Set(wl);
-      const hit=k=>words.has(k)||(k.length>=6&&wl.some(w=>w.length<=k.length+2&&w.startsWith(k)));
-      cos.forEach(x=>{
+      const raw=(t.subject||'')+' '+(t.prev||'')+' '+(t.note||'');
+      if(!raw.trim())return;
+      const {ow,wl}=cutText(raw),cand=new Set();
+      // a first word of 6+ letters also matches with up to two letters more (tokHit)
+      const look=w=>{for(let n=0;n<3;n++){const k=n?w.slice(0,-n):w;if(n&&k.length<6)break;const l=byTok.get(k);if(l)l.forEach(x=>cand.add(x))}};
+      ow.forEach(w=>look(w.f));wl.forEach(look);
+      cand.forEach(x=>{
         if(x.tok.phrase?!wl.some((w,i)=>x.tok.every((k,j)=>wl[i+j]===k)):!nameAt(ow,x.tok))return;
         (idx[x.c.id]=idx[x.c.id]||[]).push({recId:r.id,date:(t.date||'').slice(0,10),subject:t.subject||'',auto:true,link:t.link||''});
       });

@@ -1,3 +1,4 @@
+import {lib} from '../libs.js';
 // SCREENING (Leif 08.11.2026): the old CapIQ screening page, rebuilt on the companies in the CRM only.
 // Figures come from the CRM (revenue, EBITDA, EBIT, score) and from MASTER Scoring via `metrics` (margins,
 // growth, FTE, ownership type, owner year of birth); all read-only. Score = MASTER Scoring /100.
@@ -78,7 +79,7 @@ function wire(el){
 function hist(vals,edges,fmt){const lab=[],cnt=[];for(let i=0;i<edges.length-1;i++){lab.push(fmt(edges[i])+' to '+fmt(edges[i+1]));cnt.push(vals.filter(v=>v>=edges[i]&&(i===edges.length-2?v<=edges[i+1]:v<edges[i+1])).length)}return {lab,cnt}}
 function drawCharts(rs){
   Object.values(charts).forEach(c=>{try{c.destroy()}catch(e){}});charts={};
-  if(typeof Chart==='undefined')return;
+  if(typeof Chart==='undefined'){lib('chart').then(()=>drawCharts(rs),()=>{});return}
   const base={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false,labels:{font:{size:9}}},datalabels:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:9}}},y:{grid:{color:'#EEEEEE'},ticks:{font:{size:9}}}}};
   const opt=(x,y,legend,fx,fy)=>Object.assign({},base,{plugins:Object.assign({},base.plugins,{legend:{display:!!legend,position:'bottom',labels:{font:{size:9},boxWidth:10}},tooltip:{callbacks:{label:ctx=>ctx.raw.n+': '+fx(ctx.raw.x)+', '+fy(ctx.raw.y)}}}),scales:{x:Object.assign({},base.scales.x,{title:{display:true,text:x,font:{size:9}}}),y:Object.assign({},base.scales.y,{title:{display:true,text:y,font:{size:9}}})}});
   const grps=['Live deal','Approached','Identified','Dead'];

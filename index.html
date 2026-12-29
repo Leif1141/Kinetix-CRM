@@ -4,18 +4,60 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kinetix Deal CRM</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<link rel="preconnect" href="https://www.gstatic.com">
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://apis.google.com/js/api.js" async defer></script>
-<script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js" crossorigin="anonymous"></script>
-<script>window.msal=window.msal||{};if(!window.msal.PublicClientApplication){document.addEventListener('DOMContentLoaded',function(){if(!window.msal.PublicClientApplication){var s=document.createElement('script');s.src='https://unpkg.com/@azure/msal-browser@2.38.3/lib/msal-browser.min.js';document.head.appendChild(s)}})}</script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script async src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js" crossorigin="anonymous" onerror="var s=document.createElement('script');s.src='https://unpkg.com/@azure/msal-browser@2.38.3/lib/msal-browser.min.js';document.head.appendChild(s)"></script>
 <link rel="stylesheet" href="styles.css">
+<!-- preload:start (tools/preload.py) -->
+<link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/events.js">
+<link rel="modulepreload" href="src/shares.js">
+<link rel="modulepreload" href="src/views/dialog.js">
+<link rel="modulepreload" href="src/util.js">
+<link rel="modulepreload" href="src/constants.js">
+<link rel="modulepreload" href="src/state.js">
+<link rel="modulepreload" href="src/store/firebase.js">
+<link rel="modulepreload" href="src/sync/outlook.js">
+<link rel="modulepreload" href="src/config.js">
+<link rel="modulepreload" href="src/sync/google.js">
+<link rel="modulepreload" href="src/sync/drive.js">
+<link rel="modulepreload" href="src/sync/patch.js">
+<link rel="modulepreload" href="src/addr.js">
+<link rel="modulepreload" href="src/contract.js">
+<link rel="modulepreload" href="src/views/threads.js">
+<link rel="modulepreload" href="src/views/record.js">
+<link rel="modulepreload" href="src/libs.js">
+<link rel="modulepreload" href="src/views/ui.js">
+<link rel="modulepreload" href="src/views/pipeline.js">
+<link rel="modulepreload" href="src/views/actions.js">
+<link rel="modulepreload" href="src/views/home.js">
+<link rel="modulepreload" href="src/views/waiting.js">
+<link rel="modulepreload" href="src/bundesland.js">
+<link rel="modulepreload" href="src/sync/triage.js">
+<link rel="modulepreload" href="src/views/inbox.js">
+<link rel="modulepreload" href="src/sync/signature.js">
+<link rel="modulepreload" href="src/sync/match.js">
+<link rel="modulepreload" href="src/views/dash.js">
+<link rel="modulepreload" href="src/sync/index.js">
+<link rel="modulepreload" href="src/views/orgs.js">
+<link rel="modulepreload" href="src/views/lists.js">
+<link rel="modulepreload" href="src/sync/granola.js">
+<link rel="modulepreload" href="src/store/cache.js">
+<link rel="modulepreload" href="src/store/shards.js">
+<link rel="modulepreload" href="src/views/search.js">
+<link rel="modulepreload" href="src/update.js">
+<link rel="modulepreload" href="src/views/data.js">
+<link rel="modulepreload" href="src/store/export.js">
+<link rel="modulepreload" href="src/views/palette.js">
+<link rel="modulepreload" href="src/views/map.js">
+<link rel="modulepreload" href="src/views/people.js">
+<!-- preload:end -->
 </head>
 <body>
 
@@ -156,7 +198,7 @@
 
 <div class="panel" id="p-locations">
   <div class="filterbar">
-    <select id="locKind" data-change="renderLocations"><option value="">Everyone</option><option value="advisor">Advisors</option><option value="person">Contacts without firm record</option><option value="target">Targets</option></select>
+    <div id="locCats" class="mapcats"></div>
     <span class="muted" id="locCount"></span>
   </div>
   <div id="locMap" style="height:440px;border:1px solid var(--lgray);border-radius:5px;margin-bottom:14px"></div>

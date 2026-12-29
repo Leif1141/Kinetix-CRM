@@ -14,8 +14,8 @@
 // update for the fields that changed, legacyExport(S) is the historical KinetixCRM Backup.json shape.
 // List order inside threads and the dash lists is kept in a per-item `_ord` number.
 
-const ENC=k=>String(k).replace(/\./g,'__dot__').replace(/\$/g,'__dlr__').replace(/#/g,'__hash__').replace(/\[/g,'__lb__').replace(/\]/g,'__rb__').replace(/\//g,'__sl__');
-const DEC=k=>String(k).replace(/__dot__/g,'.').replace(/__dlr__/g,'$').replace(/__hash__/g,'#').replace(/__lb__/g,'[').replace(/__rb__/g,']').replace(/__sl__/g,'/');
+const ENC=k=>!/[.$#\[\]\/]/.test(k)?String(k):String(k).replace(/\./g,'__dot__').replace(/\$/g,'__dlr__').replace(/#/g,'__hash__').replace(/\[/g,'__lb__').replace(/\]/g,'__rb__').replace(/\//g,'__sl__');
+const DEC=k=>!String(k).includes('__')?String(k):String(k).replace(/__dot__/g,'.').replace(/__dlr__/g,'$').replace(/__hash__/g,'#').replace(/__lb__/g,'[').replace(/__rb__/g,']').replace(/__sl__/g,'/');
 export function encodeKey(k){return ENC(k)}
 export function decodeKey(k){return DEC(k)}
 export function encodeKeys(o){if(o===null||o===undefined||typeof o!=='object')return o;if(Array.isArray(o))return o.map(encodeKeys);const out={};for(const[k,v]of Object.entries(o))out[ENC(k)]=encodeKeys(v);return out}

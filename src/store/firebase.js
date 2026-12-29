@@ -3,9 +3,10 @@ import {FIREBASE_CONFIG} from '../config.js';
 import {S, buildInitialState, setS, findRec} from '../state.js';
 import {autoConnect, setGmailToken} from '../sync/google.js';
 import {renderAll} from '../main.js';
+import {cacheGet, cachePut, cacheClear} from './cache.js';
 import {toast} from '../util.js';
 import {invalidateThreads, ensureThreadSeed} from '../views/threads.js';
-import {shard, unshard, diffTree, encodeKeys, decodeKeys, encodePath, decodeKey, stableStringify, isLegacyBlob, ensureDefaults, REC_COLLS, DASH_LIST_NAMES, DASH_LISTS, META_MAPS, isObj, listFromKeyed} from './shards.js';
+import {shard, unshard, diffTree, sameValue, encodeKeys, decodeKeys, encodePath, decodeKey, stableStringify, isLegacyBlob, ensureDefaults, REC_COLLS, DASH_LIST_NAMES, DASH_LISTS, META_MAPS, isObj, listFromKeyed} from './shards.js';
 
 // ═══════════════════════════════════════════════════════════════
 // FIREBASE INIT
@@ -46,6 +47,7 @@ export function signIn(){
     });
 }
 export function signOut(){
+  cacheClear();
   auth.signOut();
   setGmailToken(null);setOutlookToken(null);
   document.getElementById('appScreen').style.display='none';
@@ -56,8 +58,9 @@ export function showApp(user){
   document.getElementById('authScreen').style.display='none';
   document.getElementById('appScreen').style.display='block';
   document.getElementById('userName').textContent=user.displayName||user.email;
+  // Drive, patches, mail and the backup work on fresh data only
   startListening();
-  setTimeout(autoConnect,900);
+  whenFresh().then(()=>setTimeout(autoConnect,900));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -66,43 +69,113 @@ export function showApp(user){
 export const fbEncode=encodeKeys;
 export const fbDecode=decodeKeys;
 
+// Start-up (Leif 29.12.2026, speed): the app opens from the local copy of the last known tree and catches up with the
+// server right after. Until the fresh data has arrived nothing is written: a change made meanwhile waits and goes out
+// as a normal difference against the fresh tree. The data is read once, by the same listeners that stay on; the
+// former read of the whole tree plus listeners loaded everything twice.
+let _fresh=false,_saveWaits=false,_freshOk;
+const _freshP=new Promise(r=>{_freshOk=r});
+export function whenFresh(){return _freshP}
+export function isFresh(){return _fresh}
+function setFresh(){performance.mark('kx-fresh');_fresh=true;_freshOk();if(_saveWaits){_saveWaits=false;save()}cacheSoon(3000)}
+window.addEventListener('beforeunload',e=>{if(_saveWaits){e.preventDefault();e.returnValue=''}});
+const uidOf=()=>currentUser&&currentUser.uid;
+let _cacheT=null;
+function cacheSoon(ms){if(_cacheT||legacyMode)return;_cacheT=setTimeout(()=>{_cacheT=null;if(_fresh&&uidOf()&&lastTree)cachePut(uidOf(),lastTree)},ms||20000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&_cacheT&&_fresh&&uidOf()){clearTimeout(_cacheT);_cacheT=null;cachePut(uidOf(),lastTree)}});
+
 export async function startListening(){
   if(_listenActive)return;
   _listenActive=true;
-  let data;
-  try{data=(await stateRef.once('value')).val()}catch(e){toast('Database read failed: '+e.message);console.error(e);return}
-  if(!data){
+  // the listeners go on first, so the server's answer is already on its way while the local copy is read
+  let done=false;const served=attachListeners();served.catch(()=>{});
+  const c=await cacheGet(uidOf());
+  if(c&&c.tree&&isObj(c.tree.companies)&&!isLegacyBlob(c.tree)){
+    lastTree=c.tree;setS(ensureDefaults(unshard(clone(lastTree))));_openBase=clone(shard(S));
+    setSyncStatus('Updating…');renderAll();performance.mark('kx-open-local');
+    setTimeout(()=>{if(!done)setSyncStatus('Not connected: data as of '+new Date(c.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', changes are sent once connected')},20000);
+  }
+  let tree;
+  try{tree=await served}catch(e){done=true;toast('Database read failed: '+e.message);setSyncStatus('Database read failed');console.error(e);return}
+  done=true;
+  if(!Object.keys(tree).length&&(await stateRef.once('value')).val()){toast('Database not readable, nothing was changed');setSyncStatus('Database not readable');return}
+  if(!Object.keys(tree).length){
     setS(ensureDefaults(await buildInitialState()));
     lastTree=shard(S);
     await stateRef.set(encodeKeys(lastTree));
-  }else if(isLegacyBlob(data)){
-    legacyMode=true;
-    setS(ensureDefaults(decodeKeys(data)));
+  }else if(isLegacyBlob(tree)){
+    legacyMode=true;stopListeners();
+    setS(ensureDefaults(decodeKeys((await stateRef.once('value')).val())));
     setSyncStatus('Database in old layout: read-only until the migration (tools/migrate.html) has run');
-    renderAll();
+    renderAll();_fresh=true;_freshOk();
     return;
+  }else if(S&&lastTree){
+    const changed=catchUp(tree);
+    setSyncStatus('Up to date');
+    openGates();
+    if(!S.threads||!S.threads.length){try{await ensureThreadSeed()}catch(e){console.warn('thread seed',e)}}
+    if(changed)renderAll();
+    setFresh();return;
   }else{
     // S and lastTree must never share objects: a shared touch map would be mutated in both at once and the
     // diff in save() would see no change, so the write would be skipped while this client believes it was sent.
-    lastTree=decodeKeys(data);
+    lastTree=tree;
     setS(ensureDefaults(unshard(clone(lastTree))));
   }
+  openGates();
   if(!S.threads||!S.threads.length){try{await ensureThreadSeed()}catch(e){console.warn('thread seed',e)}}
+  setFresh();
   renderAll();
-  attachListeners();
 }
 function setSyncStatus(txt){const el=document.getElementById('syncStatus');if(el)el.textContent=txt}
+// Bring the state opened from the local copy to the server's tree. Records are changed in place, so an open page or
+// dialog keeps its record. Edits made meanwhile are the difference to _openBase and stay on top of the fresh data.
+let _openBase=null;
+function catchUp(tree){
+  let n=0;const at=(t,p)=>p.split('/').reduce((o,k)=>isObj(o)?o[k]:undefined,t)||{};
+  const edits=Object.entries(diffTree(_openBase||lastTree,shard(S)));
+  for(const path of CHILD_COLLS){
+    const a=at(lastTree,path),b=at(tree,path);
+    for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+      if(sameValue(a[k],b[k]))continue;
+      n++;const prev=a[k];treeSet(path+'/'+k,b[k]);
+      try{applyRemote(path,k,b[k],prev)}catch(e){console.error('catch up',path,k,e)}
+    }
+  }
+  lastTree=tree;_openBase=null;
+  // what the state must be now: the server's tree plus those edits. An edit on a record deleted elsewhere is dropped.
+  const want=clone(tree);
+  for(const [p,v] of edits){const q=p.split('/');if(REC_COLLS[q[0]]&&q.length>2&&!at(tree,q[0])[q[1]])continue;treeApply(want,p,clone(v))}
+  const should=ensureDefaults(unshard(want));
+  if(Object.keys(diffTree(shard(should),shard(S))).length){setS(should);n++}
+  return n;
+}
 
 // Collections listened to per child. Each event carries one record, one record's touch map, one thread,
 // one inbox item, one dash item, one dash meta field or one meta map.
 const CHILD_COLLS=['companies','advisors','people','touches','threads','inbox','dash/todos','dash/progress','dash/decisions','dash/meta','meta'];
+// Resolves to the whole tree (decoded). Events before that belong to the first delivery and are part of it; an event
+// that arrives while the other collections are still loading is kept and applied afterwards.
+let _gate=[],_open=false;
+function openGates(){_open=true;const q=_gate;_gate=[];q.forEach(a=>onRemote(...a))}
+function stopListeners(){for(const p of CHILD_COLLS)stateRef.child(p).off();_gate=[]}
 function attachListeners(){
-  for(const path of CHILD_COLLS){
-    const ref=stateRef.child(path);
-    ref.on('child_added',s=>onRemote(path,s.key,s.val()));
-    ref.on('child_changed',s=>onRemote(path,s.key,s.val()));
-    ref.on('child_removed',s=>onRemote(path,s.key,null));
-  }
+  return Promise.all(CHILD_COLLS.map(path=>{
+    const ref=stateRef.child(path);let here=false;
+    const ev=(k,get)=>{if(!here)return;const a=[path,k,get()];if(_open)onRemote(...a);else _gate.push(a)};
+    ref.on('child_added',s=>ev(s.key,()=>s.val()));
+    ref.on('child_changed',s=>ev(s.key,()=>s.val()));
+    ref.on('child_removed',s=>ev(s.key,()=>null));
+    return ref.once('value').then(s=>{here=true;return [path,s.val()]});
+  })).then(parts=>{
+    const tree={};
+    for(const [path,raw] of parts){
+      if(raw===null||raw===undefined)continue;
+      const v=decodeKeys(raw),ss=path.split('/');
+      if(ss.length===1)tree[path]=v;else{tree[ss[0]]=tree[ss[0]]||{};tree[ss[0]][ss[1]]=v}
+    }
+    return tree;
+  });
 }
 function treeGet(path){let n=lastTree;for(const s of path.split('/')){if(!isObj(n))return undefined;n=n[s]}return n}
 function treeSet(path,value){
@@ -119,7 +192,8 @@ export function onRemote(path,rawKey,rawValue){
   if(!lastTree||!S)return;
   const key=decodeKey(rawKey);const value=rawValue===null?undefined:decodeKeys(rawValue);
   const prev=treeGet(path+'/'+key);
-  if(stableStringify(prev)===stableStringify(value))return;
+  if(sameValue(prev,value))return;
+  cacheSoon();
   treeSet(path+'/'+key,value);
   try{applyRemote(path,key,value,prev)}catch(e){console.error('applyRemote',path,key,e)}
   scheduleRender();
@@ -131,7 +205,7 @@ function syncFields(target,prev,next,skip){
   for(const k of keys){
     if(skip&&skip.includes(k))continue;
     const a=prev?prev[k]:undefined,b=next?next[k]:undefined;
-    if(stableStringify(a)===stableStringify(b))continue;
+    if(sameValue(a,b))continue;
     if(b===undefined)delete target[k];else target[k]=clone(b); // a copy, never the tree's own object
   }
 }
@@ -162,7 +236,7 @@ function applyRemote(path,key,value,prev){
   }
   if(path.startsWith('dash/')){
     const name=path.slice(5);S.dash=S.dash||{};
-    if(name==='meta'){if(value===undefined)delete S.dash[key];else S.dash[key]=value;return}
+    if(name==='meta'){if(value===undefined)delete S.dash[key];else S.dash[key]=clone(value);return}
     S.dash[name]=S.dash[name]||[];
     const keyFn=DASH_LISTS[name];
     replaceInList(S.dash[name],S.dash[name].findIndex(x=>x&&keyFn(x)===key),value);
@@ -179,6 +253,7 @@ function applyRemote(path,key,value,prev){
 // and the differing fields go out as one multi-location update.
 export function save(){
   if(!stateRef)return;
+  if(!_fresh){_saveWaits=true;return}
   if(legacyMode){toast('Read-only: the database is still in the old layout. Run tools/migrate.html first.');return}
   const next=shard(S);
   const ops=diffTree(lastTree||{},next);
@@ -186,7 +261,7 @@ export function save(){
   if(!paths.length)return;
   recordUndo(ops);
   const enc={};for(const p of paths)enc[encodePath(p)]=encodeKeys(ops[p]);
-  window.__lastOps=ops;
+  window.__lastOps=ops;cacheSoon();
   // The server tree advances only once the write is accepted. A rejected write (rules, invalid data, offline)
   // is reported and stays pending: the next save diffs against the old tree and sends it again.
   const base=lastTree;lastTree=next;

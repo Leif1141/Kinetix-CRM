@@ -3,7 +3,7 @@ import {S, allOrgs, dispName, findRec, isSysNote, lastTouch, liveOnly, orgPeople
 import {autoCats, catOf} from './lists.js';
 import {esc, fmtAgo, fmtM, today, wordHit} from '../util.js';
 import {placeOf} from '../bundesland.js';
-import {prioChip, starHtml, statusOf} from './ui.js';
+import {fillRows, prioChip, starHtml, statusOf} from './ui.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
 
@@ -52,7 +52,7 @@ export function renderOrgs(){
     const cur=statusOf(o)||'';
     return '<select class="stagesel" data-click="!" data-change="setStatusInline|'+o.id+'|$v">'+opts.map(s=>'<option'+(s===cur?' selected':'')+'>'+esc(s)+'</option>').join('')+(opts.includes(cur)?'':'<option selected>'+esc(cur||'-')+'</option>')+'</select>';
   };
-  document.getElementById('orgTable').innerHTML='<table class="otab"><colgroup><col style="width:20%"><col style="width:120px"><col style="width:110px"><col style="width:13%"><col style="width:82px"><col style="width:11%"><col><col style="width:64px"></colgroup>'+hdr('name','Organization')+hdr('status','Stage / Status')+'<th>Type</th><th>Contact</th>'+hdr('lastc','Last contact')+'<th>Address</th><th>Detail</th><th style="text-align:right">Priority</th>'+rows.map(o=>'<tr class="rowlink" data-click="openRec|'+o.id+'|$e"><td>'+starHtml(o)+' <b>'+esc(dispName(o))+'</b></td><td>'+statusSel(o)+'</td><td class="muted">'+esc(typeShort(o))+'</td><td class="muted">'+esc(contactCell(o))+'</td><td class="muted">'+fmtAgo(lastTouch(o))+'</td><td class="muted odet" title="'+esc(placeOf(o))+'"><div>'+esc(placeOf(o))+'</div></td><td class="muted odet" title="'+esc(detailCell(o))+'"><div>'+esc(detailCell(o))+'</div></td><td style="text-align:right">'+prioChip(o)+'</td></tr>').join('')+'</table>';
+  fillRows(document.getElementById('orgTable'),'<table class="otab"><colgroup><col style="width:20%"><col style="width:120px"><col style="width:110px"><col style="width:13%"><col style="width:82px"><col style="width:11%"><col><col style="width:64px"></colgroup>'+hdr('name','Organization')+hdr('status','Stage / Status')+'<th>Type</th><th>Contact</th>'+hdr('lastc','Last contact')+'<th>Address</th><th>Detail</th><th style="text-align:right">Priority</th>',rows,o=>'<tr class="rowlink" data-click="openRec|'+o.id+'|$e"><td>'+starHtml(o)+' <b>'+esc(dispName(o))+'</b></td><td>'+statusSel(o)+'</td><td class="muted">'+esc(typeShort(o))+'</td><td class="muted">'+esc(contactCell(o))+'</td><td class="muted">'+fmtAgo(lastTouch(o))+'</td><td class="muted odet" title="'+esc(placeOf(o))+'"><div>'+esc(placeOf(o))+'</div></td><td class="muted odet" title="'+esc(detailCell(o))+'"><div>'+esc(detailCell(o))+'</div></td><td style="text-align:right">'+prioChip(o)+'</td></tr>','</table>');
 }
 export function sortOrgs(k){if(sortK===k)sortD*=-1;else{sortK=k;sortD=k==='name'?1:-1}renderOrgs()}
 export function setStatusInline(id,val){
