@@ -138,6 +138,7 @@ export function namedDate(c){
   if(best)return best;
   const f=(c.stageLog||[])[0];return f?f.date:'';
 }
+function handOvers(c){const by={};(c.sharedWith||[]).forEach(e=>{const d=String(e.date||'').slice(0,10);if(d&&(!by[e.recId]||d<by[e.recId].date))by[e.recId]={recId:e.recId,date:d}});return Object.values(by).sort((a,b)=>a.date.localeCompare(b.date))}
 function stageAt(c,day){const l=(c.stageLog||[]).filter(x=>(x.date||'')<day);return l.length?l[l.length-1].stage:''}
 export function weekScore(ws){
   ws=ws||weekStart(today());
@@ -161,10 +162,15 @@ export function weekScore(ws){
     if(rep)lists.replies.push({rec:c,date:rep.date,text:rep.subject});
     // a partner brings a deal (teaser, project name, already past first contact) or Leif gives a partner a name
     const first=(c.stageLog||[])[0];
+    // a recorded hand-over counts on its own date, whatever channel the company has (Leif 29.12.2026): the first one per
+    // partner, one company once a week. Without a dated record the older signs decide (namedOn, note, first stage)
+    const given=handOvers(c),g=given.filter(e=>e.date>=ws&&e.date<we).pop();
+    if(g){const p=findRec(g.recId);lists.namesOut.push({rec:c,date:g.date,text:p?dispName(p):c.channelVia||''})}
     const nd=namedDate(c);
     if(nd&&nd>=ws&&nd<we&&PARTNER_CH.includes(c.channel||'')){
       const inbound=/^proje[ck]t\b/i.test(c.name||'')||(first&&first.stage&&first.stage!=='Identified');
-      (inbound?lists.dealsIn:lists.namesOut).push({rec:c,date:nd,text:c.channelVia||c.channel});
+      if(inbound)lists.dealsIn.push({rec:c,date:nd,text:c.channelVia||c.channel});
+      else if(!given.length)lists.namesOut.push({rec:c,date:nd,text:c.channelVia||c.channel});
     }
   });
   Object.values(lists).forEach(l=>l.sort((a,b)=>(b.date||'').localeCompare(a.date||'')));
