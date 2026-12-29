@@ -12,10 +12,14 @@ import {S, allOrgs, dispName, fixUml, isDeadRec, isIgnoredRec, orgPeople, rowLab
 import {addDays, daysAgo, fmtDe, isNoticeMail, today} from '../util.js';
 
 export const NOISE_RE=/^(zugesagt|angenommen|abgelehnt|mit vorbehalt|accepted|declined|tentative|automatische antwort|automatic reply|auto(matic)?[- ]?reply|abwesenheit|out of office|undeliverable|unzustellbar|mail delivery|delivery status)\b|newsletter|anmeldebestätigung|bestätigen sie ihre|confirm your (subscription|email)|registrierungsbestätigung|lesebestätigung|read receipt|ihre [\w-]*anmeldung|seminaranmeldung/i;
+// a mailing is no exchange (29.12.2026: a Christmas newsletter stood as unanswered): recognised by its opening text,
+// because the subject reads like a personal mail; an invitation can still need an answer and stays
+const BULK_RE=/ausgabe (unseres|des) newsletters|(nachricht|e-?mail|newsletter)[^.]{0,30}nicht (richtig|korrekt) (dargestellt|angezeigt)|^\W*im browser\b|(im|in ihrem) browser (ansehen|öffnen|anzeigen|lesen)|view (this |it )?(e-?mail |message |newsletter )?(online|in (your |the |a )?(web ?)?browser)|newsletter (abbestellen|abmelden)|unsubscribe|(?:[\u00ad\u034f\u200b-\u200d\u2060\ufeff]\s*){6,}/i;
+export const isBulkMail=t=>!!t&&t.dir==='in'&&BULK_RE.test(String(t.prev||''))&&!/einladung|invitation|reminder/i.test(String(t.subject||''));
 export const REPLY_DAYS=60, WAIT_MIN=7, WAIT_MAX=60;
 
 export function realTouch(t){
-  if(!t||t.src==='Note'||isNoticeMail(t))return false;
+  if(!t||t.src==='Note'||isNoticeMail(t)||isBulkMail(t))return false;
   const ty=tType(t);if(ty==='Note'||ty==='LinkedIn')return false;
   const s=String(t.subject||'').replace(/^[^\wÄÖÜäöü]+/,'').replace(/^((re|aw|wg|fw|fwd)\s*:\s*)+/i,'').trim();
   return !NOISE_RE.test(s)&&!NOISE_RE.test(String(t.subject||''));
@@ -60,6 +64,10 @@ function answeredElsewhere(u,t,dir){
   const s=subj(t.subject);if(!s)return false;
   return linked(u).some(r=>[r].concat(orgPeople(r)).some(x=>touchList(x).some(o=>o.dir===dir&&tType(o)==='Email'&&(o.date||'')>(t.date||'')&&subj(o.subject)===s)));
 }
+// a ticked-off step "... liegt in Drafts: prüfen und senden" says the mail went out; the mail sync only sees it later
+function sentByDone(u,t){
+  return [u].concat(u.kind==='person'?[]:orgPeople(u)).some(x=>touchList(x).some(o=>/^✔.*in drafts/i.test(String(o.subject||''))&&(o.date||'').slice(0,10)>=(t.date||'').slice(0,10)));
+}
 function whoOf(t,u){
   const p=t._rec&&t._rec.kind==='person'?t._rec:null;
   return fixUml(p?dispName(p):(rowLabel(u).sub||String(t.who||'').replace(/<.*>/,'').trim()));
@@ -70,7 +78,7 @@ export function replyOwedItems(){
     // a mail the daily run has read and found to need no answer (thanks, confirmation; Leif 28.11.2026, Board Advisors)
     const t=lastReal(u);if(!t||t.dir!=='in'||tType(t)!=='Email'||t.noReply)return;
     const d=(t.date||'').slice(0,10);if(!d||daysAgo(d)>REPLY_DAYS||hasPlan(u,d))return;
-    if(answeredElsewhere(u,t,'out'))return;
+    if(answeredElsewhere(u,t,'out')||sentByDone(u,t))return;
     const key='reply_'+u.id+'_'+d;
     if(S.dismissed&&S.dismissed[key])return;
     if(S.snoozeUntil&&S.snoozeUntil[key]&&S.snoozeUntil[key]>today())return; // +2w on Today
