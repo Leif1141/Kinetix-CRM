@@ -48,8 +48,9 @@ function selecting(e){
   if(e.target.closest&&e.target.closest('button,input,select,textarea,a,label,.mini,.star'))return false;
   const host=e.target.closest&&e.target.closest('[data-click]');return !!(host&&host.contains(s.anchorNode));
 }
-// Draggable cards and rows: a press on their text selects it, a press elsewhere on the card drags.
-const SELTEXT='.nm,.na,.q-name,.q-step,.seltext';
+// Draggable cards and rows: a press on their text selects it, a press on a button or checkbox only clicks (a small
+// mouse movement there used to start a drag and swallow the click), a press elsewhere on the card drags.
+const SELTEXT='.nm,.na,.q-name,.q-step,.seltext,button,input,select,textarea,a,.todo-check';
 function pressDrag(e){const d=e.target.closest&&e.target.closest('[draggable]');if(d)d.draggable=!e.target.closest(SELTEXT)}
 function dispatch(type,e){
   if(type==='keydown'&&e.key!=='Enter')return;
