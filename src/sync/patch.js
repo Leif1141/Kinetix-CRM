@@ -5,7 +5,8 @@ import {CONTRACT, fieldAllowed, validate} from '../contract.js';
 import {autoThread, invalidateThreads, seedThreads} from '../views/threads.js';
 import {backfillPersonTouches, retriageUnmatched} from './triage.js';
 import {dashApplyOp} from '../views/dash.js';
-import {isGenericMail, normName, toast, today, uid} from '../util.js';
+import {noPersonName} from './signature.js';
+import {isGenericMail, isSystemMail, normName, toast, today, uid} from '../util.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
 
@@ -69,7 +70,10 @@ const SRC_FIELDS=['domain','email','phone','mobile','street','zip','city','addre
 function stampSrc(r,k,src,d){if(src&&SRC_FIELDS.includes(k)){r.src=r.src||{};r.src[k]={s:String(src),d:d||today()}}}
 // street, zip and city recompose the address line; a new address line replaces the parts it contains.
 // On a person the address is their own office; empty means the organisation's address (Leif 05.11.2026).
+// A title holds the person's own role; an assistant named in it is a person of their own (Leif 29.12.2026).
+const ownTitle=v=>typeof v==='string'?v.replace(/\s*[;,|]\s*(sekretariat|assistenz|assistentin|assistent|vorzimmer|office|pa)\s*:\s*.+$/i,''):v;
 function putVal(r,k,v){
+  if(k==='title'&&r.kind==='person')v=ownTitle(v);
   if(k==='street'||k==='zip'||(k==='city'&&(r.street||r.zip))){setAddrPart(r,k,v==null?'':String(v));fillAddress(r);return}
   r[k]=v;
   if(k==='address'){delete r.street;delete r.zip;const p=addrParts(Object.assign({},r,{city:''}));if(p.rawStreet)r.street=p.rawStreet;if(p.zip)r.zip=p.zip;if(p.zip&&p.city)r.city=p.city}
@@ -152,7 +156,11 @@ export function applyPatchOps(ops){
         const pf=findPerson(o.match,o.set);
         if(pf.ambiguous){skip('ambiguous_match');return}
         let r=pf.rec;
-        if(!r){r=newPerson();r.name=(o.match&&o.match.name)||(o.set&&o.set.name)||'';S.people.push(r)}
+        if(!r){
+          const nm=(o.match&&o.match.name)||(o.set&&o.set.name)||'';
+          // a portal, newsletter, team or company is no person (Leif 29.12.2026)
+          if(!nm.trim()||noPersonName(nm)||isSystemMail(o.set&&o.set.email)){skip('not_a_person');return}
+          r=newPerson();r.name=nm;S.people.push(r)}
         patchSet(r,o.set,o.source,o.date,k=>skip('field_rejected',{id:r.id,field:k}));made++;
       }else if(o.op==='addTouch'){
         const r=patchFind(o.match);

@@ -4,8 +4,8 @@ import {ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, OUTREACH, PTYPES, STAGES} f
 const SET_FIELDS=['metrics','namedOn','street','zip','homeStreet','homeZip','homeCity','notes','nextAction','nextDate','nextSet','angle','flag','description','contact','email','domain','title','city','address','networkPath','introPath','ptype','market','geo','status','category','ownership','location','priority','firm','cadence','orgId','linkedin','phone','mobile','detail','lastSummary','lastSummaryDate','deadReason','revisitDate','revenue','ebitda','ebit','gm','industry','tier','website','rationale','score','verdict','outreachChannel','stage','channel','channelVia','letterSent','letterStatus','fav','ignored','cadDone','archived','deadCat','primaryId','relevantFor','relevantCos','notShared','sharedWith','callBriefs','email2','channelDir','career','primaryHand','photo','photoSrc'];
 
 export const CONTRACT={
-  version:2,
-  updated:'2026-12-16',
+  version:3,
+  updated:'2026-12-29',
   ops:{
     upsertAdvisor:['match','set'],
     upsertCompany:['match','set'],
@@ -50,7 +50,7 @@ export const CONTRACT={
     outreachChannel:OUTREACH,
     threadVerdict:['OPEN_LEIF','OPEN_THEM','CLOSED','DEAD','UNCLEAR']
   },
-  skipReasons:['unknown_op','no_match','field_rejected','archived_target','noop','fin_locked','ambiguous_match','personal_address_to_org'],
+  skipReasons:['unknown_op','no_match','field_rejected','archived_target','noop','fin_locked','ambiguous_match','personal_address_to_org','not_a_person'],
   redirectReasons:['contact_to_person']
 };
 // One check before a value is stored: patches (upserts and setField) and the edit form use it.

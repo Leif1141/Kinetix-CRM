@@ -11,6 +11,8 @@ const ZIPC=/^(?:D-)?(\d{5})\s+([A-ZÄÖÜ][^\d,|·]+)$/;
 const STREETL=/^[A-ZÄÖÜ][^@:]*?\s?\d+\s?[a-z]?(?:\s?-\s?\d+[a-z]?)?$/;
 const STOP=/^(haftungsausschluss|disclaimer|diese e-?mail|this e-?mail|ust|amtsgericht|registergericht|hrb\b|handelsregister|geschäftsführ(?:er|ung)\s*:|sitz der|am \d{1,2}\.\d{1,2}\.|von:|from:|-{2,}\s*original)/i;
 const FIRMISH=/\b(gmbh|ag|kg|se|mbh|ug|e\.?\s?v\.?|partner|partners|consulting|beratung|group|gruppe|holding|capital|bank|kanzlei|& co)\b/i;
+// A display name of a portal, team or department is no person's name (Leif 29.12.2026)
+const NOPERSON=/\b(plat+form|portal|newsletter|matchmaker|team|support|service|redaktion|sekretariat|vertrieb|marketing|notifications?|kundenservice|debt|lending|office)\b/i;
 
 // "Königer, Michael" (Outlook display name, surname first) is matched as "Michael Königer" (Leif 14.12.2026)
 // Two full names ("Ronny Unger, Heiko Unger") stay as they are; only "Surname, First name(s)" turns round.
@@ -47,7 +49,8 @@ export function parseSignature(text,name){
 // A sender whose display name is only the address (s.koenig@...): the signature line whose surname matches the
 // address, and whose first name fits the initial if the address gives one, is the name (Leif 07.12.2026, FSG).
 const fold=s=>norm(s).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
-export function looksName(s){const t=String(s||'').trim();return !!t&&!/@|\d/.test(t)&&/^[A-ZÄÖÜ][^\s,]+(?:\s+[A-ZÄÖÜa-zäöü.'-]+){1,3}$/.test(t)&&!FIRMISH.test(t)}
+export function noPersonName(s){return FIRMISH.test(String(s||''))||NOPERSON.test(String(s||''))}
+export function looksName(s){const t=String(s||'').trim();return !!t&&!/@|\d/.test(t)&&/^[A-ZÄÖÜ][^\s,]+(?:\s+[A-ZÄÖÜa-zäöü.'-]+){1,3}$/.test(t)&&!FIRMISH.test(t)&&!NOPERSON.test(t)}
 export function signatureByAddress(text,addr){
   const lp=fold(String(addr||'').split('@')[0].replace(/[._-]+/g,' '));if(!lp)return null;
   const parts=lp.split(' ').filter(Boolean),sur=parts[parts.length-1],ini=parts.length>1?parts[0]:'';

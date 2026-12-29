@@ -9,8 +9,8 @@ import {isIgnoredAddr} from './triage.js';
 import {matchRecords} from './match.js';
 import {FREEMAIL} from '../constants.js';
 import {allRecs, findRec, personByAddress} from '../state.js';
-import {parseSignature, firmFromDomain, looksName, signatureByAddress, displayToName, cleanSig} from './signature.js';
-import {today, isGenericMail} from '../util.js';
+import {parseSignature, firmFromDomain, looksName, signatureByAddress, displayToName, cleanSig, noPersonName} from './signature.js';
+import {today, isGenericMail, isSystemMail} from '../util.js';
 import {newPerson, dispName} from '../state.js';
 
 // A mail that matches a firm only by its domain, or by an address mapped to the firm, still has a person behind it.
@@ -106,7 +106,7 @@ export async function createFromSignatures(msgs){
   msgs.forEach(m=>{
     if(m.isDraft)return;
     const a=(m.sender?.emailAddress?.address||'').toLowerCase(),dom=a.split('@')[1]||'';
-    if(!dom||mine(a)||FREEMAIL.has(dom)||!sentDom.has(dom)||done.has(dom)||isIgnoredAddr(a))return;
+    if(!dom||mine(a)||FREEMAIL.has(dom)||!sentDom.has(dom)||done.has(dom)||isIgnoredAddr(a)||isSystemMail(a))return;
     if(matchRecords('',a,true).length)return;
     const sig=parseSignature((m.uniqueBody&&m.uniqueBody.content)||m.bodyPreview,displayToName(m.sender?.emailAddress?.name||''));
     if(!sig)return;
@@ -117,7 +117,7 @@ export async function createFromSignatures(msgs){
     const set={firm,domain:dom,category:'Other',status:'In dialogue',notes:'Aus Mail-Signatur angelegt am '+d+'; Kategorie und Firmenname prüfen'};
     ['phone','street','zip','city'].forEach(k=>{if(sig[k])set[k]=sig[k]});
     ops.push({op:'upsertAdvisor',match:{firm},set,source:'Mail signature',date:d},{op:'mapEmail',email:a,match:{kind:'advisor',firm}});
-    if(sig.name){const ps={name:sig.name,firm,email:isGenericMail(a)?'':a};['mobile','title','linkedin'].forEach(k=>{if(sig[k])ps[k]=sig[k]});ops.push({op:'upsertPerson',match:{kind:'person',name:sig.name},set:ps,source:'Mail signature',date:d})}
+    if(sig.name&&!noPersonName(sig.name)){const ps={name:sig.name,firm,email:isGenericMail(a)?'':a};['mobile','title','linkedin'].forEach(k=>{if(sig[k])ps[k]=sig[k]});ops.push({op:'upsertPerson',match:{kind:'person',name:sig.name},set:ps,source:'Mail signature',date:d})}
   });
   if(!ops.length)return 0;
   const p=await import('./patch.js');

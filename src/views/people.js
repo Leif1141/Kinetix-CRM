@@ -1,5 +1,5 @@
-import {GRP_DEF, S, allOrgs, dispName, grpOf, introOf, introducedBy, lastTouch, personOrg, primaryOf, resetIntroIndex, tType} from '../state.js';
-import {avatarHtml, esc, fmtAgo, normName, photoOk, wordHit} from '../util.js';
+import {GRP_DEF, S, liveOnly, allOrgs, dispName, grpOf, introOf, introducedBy, lastTouch, personOrg, primaryOf, resetIntroIndex, tType} from '../state.js';
+import {avatarHtml, esc, fmtAgo, normName, wordHit} from '../util.js';
 import {starHtml, dueChip} from './ui.js';
 
 export let psortK='lastc';
@@ -96,7 +96,8 @@ export function contactRows(){
 }
 // last contact with the person; for an org contact without own record, the org's correspondence that names them
 export function personLastTouch(p){return p.__org?(p.__last||null):lastTouch(p)}
-export function allPeopleRows(){return [...(S.people||[]),...contactRows()]}
+// archived and merged people stay out, as in every other list (Leif 29.12.2026: a merged duplicate still showed)
+export function allPeopleRows(){return [...liveOnly(S.people||[]),...contactRows()]}
 export let pGrp='';
 export function resetPeopleView(){pGrp=''}
 export function setPGrp(g){pGrp=pGrp===g?'':g;renderPeople()}
@@ -120,16 +121,16 @@ export function renderPeople(){
   const hdr=(k,label)=>'<th data-click="sortPeople|'+k+'">'+label+(psortK===k?' <span class="arr">'+(psortD>0?'▲':'▼')+'</span>':'')+'</th>';
   const lastCell=p=>{const d=personLastTouch(p);if(d)return fmtAgo(d);if(p.__org){const f=lastTouch(p.__orgRec);return f?'<span title="Last contact with the firm">'+fmtAgo(f)+' (firm)</span>':'-'}return '-'};
   // Intro (Leif 03.11.2026): how the contact came about, and whom this person introduced, in its own column
-  const introCell=p=>{const via=introOf(p),gave=p.__org?[]:introducedBy(p);return (via?'<div class="sub" title="'+esc(via)+'">'+esc(via.length>90?via.slice(0,87)+' ...':via)+'</div>':'')+(gave.length?'<div class="sub"><b>Introduced:</b> '+gave.map(r=>'<span data-click="!openRec|'+r.id+'|$e" style="cursor:pointer;text-decoration:underline dotted">'+esc(dispName(r))+'</span>').join(', ')+'</div>':'')};
+  const introCell=p=>{const via=introOf(p),gave=p.__org?[]:introducedBy(p);return (via?'<div class="intro">'+esc(via)+'</div>':'')+(gave.length?'<div class="intro"><b>Introduced:</b> '+gave.map(r=>'<span data-click="!openRec|'+r.id+'|$e" style="cursor:pointer;text-decoration:underline dotted">'+esc(dispName(r))+'</span>').join(', ')+'</div>':'')};
   // the firm's next step shows on its main contact when the person has none of their own (Leif 12.11.2026, Syntra)
   const firmStep=p=>{if(p.__org||p.nextAction)return null;const o=personOrg(p);if(!o||!o.nextAction)return null;
     return primaryOf(o)===p?o:null};
   const nextCell=p=>{if(p.nextAction)return '<div class="nx">'+esc(p.nextAction)+'</div>'+(p.nextDate?dueChip(p.nextDate):'');
     const o=firmStep(p);return o?'<div class="nx" title="Next step of '+esc(dispName(o))+'">'+esc(o.nextAction)+'</div><div class="sub">'+(o.nextDate?dueChip(o.nextDate)+' ':'')+'(firm)</div>':''};
   const chip=p=>{const g=GRP_DEF.find(x=>x.k===personGrp(p))||GRP_DEF[5];return '<span class="gchip" style="background:'+g.c+'">'+(g.s||g.t)+'</span>'};
-  document.getElementById('peopleTable').innerHTML='<table class="ppl"><colgroup><col style="width:17%"><col style="width:7%"><col style="width:16%"><col style="width:17%"><col style="width:15%"><col style="width:8%"><col style="width:20%"></colgroup><tr>'+hdr('name','Name')+'<th>Type</th>'+hdr('firm','Organization')+'<th>Email / phone</th><th>Intro</th>'+hdr('lastc','Last contact')+'<th>Next step</th></tr>'
+  document.getElementById('peopleTable').innerHTML='<table class="ppl"><colgroup><col style="width:21%"><col style="width:84px"><col style="width:14%"><col style="width:16%"><col style="width:20%"><col style="width:86px"><col></colgroup><tr>'+hdr('name','Name')+'<th>Type</th>'+hdr('firm','Organization')+'<th>Email / phone</th><th>Intro</th>'+hdr('lastc','Last contact')+'<th>Next step</th></tr>'
     +rows.slice(0,400).map(p=>'<tr class="rowlink" data-click="openRec|'+p.id+'|$e">'
-      +'<td>'+starHtml(p)+' '+(photoOk(p)?avatarHtml(p,20)+' ':'')+'<b>'+esc(p.name)+'</b>'+(p.title?'<div class="sub">'+esc(p.title)+'</div>':'')+'</td>'
+      +'<td><div class="pn">'+starHtml(p)+avatarHtml(p,44)+'<div><b class="pnm">'+esc(p.name)+'</b>'+(p.title?'<div class="ptt">'+esc(p.title)+'</div>':'')+'</div></div></td>'
       +'<td>'+chip(p)+'</td>'
       +'<td>'+esc(p.firm||'-')+'</td>'
       +'<td><div class="em">'+(p.email?'<a href="mailto:'+esc(p.email)+'" data-click="!">'+esc(p.email)+'</a>':'')+'</div>'+(p.__general?'<div class="sub">general address</div>':'')+((p.mobile||p.phone)?'<div class="sub">'+esc(p.mobile||p.phone)+'</div>':'')+'</td>'

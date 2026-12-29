@@ -1,5 +1,5 @@
 import {ADV_STATUS, STAGES} from '../constants.js';
-import {S, allOrgs, dispName, findRec, isSysNote, lastTouch, orgPeople, tType, touchList, primaryName} from '../state.js';
+import {S, allOrgs, dispName, findRec, isSysNote, lastTouch, liveOnly, orgPeople, tType, touchList, primaryName} from '../state.js';
 import {autoCats, catOf} from './lists.js';
 import {esc, fmtAgo, fmtM, shortLoc, today, wordHit} from '../util.js';
 import {prioChip, starHtml, statusOf} from './ui.js';
@@ -37,7 +37,7 @@ export function renderOrgs(){
   const detailCell=o=>[(o.kind==='target'&&o.revenue?fmtM(o.revenue)+' rev'+(o.ebitda!=null&&o.ebitda!==''?' / '+fmtM(o.ebitda)+' EBITDA':o.ebit!=null&&o.ebit!==''?' / '+fmtM(o.ebit)+' EBIT':''):''),nowText(o)].filter(Boolean).join(' · ');
   // Contact (Leif 13.11.2026): the person of the most recent exchange, the primary contact only when there is none;
   // someone from another firm (the sell-side adviser on a deal) shows with that firm
-  const byMail=new Map();(S.people||[]).forEach(p=>{if(p.email)byMail.set(String(p.email).toLowerCase(),p)});
+  const byMail=new Map();liveOnly(S.people||[]).forEach(p=>{if(p.email)byMail.set(String(p.email).toLowerCase(),p)});
   const byDom=new Map();allOrgs().forEach(x=>{const d=String(x.domain||'').toLowerCase().replace(/^www\./,'');if(d)byDom.set(d,x)});
   const contactCell=o=>{
     const t=touchList(o).find(t=>!isSysNote(t)&&tType(t)!=='Note'&&/@/.test(t.who||''));

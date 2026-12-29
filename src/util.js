@@ -32,7 +32,9 @@ export function nameTokens(s){return normName(s).split(' ').filter(w=>w.length>=
 // COMBINED SYNC
 // ═══════════════════════════════════════════════════════════════
 // A shared inbox (info@, kontakt@, office@ ...) is never a contact's email (Leif 08.11.2026)
-export function isGenericMail(a){return /^(info|kontakt|contact|office|mail|post|service|sales|vertrieb|zentrale|empfang|assistenz|sekretariat|hello|hallo|team|anfrage|anfragen|verwaltung|buero|büro|admin|support|noreply|no-reply|marketing|presse|press)@/i.test(String(a||'').trim())}
+export function isGenericMail(a){return /^(info|kontakt|contact|office|mail|post|service|sales|vertrieb|zentrale|empfang|assistenz|sekretariat|hello|hallo|team|anfrage|anfragen|verwaltung|buero|büro|admin|support|noreply|no-reply|marketing|presse|press)@/i.test(String(a||'').trim())||isSystemMail(a)}
+// A portal, newsletter or notification address is no person and never becomes one (Leif 29.12.2026: "this is a portal")
+export function isSystemMail(a){return /(^|[._+-])(newsletter|news|plat+form|portal|no-?reply|do-?not-?reply|notifications?|mailer(-daemon)?|bounces?|automailer|webmaster|m&a)([._+-]|$)/i.test(String(a||'').trim().split('@')[0])}
 // A mail that a system sends about Leif rather than to him (Leif 09.12.2026, DZ BANK: two data-protection notices
 // "Information über die Verarbeitung Ihrer Kontaktdaten" stood as the latest exchange and said "they wrote last").
 // It is not the conversation: no preview, no reply, no last contact.

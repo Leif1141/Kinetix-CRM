@@ -420,7 +420,14 @@ button.dlg-danger{background:var(--red);border-color:var(--red)}
 table.ppl{table-layout:fixed}
 table.ppl td{overflow:hidden}
 table.ppl .sub{font-size:10px;color:#000;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-table.ppl .nx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* People (Leif 29.12.2026): larger photo and name, title and intro in full, the full page width */
+table.ppl td{padding:7px 8px}
+table.ppl .pn{display:flex;align-items:center;gap:9px}
+table.ppl .pn>div{min-width:0}
+table.ppl .pnm{font-size:14px;line-height:1.25}
+table.ppl .ptt,table.ppl .intro{font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
+table.ppl .ptt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:400}
+table.ppl .nx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 table.ppl .em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* people box on organisation pages: one line per person, star marks the main contact */
