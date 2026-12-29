@@ -1,5 +1,6 @@
 import {addrParts} from './addr.js';
 import {allRecs} from './state.js';
+import {BL_ABBR, shortLoc} from './util.js';
 
 // Federal state (Bundesland) from the postcode (Leif 29.12.2026). RUNS: first postcode of each run in hex, then the
 // index of the state; a run lasts until the next one starts. Built from openplzapi.org, a postcode shared by two
@@ -20,5 +21,13 @@ function landOfTown(r){
   const c=(addrParts(r).city||'').toLowerCase();if(c.length<3)return '';
   const seen=new Set();allRecs().forEach(x=>{if(x!==r&&!abroad(x)){const p=addrParts(x);if(p.zip&&(p.city||'').toLowerCase()===c){const l=landOfZip(p.zip);if(l)seen.add(l)}}});
   return seen.size===1?[...seen][0]:'';
+}
+// "Town, Bundesland" with the state written out (Leif 29.12.2026). A city state stands once; abroad keeps the country code.
+const FULL={};LAND.forEach(l=>{const a=BL_ABBR[l.toLowerCase()];if(a)FULL[a]=l});
+export function placeOf(r){
+  const s=shortLoc(r),i=s.lastIndexOf(', '),town=(i<0?s:s.slice(0,i)).trim(),ab=i<0?'':s.slice(i+2);
+  if(!town)return '';
+  const land=r.state||(abroad(r)?'':landOfZip(addrParts(r).zip))||FULL[ab]||ab;
+  return town+(land&&land!==town?', '+land:'');
 }
 export function landOf(r){return !r?'':r.state?r.state:abroad(r)?'':landOfZip(addrParts(r).zip)||(addrParts(r).zip?'':landOfTown(r))}

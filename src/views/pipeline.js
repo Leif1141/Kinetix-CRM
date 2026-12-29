@@ -5,6 +5,7 @@ import {ACTIVE_STAGES, BOARD_COLS, CHANNELS, CH_DE, LETTER_TARGET_WEEK, LIVE, LS
 import {S, addTouch, cadenceOf, chanOf, dispName, findRec, fixUml, isDue, lastTouch, tType, touchList} from '../state.js';
 import {addDays, daysAgo, daysBetween, esc, fmtDe, fmtM, normName, toast, today, uid, weekStart, wordHit} from '../util.js';
 import {openProfile, profRec, renderRecordPage} from './record.js';
+import {placeOf} from '../bundesland.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
 
@@ -15,7 +16,7 @@ export function chDe(c){return CH_DE[chanOf(c)]||chanOf(c)||'(no channel)'}
 export function cadChip(c){const cd=cadenceOf(c);if(!cd)return '';if(cd.replied)return '<span class="chch" style="background:#E3F1E4;color:#2E7D32">Reply received</span>';if(cd.paused)return '<span class="chch">Cadence paused</span>';if(!cd.next)return '<span class="chch">Cadence complete</span>';const od=cd.next.due<=today();return '<span class="chch" title="Letter of '+fmtDe(cd.sent)+'" style="'+(od?'background:#FBE3D6;color:#9A3B12':'')+'">'+cd.next.label+' by '+fmtDe(cd.next.due)+'</span>'}
 // A planned or drafted letter is only open while the company has not been approached: from Contacted on, or when a
 // partner writes the letter, the chip says nothing any more (28.12.2026).
-export const letterOpen=c=>!c.letterSent&&(c.stage||'Identified')==='Identified'&&c.channel!=='Partner letter';
+export const letterOpen=c=>!c.letterSent&&!withAdviser(c)&&(c.stage||'Identified')==='Identified'&&c.channel!=='Partner letter';
 export function lsChip(c){if(!letterOpen(c))return '';const v=c.letterStatus;if(!v||!LS_DE[v])return '';return '<span class="chch" style="'+(v==='ready'?'background:#E3F1E4;color:#2E7D32':'')+'">'+LS_DE[v]+'</span>'}
 export function dueDe(d,id){
   const edit=id?' data-click="!editDue|'+id+'|$el" title="Click to change"':'';
@@ -41,6 +42,13 @@ export function letterBox(rec){
   return '<div style="margin-top:8px;padding:8px;border:1px solid #E3E5EC;border-radius:5px"><label style="margin:0">Letter and cadence</label><div style="font-size:12px">'+st+'</div>'+steps+
     '<div style="margin-top:6px">'+(cd||!letterOpen(rec)?'':b('planned','Letter planned')+b('ready','Letter drafted'))+'<button class="sm" data-click="markLetterSent|'+rec.id+'">Letter sent...</button></div></div>';
 }
+// With adviser: the name is with a partner who makes the approach. A fair, an advertisement or a partner letter that
+// already went out is not that (Leif 29.12.2026: a company given to an adviser is no longer "To contact").
+export const withAdviser=c=>['Identified','Contacted'].includes(c.stage||'Identified')&&!!c.channelVia&&!['Partner letter','Advertisement'].includes(c.channel)&&!/expo|messe|fakuma|\bsps\b|valve world|\b20\d\d\b/i.test(c.channelVia);
+// To contact: not approached, with nobody else, and a step to approach it within the next weeks: letter planned or drafted,
+// starred, or a dated step that is not a wait or a "not now" (Leif 29.12.2026: what the Shortlist says to contact shows here).
+const NO_APPROACH=/^\s*(kein offener punkt|profil ansehen|warte auf|jetzt kein)/i;
+export const toContact=c=>(c.stage||'Identified')==='Identified'&&!c.ignored&&!withAdviser(c)&&(['ready','planned'].includes(c.letterStatus)||!!c.fav||(!!c.nextAction&&!!c.nextDate&&c.nextDate<=addDays(today(),45)&&!NO_APPROACH.test(c.nextAction)));
 // Contact was made (letter, mail, call, meeting); a note alone is not contact
 // A channel counts as an approach too: a deal passed through an adviser leaves no touch on the record (a company passed on by a law firm).
 export function wasApproached(c){return !!c.letterSent||!!c.channel||touchList(c).some(t=>tType(t)!=='Note')||ACTIVE_STAGES.includes(c.stage)}
@@ -116,7 +124,7 @@ function drillHtml(cs){
   const tl='<div class="tl">'+[...byDate].map(([d,rs])=>'<div class="tl-row"><div class="tl-d"><b>'+(d?fmtDe(d):'no date')+'</b><div class="muted">'+(d?agoTxt(d):'')+'</div></div><div class="tl-dot"></div><div class="tl-c"><div class="muted" style="font-size:11px;margin-bottom:3px">'+rs.length+(nLet?' letter'+(rs.length===1?'':'s'):' compan'+(rs.length===1?'y':'ies'))+via(rs)+'</div>'+[...new Map(rs.map(r=>[r.c.id,r.c])).values()].map(c=>{const s=pipeStatus(c),n=rs.filter(r=>r.c===c).length;return '<span class="chch" style="cursor:pointer;'+ST_STYLE[s.k]+'" title="'+esc(s.t)+'" data-click="openRec|'+c.id+'|$e">'+esc(fixUml(dispName(c)))+(n>1?' ('+n+' letters)':'')+'</span>'}).join(' ')+'</div></div>').join('')+'</div>';
   const dcell=r=>r.key===null?(r.date?fmtDe(r.date):'-'):'<input type="date" style="font-size:11px;padding:1px 3px" value="'+r.date+'" title="Change the date the letter went out" data-click="!" data-change="setLetterDate|'+r.c.id+'|'+((r.keys||[r.key]).filter(Boolean).join('~')||'-')+'|'+r.date+'|$v">'+(r.n>1?'<div style="font-size:10px">'+r.n+' letters</div>':'');
   const rcell=r=>{if(r.key===null)return '';const ns=letterTo(r.c,r.keys||[r.key]);return ns?'<div style="font-size:11px;margin-top:2px">To '+esc(fixUml(ns))+'</div>':''};
-  const tbl='<table class="ps"><tr><th style="width:24%">Company</th><th>'+(nLet?'Sent':'First contact')+'</th><th>Via</th><th style="width:34%">Status</th><th>Last contact</th><th style="width:22%">Next step</th></tr>'+trows.map(r=>{const c=r.c,s=pipeStatus(c),lt=lastTouch(c);return '<tr class="rowlink" data-click="openRec|'+c.id+'|$e"><td><b>'+esc(fixUml(dispName(c)))+'</b>'+(c.location?'<div class="muted" style="font-size:10px">'+esc(c.location)+'</div>':'')+rcell(r)+'</td><td>'+dcell(r)+'</td><td class="muted">'+esc(c.channel==='Partner letter'?(c.channelVia||'partner'):r.key!==null?'own letter':(c.channelVia||''))+'</td><td><span class="chch" style="white-space:normal;'+ST_STYLE[s.k]+'">'+esc(fixUml(s.t))+'</span></td><td class="muted">'+(lt?fmtDe(lt):'-')+'</td><td style="font-size:11px" title="'+esc(fixUml(c.nextAction||''))+'">'+esc(fixUml((c.nextAction||'').length>110?c.nextAction.slice(0,107)+' ...':(c.nextAction||'')))+'</td></tr>'}).join('')+'</table>';
+  const tbl='<table class="ps"><tr><th style="width:24%">Company</th><th>'+(nLet?'Sent':'First contact')+'</th><th>Via</th><th style="width:34%">Status</th><th>Last contact</th><th style="width:22%">Next step</th></tr>'+trows.map(r=>{const c=r.c,s=pipeStatus(c),lt=lastTouch(c);return '<tr class="rowlink" data-click="openRec|'+c.id+'|$e"><td><b>'+esc(fixUml(dispName(c)))+'</b>'+(c.location?'<div class="muted" style="font-size:10px">'+esc(placeOf(c))+'</div>':'')+rcell(r)+'</td><td>'+dcell(r)+'</td><td class="muted">'+esc(c.channel==='Partner letter'?(c.channelVia||'partner'):r.key!==null?'own letter':(c.channelVia||''))+'</td><td><span class="chch" style="white-space:normal;'+ST_STYLE[s.k]+'">'+esc(fixUml(s.t))+'</span></td><td class="muted">'+(lt?fmtDe(lt):'-')+'</td><td style="font-size:11px" title="'+esc(fixUml(c.nextAction||''))+'">'+esc(fixUml((c.nextAction||'').length>110?c.nextAction.slice(0,107)+' ...':(c.nextAction||'')))+'</td></tr>'}).join('')+'</table>';
   return '<div class="section" id="pipeDrill" style="border:1px solid #CFD1E2;border-radius:6px;padding:10px 12px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:15px">'+esc(title)+'</b><span class="muted">'+head+'</span>'+tabs+'<span style="flex:1"></span><button class="sm" data-click="setPipeDrill|'+pipeDrill+'">Close</button></div>'+(rows.length?tl+tbl:'<p class="muted">None.</p>')+'</div>';
 }
 // Analysed and dropped without an approach: CRM records passed before any contact, plus the companies marked red
@@ -164,6 +172,7 @@ export function pipeDrop(ev,el,target){
   ev.preventDefault();el.classList.remove('dragover');
   const id=ev.dataTransfer.getData('text')||pipeDragId;pipeDragId=null;const r=findRec(id);if(!r)return;
   if(target==='ready'){if(r.stage!=='Identified'){toast('Only identified companies can move to "To contact"');return}if(!r.letterStatus||r.letterStatus==='sent')r.letterStatus='planned';save();renderPipeline();return}
+  if(target==='partner'){toast('Enter the adviser on the record under "Channel via"');return}
   pipeSetStage(id,target);
 }
 export function setPipeView(v){pipeView=v;try{localStorage.setItem('kxPipeView',v)}catch(e){}renderPipeline()}
@@ -179,13 +188,13 @@ export function pTable(tid,cols,items,limit){
     (limit&&items.length>limit?'<div style="padding:6px 10px"><button class="sm" data-click="togglePipeMore|'+tid+'">'+(pipeMore[tid]?'Show fewer':'Show all '+items.length)+'</button></div>':'');
 }
 export function cardSort(a,b){const od=x=>isDue(x)?0:1;return od(a)-od(b)||(b.fav?1:0)-(a.fav?1:0)||(a.nextDate||'9').localeCompare(b.nextDate||'9')||dispName(a).localeCompare(dispName(b))}
-export function staleTxt(c){const lt=lastTouch(c);if(!lt)return '';const n=daysAgo(lt);return n>30?'<span class="muted" style="font-size:10px"> · letzter Kontakt vor '+n+' T</span>':''}
+export function staleTxt(c){const lt=lastTouch(c);if(!lt)return '';const n=daysAgo(lt);return n>30?'<span class="muted" style="font-size:10px"> · last contact '+n+'d ago</span>':''}
 export function bCard(c){
   const ch=chanOf(c);
   return '<div class="bcard'+(isDue(c)?' due':'')+'" draggable="true" data-dragstart="pipeDragStart|$e|'+c.id+'" data-click="openRec|'+c.id+'|$e">'+
     '<div class="nm"><span class="star'+(c.fav?' on':'')+'" data-click="toggleFav|'+c.id+'|$e" title="Markieren">&#9733;</span> '+esc(fixUml(dispName(c)))+'</div>'+
-    '<div class="muted">'+(c.ebitda!=null&&c.ebitda!==''?'EBITDA '+fmtM(c.ebitda):c.ebit!=null&&c.ebit!==''?'EBIT '+fmtM(c.ebit):'')+(c.revenue?' · Revenue '+fmtM(c.revenue):'')+(c.location?' · '+esc(c.location):'')+'</div>'+
-    (ch?'<span class="chch">'+esc(chDe(c))+(c.channelVia&&(ch==='Partner letter'||ch==='M&A house / advisor'||ch==='Tax adviser / auditor'||ch==='Trade fair')?': '+esc(c.channelVia.split(/[ (]/)[0]):'')+'</span> ':'')+lsChip(c)+cadChip(c)+draftChip(c)+
+    '<div class="muted">'+[c.ebitda!=null&&c.ebitda!==''?'EBITDA '+fmtM(c.ebitda):c.ebit!=null&&c.ebit!==''?'EBIT '+fmtM(c.ebit):'',c.revenue?'Revenue '+fmtM(c.revenue):'',esc(placeOf(c))].filter(Boolean).join(' · ')+'</div>'+
+    (ch?'<span class="chch">'+esc(chDe(c))+(c.channelVia&&(withAdviser(c)||ch==='Partner letter'||ch==='M&A house / advisor'||ch==='Tax adviser / auditor'||ch==='Trade fair')?': '+esc(c.channelVia.split(/[ (]/)[0]):'')+'</span> ':'')+lsChip(c)+cadChip(c)+draftChip(c)+
     (c.nextAction?'<div class="na"'+(letterDoneStep(c)?' style="color:#595959" title="Done by the letter; the cadence follows"':'')+'>'+(letterDoneStep(c)?'Letter sent '+fmtDe(c.letterSent)+'. ':'')+esc(c.nextAction)+'</div>':(['Contacted','Replied','Meeting','NDA','LOI','Diligence'].includes(c.stage)&&!cadenceOf(c)?'<div class="na" style="color:#9A3B12">No next step recorded</div>':''))+
     '<div style="margin-top:3px">'+(letterDoneStep(c)?'':dueDe(c.nextDate,c.id))+' <span class="mini" data-click="shiftDue|'+c.id+'|#7|$e" title="one week later">+1W</span><span class="mini" data-click="shiftDue|'+c.id+'|#30|$e" title="one month later">+1M</span>'+(c.stage==='Dead'?'':'<span class="mini" data-click="markDead|'+c.id+'|$e" title="Mark as dead">Dead</span>')+staleTxt(c)+'</div></div>'
 }
@@ -198,26 +207,27 @@ export function renderPipeline(){
   const t=today(),ws=weekStart(t);
   const LIVE=ACTIVE_STAGES;
   const base=cs.filter(c=>(!q||wordHit(c.name||'',q)||wordHit(c.location||'',q)||wordHit(primaryName(c),q)||wordHit(c.channelVia||'',q))&&(!fch||chanOf(c)===fch)&&(!onlyFav||c.fav));
-  const isReady=c=>c.stage==='Identified'&&(c.letterStatus==='ready'||c.letterStatus==='planned'||c.fav);
+  const isReady=toContact;
   const lettersWeek=letterRows(cs).filter(r=>isOwnLetter(r)&&r.date>=ws).length;
   const kdef=[
     {k:'live',t:'Live',f:c=>LIVE.includes(c.stage)},
-    {k:'due',t:'Due',f:c=>(LIVE.includes(c.stage)||isReady(c))&&isDue(c),warn:1},
-    {k:'nonext',t:'Without next step',f:c=>LIVE.includes(c.stage)&&!c.nextAction&&!partnerQuiet(c)&&!(cadenceOf(c)&&(cadenceOf(c).next||cadenceOf(c).partner)),warn:1},
+    {k:'due',t:'Due',f:c=>(LIVE.includes(c.stage)||isReady(c)||withAdviser(c))&&isDue(c),warn:1},
+    {k:'nonext',t:'Without next step',f:c=>LIVE.includes(c.stage)&&!c.nextAction&&!partnerQuiet(c)&&!withAdviser(c)&&!(cadenceOf(c)&&(cadenceOf(c).next||cadenceOf(c).partner)),warn:1},
     {k:'replied',t:'Replied or further',f:c=>LIVE.includes(c.stage)&&c.stage!=='Contacted'},
     {k:'ready',t:'To contact',f:isReady},
+    {k:'partner',t:'With adviser',f:withAdviser},
     {k:'letters',t:'Own letters this week',v:lettersWeek+' / '+LETTER_TARGET_WEEK,f:c=>letterRows([c]).some(r=>isOwnLetter(r)&&r.date>=ws),drill:'letters:week'}
   ];
   document.getElementById('pipeKpis').innerHTML=kdef.map(x=>{const n=base.filter(x.f).length;const on=x.drill?pipeDrill.indexOf('letters:')===0:pipeKpi===x.k;return '<div class="kpi'+(x.warn&&n?' warn':'')+(on?' on':'')+'" data-click="'+(x.drill?'setPipeDrill|'+x.drill:'setPipeKpi|'+x.k)+'" title="'+(x.drill?'Click for the letters with their dates':'Click to filter the view')+'"><div class="v">'+(x.v||n)+'</div><div class="l">'+x.t+'</div></div>'}).join('');
   const kf=kdef.find(x=>x.k===pipeKpi);
   const list=kf?base.filter(kf.f):base;
   const active=list.filter(c=>LIVE.includes(c.stage));
-  const ready=list.filter(isReady);
+  const ready=list.filter(isReady),partner=list.filter(withAdviser);
   const stageSel=c=>'<select class="stagesel" data-click="!" data-change="pipeSetStage|'+c.id+'|$v">'+STAGES.map(s=>'<option value="'+s+'"'+(s===c.stage?' selected':'')+'>'+(ST_DE[s]||s)+'</option>').join('')+'</select>';
   const lsSel=c=>'<select class="stagesel" data-click="!" data-change="setLetterStatus|'+c.id+'|$v"><option value="">no letter</option><option value="planned"'+(c.letterStatus==='planned'?' selected':'')+'>planned</option><option value="ready"'+(c.letterStatus==='ready'?' selected':'')+'>drafted</option></select>';
   const C={
     name:{k:'name',t:'Company',w:'22%',v:c=>dispName(c),h:c=>'<span class="star'+(c.fav?' on':'')+'" data-click="toggleFav|'+c.id+'|$e">&#9733;</span> <b>'+esc(fixUml(dispName(c)))+'</b>'},
-    loc:{k:'loc',t:'Location',v:c=>c.location||'',h:c=>esc(c.location||''),muted:1},
+    loc:{k:'loc',t:'Location',v:c=>placeOf(c),h:c=>esc(placeOf(c)),muted:1},
     ebit:{k:'ebit',t:'EBIT',num:1,v:c=>c.ebit==null||c.ebit===''?null:+c.ebit,h:c=>fmtM(c.ebit),muted:1},
     rev:{k:'rev',t:'Revenue',num:1,v:c=>c.revenue==null||c.revenue===''?null:+c.revenue,h:c=>fmtM(c.revenue),muted:1},
     score:{k:'score',t:'Score',num:1,v:c=>c.score==null||c.score===''?null:+c.score,h:c=>c.score!=null&&c.score!==''?Math.round(c.score):'-',muted:1},
@@ -234,23 +244,23 @@ export function renderPipeline(){
     when:{k:'when',t:'Date',v:c=>{const l=(c.stageLog||[]).slice(-1)[0];return l?l.date:''},h:c=>{const l=(c.stageLog||[]).slice(-1)[0];return l?fmtDe(l.date):'-'},muted:1}
   };
   const sec=(id,title,items,cols,limit,open)=>'<details class="psec"'+(open||pipeExpand[id]||(q&&items.length)?' open':'')+' data-toggle="setPipeExpand|'+id+'|$el"><summary>'+title+' <span style="font-weight:400">('+items.length+')</span></summary>'+(items.length?pTable(id,cols,items,limit):'<p class="muted" style="padding:6px 10px">None.</p>')+'</details>';
-  const idl=list.filter(c=>c.stage==='Identified'&&!isReady(c)),hold=list.filter(c=>c.stage==='On hold'),dead=list.filter(c=>c.stage==='Dead'&&wasApproached(c)),analysed=list.filter(c=>c.stage==='Dead'&&!wasApproached(c)),closed=list.filter(c=>c.stage==='Closed');
+  const idl=list.filter(c=>c.stage==='Identified'&&!isReady(c)&&!withAdviser(c)),hold=list.filter(c=>c.stage==='On hold'),dead=list.filter(c=>c.stage==='Dead'&&wasApproached(c)),analysed=list.filter(c=>c.stage==='Dead'&&!wasApproached(c)),closed=list.filter(c=>c.stage==='Closed');
   const lower=sec('idl','Identified, not yet approached',idl,[C.name,C.loc,C.rev,C.ebit,C.score,C.verdict,C.ls,C.next],50)+
     sec('hold','On hold',hold,[C.name,C.loc,C.ebit,C.chan,C.reason,C.revisit,C.when],50)+
     sec('dead','Passed after contact',dead,[C.name,C.loc,C.ebit,C.chan,C.reason,C.when],50)+(closed.length?sec('closed','Closed',closed,[C.name,C.ebit,C.when],0):'')+analysedSec(analysed,q);
   let body='';
   if(pipeView==='focus'){
-    const fl=[...new Map([...active,...ready,...list.filter(c=>c.fav&&c.stage!=='Dead')].map(c=>[c.id,c])).values()];
+    const fl=[...new Map([...active,...ready,...partner,...list.filter(c=>c.fav&&c.stage!=='Dead')].map(c=>[c.id,c])).values()];
     if(!pipeSort.focus)fl.sort(cardSort);
     // one block per stage, in funnel order, so the stage of a row is never in doubt
-    const grp=c=>isReady(c)?'ready':(LIVE.includes(c.stage)?c.stage:'other');
-    const GL={ready:'To contact',Contacted:'Contacted',Replied:'Replied',Meeting:'Meeting',NDA:'NDA / info',LOI:'LOI',Diligence:'Diligence',other:'Starred, other stages'};
+    const grp=c=>isReady(c)?'ready':withAdviser(c)?'partner':(LIVE.includes(c.stage)?c.stage:'other');
+    const GL={ready:'To contact',partner:'With adviser',Contacted:'Contacted',Replied:'Replied',Meeting:'Meeting',NDA:'NDA / info',LOI:'LOI',Diligence:'Diligence',other:'Starred, other stages'};
     body=Object.keys(GL).map(k=>{const g=fl.filter(c=>grp(c)===k);if(!g.length)return '';if(!pipeSort['focus_'+k])g.sort(cardSort);return '<div class="section stagegrp stg-'+k+'"><div class="stagehdr">'+GL[k]+' <span>'+g.length+'</span></div>'+pTable('focus_'+k,[C.name,C.chan,C.ebit,C.next,C.due,C.last,C.days],g,0)+'</div>'}).join('')+lower;
   }else if(pipeView==='channel'){
     const rows=CHANNELS.filter(Boolean).concat(['']).map(ch=>{const g=list.filter(c=>(chanOf(c)||'')===ch&&c.stage!=='Identified'&&wasApproached(c));const rep=g.filter(c=>['Replied','Meeting','NDA','LOI','Diligence','Closed'].includes(c.stage)||(c.stageLog||[]).some(l=>['Replied','Meeting','NDA','LOI'].includes(l.stage))).length;return {ch,g,appr:g.length,rep,meet:g.filter(c=>(c.stageLog||[]).some(l=>['Meeting','NDA','LOI','Diligence','Closed'].includes(l.stage))).length,pass:g.filter(c=>c.stage==='Dead').length,hold:g.filter(c=>c.stage==='On hold').length}}).filter(x=>x.appr);
     body='<div class="section"><table class="ps"><tr><th>Channel</th><th style="text-align:right">Approached</th><th style="text-align:right">Replied</th><th style="text-align:right">Rate</th><th style="text-align:right">Meeting+</th><th style="text-align:right">On hold</th><th style="text-align:right">Passed</th><th>Companies</th></tr>'+rows.map(x=>'<tr class="rowlink'+(pipeDrill==='ch:'+x.ch?' on':'')+'" data-click="setPipeDrill|ch:'+x.ch+'" title="Click for the timeline and status of every company"><td><b>'+esc(CH_DE[x.ch]||x.ch)+'</b></td><td style="text-align:right">'+x.appr+'</td><td style="text-align:right">'+x.rep+'</td><td style="text-align:right">'+(x.appr?Math.round(100*x.rep/x.appr)+'%':'-')+'</td><td style="text-align:right">'+x.meet+'</td><td style="text-align:right">'+x.hold+'</td><td style="text-align:right">'+x.pass+'</td><td style="font-size:11px">'+x.g.slice(0,60).map(c=>'<a href="#" data-click="!openRec|'+c.id+'|$e">'+esc(fixUml(dispName(c)))+'</a> <span class="muted">('+(ST_DE[c.stage]||c.stage)+')</span>').join(', ')+'</td></tr>').join('')+'</table></div>'+lower;
   }else{
-    const colItems=k=>k==='ready'?ready:list.filter(c=>c.stage===k);
+    const colItems=k=>k==='ready'?ready:k==='partner'?partner:list.filter(c=>c.stage===k&&!withAdviser(c));
     // Meeting, NDA, LOI and Diligence hold one or two companies each: they share one narrow column
     const LATE=['Meeting','NDA','LOI','Diligence'];
     const colHtml=(col,sub)=>{const its=colItems(col.k).sort(cardSort);const lim=pipeExpand['b_'+col.k]?its.length:8;return '<div class="bcol'+(sub?' bsub':'')+'" data-dragover="pipeDragOver|$e|$el" data-dragleave="removeClass|$el|dragover" data-drop="pipeDrop|$e|$el|'+col.k+'"><h5>'+col.t+' <span style="font-weight:400;color:#595959">'+its.length+'</span></h5>'+its.slice(0,lim).map(bCard).join('')+(its.length>8?'<button class="sm" style="width:100%" data-click="togglePipeExpand|b_'+col.k+'">'+(pipeExpand['b_'+col.k]?'Show fewer':'+'+(its.length-8)+' more')+'</button>':'')+'</div>'};
