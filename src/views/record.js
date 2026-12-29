@@ -7,6 +7,7 @@ import {addDays, avatarHtml, photoOk, cleanPrev, isNoticeMail, esc, fmtAgo, fmtD
 import {fld, gv, n1, selFld, starHtml, stagePill} from './ui.js';
 import {letterBox} from './pipeline.js';
 import {addrParts, setAddrPart} from '../addr.js';
+import {landOf} from '../bundesland.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
 import {shareHtml, sharedByRec, partnerMails} from '../shares.js';
@@ -23,28 +24,28 @@ let prevTab='home',isNew=false;
 
 const COUNTRIES=['Germany','United Kingdom','Switzerland','France','Netherlands','Luxembourg','Sweden','Denmark','Austria','United States','Other'];
 const F=(key,label,type,opts)=>Object.assign({key,label,type:type||'text'},opts||{});
-// Financials, score, verdict, ownership and flag live in MASTER Scoring (Leif 03.11.2026): the CRM shows them read-only,
-// with the patch file and date they arrived with. Corrections are made in the workbook and come back through the daily run.
+// Financials, score, verdict, ownership and flag live in MASTER Scoring (Leif 03.11.2026): the CRM shows them read-only.
+// Corrections are made in the workbook and come back through the daily run. The patch file is no longer shown (Leif 29.12.2026).
 const RO={ro:true};
-function finSrcText(c){const f=c.finSrc;if(!f)return '';if(f.lock)return (f.src||'Set by '+(f.by||'Leif'))+(f.date?', '+fmtDe(f.date):'')+' (locked: MASTER Scoring does not overwrite)';if(f.held)return 'MASTER Scoring, as held on '+fmtDe(f.date);return 'MASTER Scoring'+(f.file?' via '+f.file:'')+(f.date?', '+fmtDe(f.date):'')}
+const LAND=F('state','Bundesland','text',{get:landOf});
 function fieldSpecs(r){
   const next=[F('nextAction','Next action','textarea'),F('nextDate','Due','date'),F('priority','Priority','select',{options:PRIORITIES})];
   if(r.kind==='target')return {
     sections:[
-      ['Company',[F('name','Company name','text',{required:true}),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Website'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true})])],
+      ['Company',[F('name','Company name','text',{required:true}),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Website'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true}),LAND])],
       ['Deal',[F('stage','Stage','select',{options:STAGES}),F('channel','Channel','select',{options:CHANNELS,get:c=>chanOf(c)}),F('channelVia','Via (partner, fair, contact)')]
         .concat(r.stage==='Dead'?[F('deadCat','Dead category','select',{options:DEADREASONS,get:deadCatOf}),F('revisitDate','Revisit date','date'),F('deadReason','Dead reason (detail)','textarea')]:[])],
-      ['Financials and scoring',[F('revenue','Revenue (€m)','number',RO),F('ebitda','EBITDA (€m)','number',RO),F('ebit','EBIT (€m)','number',RO),F('gm','Gross margin %','number',Object.assign({get:c=>c.gm==null||c.gm===''?null:Math.round(c.gm*1000)/10},RO)),F('score','Score /100','number',RO),F('verdict','Verdict','select',Object.assign({options:VERDICTS},RO)),F('finSrc','Source','text',Object.assign({get:finSrcText},RO))]],
+      ['Financials (€m) and scoring',[F('revenue','Revenue','number',RO),F('ebitda','EBITDA','number',RO),F('ebit','EBIT','number',RO),F('gm','GM %','number',Object.assign({get:c=>c.gm==null||c.gm===''?null:Math.round(c.gm*1000)/10},RO)),F('score','Score','number',RO),F('verdict','Verdict','select',Object.assign({options:VERDICTS},RO))]],
       ['Profile',[F('description','Description','textarea'),F('ownership','Ownership','text',RO),F('flag','Flag','text',RO),F('notes','Research notes','textarea',{rows:6})]]
     ],next};
   if(r.kind==='advisor')return {
     sections:[
-      ['Firm',[F('firm','Firm name','text',{required:true}),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Domain'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true})])],
+      ['Firm',[F('firm','Firm name','text',{required:true}),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Domain'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true}),LAND])],
       ['Relationship',[F('category','Category','select',{options:ADV_CATS}),F('status','Status','select',{options:ADV_STATUS}),F('introPath','Intro path'),F('relevantFor','Relevant for (sectors, products)'),F('notes','Notes','textarea')]]
     ],next};
   return {
     sections:[
-      ['Person',[F('name','Full name','text',{required:true}),F('title','Title'),F('ptype','Type','select',{options:PTYPES}),F('firm','Organisation','org',{get:p=>{const o=personOrg(p);return o?dispName(o):p.firm}}),F('email','Email'),F('email2','Email 2','text',{hide:p=>!p.email2}),F('phone','Phone (office)'),F('mobile','Mobile'),F('linkedin','LinkedIn'),F('street','Office street and number','text',{get:c=>addrParts(c).rawStreet,addr:true,ph:'empty: organisation address'}),F('city','Office city','text',{get:c=>addrParts(c).city,addr:true}),F('homeStreet','Private street and number'),F('homeZip','Private postcode'),F('homeCity','Private city')]],
+      ['Person',[F('name','Full name','text',{required:true}),F('title','Title'),F('ptype','Type','select',{options:PTYPES}),F('firm','Organisation','org',{get:p=>{const o=personOrg(p);return o?dispName(o):p.firm}}),F('email','Email'),F('email2','Email 2','text',{hide:p=>!p.email2}),F('phone','Phone (office)'),F('mobile','Mobile'),F('linkedin','LinkedIn'),F('street','Office street and number','text',{get:c=>addrParts(c).rawStreet,addr:true,ph:'empty: organisation address'}),F('city','Office city','text',{get:c=>addrParts(c).city,addr:true}),LAND,F('homeStreet','Private street and number'),F('homeZip','Private postcode'),F('homeCity','Private city')]],
       ['Context',[F('relevantFor','Relevant for (sectors, products)'),F('career','Former companies (one per line: firm, role, years)','textarea'),F('angle','Angle / notes','textarea'),F('networkPath','Network path')]]
     ],next};
 }
@@ -56,6 +57,7 @@ function srcTip(r,k){const x=r.src&&r.src[k];return x?'Source: '+x.s+(x.d?', '+f
 const needsDomain=r=>r.kind==='target'&&r.stage!=='Dead'&&STAGES.indexOf(r.stage)>=STAGES.indexOf('Contacted')&&!orgDomain(r);
 function display(r,s){
   const v=getVal(r,s);
+  if(!v&&s.key==='state'&&r.kind==='person'){const l=landOf(personOrg(r));if(l)return '<span class="muted" title="From the organisation address">'+esc(l)+' (organisation)</span>'}
   if((v===null||v===undefined||v==='')&&s.key==='domain'&&needsDomain(r))return '<span class="miss">missing, mails are not matched</span>';
   if((v===null||v===undefined||v==='')&&s.addr&&r.kind==='person'){const o=personOrg(r);const ov=o?(s.key==='street'?addrParts(o).rawStreet:addrParts(o)[s.key]):'';if(ov)return '<span class="muted" title="No own office: the organisation address">'+esc(fixUml(ov))+' (organisation)</span>'}
   if(v===null||v===undefined||v==='')return '<span class="muted">-</span>';
@@ -189,12 +191,15 @@ export function renderRecordPage(){
   const ppl=isP?[]:orgPeople(r);
   // The people sit in the first box with the firm (Leif 07.11.2026): main contact with numbers and email, the others by name
   const pplBox=isP?'':'<div class="pp-in"><div class="pp-hd">People <button class="sm" data-click="addPersonToOrg">+ Person</button></div>'+peopleBoxHtml(r,ppl)+'</div>';
-  const details=spec.sections.map(([title,fs],i)=>'<div class="pbox"><h4>'+esc(title)+'</h4>'+(i===0?pplBox:'')+'<div class="pgrid">'+fs.filter(s=>!(s.hide&&s.hide(r))).map(s=>s.type==='textarea'?'</div>'+fieldHtml(r,s)+'<div class="pgrid">':fieldHtml(r,s)).join('')+'</div></div>').join('');
+  // Financials: one compact line, empty figures left out (Leif 29.12.2026)
+  const finLine=fs=>{const have=fs.filter(s=>{const v=getVal(r,s);return v!==null&&v!==undefined&&v!==''});return have.length?'<div class="finline" title="From MASTER Scoring, edit it in the workbook">'+have.map(s=>'<span data-f="'+s.key+'"><i>'+esc(s.label)+'</i> <b>'+display(r,s)+'</b></span>').join('')+'</div>':'<div class="muted">No figures yet</div>'};
+  const details=spec.sections.map(([title,fs],i)=>/^Financials/.test(title)?'<div class="pbox finbox"><h4>'+esc(title)+'</h4>'+finLine(fs)+'</div>':'<div class="pbox"><h4>'+esc(title)+'</h4>'+(i===0?pplBox:'')+'<div class="pgrid">'+fs.filter(s=>!(s.hide&&s.hide(r))).map(s=>s.type==='textarea'?'</div>'+fieldHtml(r,s)+'<div class="pgrid">':fieldHtml(r,s)).join('')+'</div></div>').join('');
   el.innerHTML=headHtml(r)
     +'<div class="rec-grid"><div class="rec-l">'
     +details
     +(isT?'<div class="pbox"><h4>Letter and cadence</h4>'+letterBox(r)+'</div>':'')
-    +'<div class="pbox"><h4>Lists</h4>'+listChips(r)+'</div>'
+    // every target is on Targets by itself (Leif 29.12.2026), the lists are for advisers and people
+    +(isT?'':'<div class="pbox"><h4>Lists</h4>'+listChips(r)+'</div>')
     +'<div class="pbox"><h4>Files <button class="sm" data-click="addLink">+ Link</button></h4>'+filesHtml(r)+'</div>'
     // Deal maths removed (Leif 16.11.2026)
     +'</div><div class="rec-r">'

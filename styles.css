@@ -320,6 +320,10 @@ body.rec-open #p-record{display:block}
 .rec-tools .star{font-size:18px}
 .rec-grid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:14px;align-items:start}
 .rec-l,.rec-r{min-width:0}
+.finbox{padding:7px 12px}
+.finbox h4{margin-bottom:4px}
+.finline{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px}
+.finline i{font-style:normal;color:var(--gray);font-size:10px}
 .rf{margin-top:6px;min-width:0}
 .rf label{font-size:9px;color:var(--gray);text-transform:uppercase;display:block}
 .rfv{font-size:12px;padding:3px 6px;border:1px solid transparent;border-radius:3px;min-height:22px;cursor:text;overflow-wrap:anywhere}
