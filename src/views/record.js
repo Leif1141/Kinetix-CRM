@@ -195,7 +195,7 @@ function drawRecordPage(){
   // The people sit in the first box with the firm (Leif 07.11.2026): main contact with numbers and email, the others by name
   const pplBox=isP?'':'<div class="pp-in"><div class="pp-hd">People <button class="sm" data-click="addPersonToOrg">+ Person</button></div>'+peopleBoxHtml(r,ppl)+'</div>';
   // Financials: one compact line, empty figures left out, the source in words (Leif 29. and 30.12.2026)
-  const finBox=()=>{const src=finSource(r);return '<div class="finline" title="Edit these in the workbook or the detailed profile">'+finCells(r).map(([k,l,v])=>'<span data-f="'+k+'"><i>'+esc(l)+'</i> <b>'+esc(v)+'</b></span>').join('')+'</div>'+(src?'<div class="finsrc">Figures: '+esc(src)+'</div>':'')};
+  const finBox=()=>{const src=finSource(r);return '<div class="finline" title="Edit these in the workbook or the detailed profile">'+finCells(r).map(([k,l,v,b])=>'<span data-f="'+k+'"><i>'+esc(l)+'</i> <b>'+esc(v)+'</b>'+(b?' <em>'+esc(b)+'</em>':'')+'</span>').join('')+'</div>'+(src?'<div class="finsrc">Figures: '+esc(src)+'</div>':'')};
   const details=spec.sections.map(([title,fs],i)=>/^Financials/.test(title)?'<div class="pbox finbox"><h4>'+esc(title)+'</h4>'+finBox()+'</div>':'<div class="pbox"><h4>'+esc(title)+'</h4>'+(i===0?pplBox:'')+'<div class="pgrid">'+fs.filter(s=>!(s.hide&&s.hide(r))).map(s=>s.type==='textarea'?'</div>'+fieldHtml(r,s)+'<div class="pgrid">':fieldHtml(r,s)).join('')+'</div></div>').join('');
   el.innerHTML=headHtml(r)
     +'<div class="rec-grid"><div class="rec-l">'
