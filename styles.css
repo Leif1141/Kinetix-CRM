@@ -23,9 +23,15 @@ table.ps th{cursor:pointer;white-space:nowrap}
 table.ps td{vertical-align:top}
 details.psec{background:#fff;border:1px solid #E3E5EC;border-radius:6px;margin-bottom:8px}
 details.psec>summary{padding:7px 10px;cursor:pointer;font-weight:bold;color:var(--deep)}
-details.psec.sale{border-left:4px solid #C6943E}
-.salewrap{overflow-x:auto}
-@media(max-width:700px){.salewrap td{white-space:normal!important;overflow:visible!important}}
+.pkinds{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pk{border:1px solid #C9CDDB;background:#fff;color:var(--deep);border-radius:14px;padding:4px 12px;font-size:12px;cursor:pointer}
+.pk span{color:#595959;margin-left:3px}
+.pk.q{color:#595959;background:#F4F5F9}
+.pk.on{background:var(--deep);border-color:var(--deep);color:#fff}
+.pk.on span{color:#fff}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px;padding:8px}
+.bcol h5[data-click]{cursor:pointer}
+.bcard .wd{color:#404040;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bcard.due{border-left:3px solid #C00000}
 .bcol.dragover,.dropz.dragover{outline:2px dashed #2E3C65;background:#E6E8F2}
 .star{color:#C9CBD6;cursor:pointer;font-size:13px}.star.on{color:#C6943E}
