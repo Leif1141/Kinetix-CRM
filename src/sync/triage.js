@@ -1,6 +1,6 @@
 import {MY_ADDR} from '../constants.js';
 import {S, addTouch, allRecs, tType, touchList} from '../state.js';
-import {cleanPrev, fmtD} from '../util.js';
+import {cleanPrev, fmtD, foldSearch} from '../util.js';
 import {isDismissedUnmatched} from '../views/inbox.js';
 import {matchRecords} from './match.js';
 import {save} from '../store/firebase.js';
@@ -79,6 +79,18 @@ export function reconcileDraftActions(){
       addTouch(r,'auto_'+r.id+'_'+(lo.date||'').slice(0,10),{date:new Date().toISOString(),dir:'out',subject:'\u2714 Auto-completed: '+r.nextAction.slice(0,90)+' (email sent '+fmtD(lo.date)+')',src:'Note'});
       r.nextAction='';r.nextDate='';r.nextSet='';n++;
     }
+  });
+  // A mail to the adviser about a company is written on the adviser's record; the step on the company closes with it
+  // (Leif 30.12.2026: "Entwurf liegt in Outlook" stood for weeks after the mail had gone out).
+  (S.companies||[]).forEach(c=>{
+    if(c.archived||!c.nextAction||!c.nextSet||!c.channelVia||!/entwurf|draft/i.test(c.nextAction)||/(^|\|\s*)Promised\b/.test(c.nextAction))return;
+    const via=foldSearch(c.channelVia),adv=(S.advisors||[]).filter(a=>!a.archived&&!a.mergedInto&&foldSearch(a.firm||a.name||'').length>2&&via.includes(foldSearch(a.firm||a.name||'')));
+    if(!adv.length)return;
+    const ids=new Set(adv.map(a=>a.id)),key=foldSearch(c.name||'').split(' ').find(w=>w.length>2)||'';if(!key)return;
+    const lo=adv.concat((S.people||[]).filter(p=>ids.has(p.orgId))).flatMap(r=>touchList(r)).filter(t=>t.dir==='out'&&t.src!=='Note'&&tType(t)==='Email'&&(t.date||'').slice(0,10)>=c.nextSet&&foldSearch(t.subject||'').split(' ').includes(key)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+    if(!lo)return;
+    addTouch(c,'auto_'+c.id+'_'+(lo.date||'').slice(0,10),{date:new Date().toISOString(),dir:'out',subject:'\u2714 Auto-completed: '+c.nextAction.slice(0,90)+' (email sent '+fmtD(lo.date)+')',src:'Note'});
+    c.nextAction='';c.nextDate='';c.nextSet='';n++;
   });
   return n;
 }

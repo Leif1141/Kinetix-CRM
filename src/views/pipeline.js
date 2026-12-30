@@ -45,11 +45,14 @@ export function letterBox(rec){
 }
 // With adviser: the name is with a partner who makes the approach. A fair, an advertisement or a partner letter that
 // already went out is not that (Leif 29.12.2026: a company given to an adviser is no longer "To contact").
-export const withAdviser=c=>['Identified','Contacted'].includes(c.stage||'Identified')&&!!c.channelVia&&!['Partner letter','Advertisement'].includes(c.channel)&&!/expo|messe|fakuma|\bsps\b|valve world|\b20\d\d\b/i.test(c.channelVia);
+export const withAdviser=c=>c.channelDir!=='in'&&['Identified','Contacted'].includes(c.stage||'Identified')&&!!c.channelVia&&!['Partner letter','Advertisement'].includes(c.channel)&&!/expo|messe|fakuma|\bsps\b|valve world|\b20\d\d\b/i.test(c.channelVia);
 // To contact: not approached, with nobody else, and a step to approach it within the next weeks: letter planned or drafted,
 // starred, or a dated step that is not a wait or a "not now" (Leif 29.12.2026: what the Shortlist says to contact shows here).
 const NO_APPROACH=/^\s*(kein offener punkt|profil ansehen|warte auf|jetzt kein)/i;
-export const toContact=c=>(c.stage||'Identified')==='Identified'&&!c.ignored&&!withAdviser(c)&&(['ready','planned'].includes(c.letterStatus)||!!c.fav||(!!c.nextAction&&!!c.nextDate&&c.nextDate<=addDays(today(),45)&&!NO_APPROACH.test(c.nextAction)));
+export const toContact=c=>(c.stage||'Identified')==='Identified'&&!c.ignored&&c.channelDir!=='in'&&!withAdviser(c)&&(['ready','planned'].includes(c.letterStatus)||!!c.fav||(!!c.nextAction&&!!c.nextDate&&c.nextDate<=addDays(today(),45)&&!NO_APPROACH.test(c.nextAction)));
+// For sale: an adviser, a bank or an advertisement brought the company (channelDir in), so a process runs or starts. These
+// come first in every view (Leif 30.12.2026: "die muss ich da irgendwie klar sehen können"). On hold only with an open step.
+export const forSale=c=>c.channelDir==='in'&&!['Dead','Closed'].includes(c.stage)&&(c.stage!=='On hold'||!!c.nextDate);
 // Contact was made (letter, mail, call, meeting); a note alone is not contact
 // A channel counts as an approach too: a deal passed through an adviser leaves no touch on the record (a company passed on by a law firm).
 export function wasApproached(c){return !!c.letterSent||!!c.channel||touchList(c).some(t=>tType(t)!=='Note')||ACTIVE_STAGES.includes(c.stage)}
@@ -212,7 +215,8 @@ export function renderPipeline(){
   const lettersWeek=letterRows(cs).filter(r=>isOwnLetter(r)&&r.date>=ws).length;
   const kdef=[
     {k:'live',t:'Live',f:c=>LIVE.includes(c.stage)},
-    {k:'due',t:'Due',f:c=>(LIVE.includes(c.stage)||isReady(c)||withAdviser(c))&&isDue(c),warn:1},
+    {k:'sale',t:'For sale',f:forSale},
+    {k:'due',t:'Due',f:c=>(LIVE.includes(c.stage)||isReady(c)||withAdviser(c)||forSale(c))&&isDue(c),warn:1},
     {k:'nonext',t:'Without next step',f:c=>LIVE.includes(c.stage)&&!c.nextAction&&!partnerQuiet(c)&&!withAdviser(c)&&!(cadenceOf(c)&&(cadenceOf(c).next||cadenceOf(c).partner)),warn:1},
     {k:'replied',t:'Replied or further',f:c=>LIVE.includes(c.stage)&&c.stage!=='Contacted'},
     {k:'ready',t:'To contact',f:isReady},
@@ -245,7 +249,13 @@ export function renderPipeline(){
     when:{k:'when',t:'Date',v:c=>{const l=(c.stageLog||[]).slice(-1)[0];return l?l.date:''},h:c=>{const l=(c.stageLog||[]).slice(-1)[0];return l?fmtDe(l.date):'-'},muted:1}
   };
   const sec=(id,title,items,cols,limit,open)=>'<details class="psec"'+(open||pipeExpand[id]||(q&&items.length)?' open':'')+' data-toggle="setPipeExpand|'+id+'|$el"><summary>'+title+' <span style="font-weight:400">('+items.length+')</span></summary>'+(items.length?pTable(id,cols,items,limit):'<p class="muted" style="padding:6px 10px">None.</p>')+'</details>';
-  const idl=list.filter(c=>c.stage==='Identified'&&!isReady(c)&&!withAdviser(c)),hold=list.filter(c=>c.stage==='On hold'),dead=list.filter(c=>c.stage==='Dead'&&wasApproached(c)),analysed=list.filter(c=>c.stage==='Dead'&&!wasApproached(c)),closed=list.filter(c=>c.stage==='Closed');
+  C.what={k:'what',t:'What it does',w:'26%',v:c=>c.description||'',h:c=>{const d=fixUml(c.description||'');return '<span title="'+esc(d)+'">'+esc(d.length>110?d.slice(0,108)+' …':d)+'</span>'}};
+  C.by={k:'by',t:'Sold through',w:'15%',v:c=>c.channelVia||'',h:c=>esc(fixUml(c.channelVia||'-'))};
+  C.ebitda={k:'ebitda',t:'EBITDA',num:1,v:c=>c.ebitda==null||c.ebitda===''?null:+c.ebitda,h:c=>esc(amountPct(c.ebitda,figures(c).ebitdaM)||'-'),muted:1};
+  C.st={k:'st',t:'Stage',v:c=>STAGES.indexOf(c.stage),h:c=>esc(ST_DE[c.stage]||c.stage||''),muted:1};
+  const sale=list.filter(forSale).sort((a,b)=>(a.nextDate||'9').localeCompare(b.nextDate||'9')||dispName(a).localeCompare(dispName(b)));
+  const saleSec=sale.length?'<details class="psec sale"'+(pipeExpand.sale!==false?' open':'')+' data-toggle="setPipeExpand|sale|$el"><summary>For sale: running and announced processes <span style="font-weight:400">('+sale.length+')</span></summary><div class="salewrap">'+pTable('sale',[Object.assign({},C.name,{w:'18%'}),C.what,C.by,C.ebitda,C.st,Object.assign({},C.next,{w:'26%'}),C.due],sale,0)+'</div></details>':'';
+  const idl=list.filter(c=>c.stage==='Identified'&&!isReady(c)&&!withAdviser(c)&&!forSale(c)),hold=list.filter(c=>c.stage==='On hold'),dead=list.filter(c=>c.stage==='Dead'&&wasApproached(c)),analysed=list.filter(c=>c.stage==='Dead'&&!wasApproached(c)),closed=list.filter(c=>c.stage==='Closed');
   const lower=sec('idl','Identified, not yet approached',idl,[C.name,C.loc,C.rev,C.ebit,C.score,C.verdict,C.ls,C.next],50)+
     sec('hold','On hold',hold,[C.name,C.loc,C.ebit,C.chan,C.reason,C.revisit,C.when],50)+
     sec('dead','Passed after contact',dead,[C.name,C.loc,C.ebit,C.chan,C.reason,C.when],50)+(closed.length?sec('closed','Closed',closed,[C.name,C.ebit,C.when],0):'')+analysedSec(analysed,q);
@@ -268,7 +278,7 @@ export function renderPipeline(){
     body='<div class="board">'+BOARD_COLS.filter(c=>!LATE.includes(c.k)).map(c=>colHtml(c)).join('')+'<div class="bstack">'+BOARD_COLS.filter(c=>LATE.includes(c.k)).map(c=>colHtml(c,true)).join('')+'</div></div>'+
       '<div class="dropbar"><div class="dropz" data-dragover="pipeDragOver|$e|$el" data-dragleave="removeClass|$el|dragover" data-drop="pipeDrop|$e|$el|On hold">Drop a card here: put on hold (with reason and revisit date)</div><div class="dropz" data-dragover="pipeDragOver|$e|$el" data-dragleave="removeClass|$el|dragover" data-drop="pipeDrop|$e|$el|Dead">Drop a card here: pass (with reason)</div></div>'+lower;
   }
-  document.getElementById('pipeBody').innerHTML=(pipeDrill?drillHtml(cs):'')+body;
+  document.getElementById('pipeBody').innerHTML=(pipeDrill?drillHtml(cs):'')+saleSec+body;
 }
 
 export function dropCard(ev,colEl){

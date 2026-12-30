@@ -1,4 +1,5 @@
 import {allRecs, dispName, fixUml, lastTouch, orgPeople, personOrg, rowLabel, primaryName, touchList} from '../state.js';
+import {openScore, resting} from './opens.js';
 import {esc, fmtAgo, foldSearch, termHas} from '../util.js';
 
 // A phone number is found by its digits, in international and national form (+49 171 ... and 0171 ...).
@@ -32,10 +33,12 @@ export function renderGlobalSearch(){
   // then the org's other people, up to five names; the rest as "+N".
   hits.forEach(x=>{if(x.r.kind==='person')return;const all=orgPeople(x.r);x.more=0;all.forEach(p=>{if(x.people.includes(p))return;if(x.people.length<5)x.people.push(p);else x.more++})});
   const kindRank={target:0,advisor:1,person:2};
-  // ranking (Leif 04.12.2026): firm name first, then person name, then city, notes and the rest
+  // ranking (Leif 04.12.2026): firm name first, then person name, then city, notes and the rest; for the same letters
+  // companies on hold or dead go below, and what he opens often goes up (Leif 30.12.2026)
   const nm=r=>terms.every(t=>termHas(foldSearch(dispName(r)||''),t));
   const tier=x=>x.r.kind!=='person'&&nm(x.r)?0:[x.r].concat(x.people).some(r=>r.kind==='person'&&nm(r))?1:2;
-  hits.sort((a,b)=>(tier(a)-tier(b))||(kindRank[a.r.kind]-kindRank[b.r.kind])||((lastTouch(b.r)||'').localeCompare(lastTouch(a.r)||'')));
+  hits.forEach(x=>{x.t=tier(x);x.o=Math.max(openScore(x.r.id),...x.people.map(p=>openScore(p.id)))});
+  hits.sort((a,b)=>(a.t-b.t)||(resting(a.r)-resting(b.r))||(b.o-a.o)||(kindRank[a.r.kind]-kindRank[b.r.kind])||((lastTouch(b.r)||'').localeCompare(lastTouch(a.r)||'')));
   document.getElementById('gCount').textContent=hits.length+' match'+(hits.length===1?'':'es');
   const kindLbl={target:'Target',advisor:'Organization',person:'Person'};
   document.getElementById('gSearchBody').innerHTML=hits.length

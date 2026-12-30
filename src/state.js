@@ -276,6 +276,18 @@ export function orgByDomain(dom,o){dom=normDomain(dom);if(!dom||FREEMAIL.has(dom
 // One answer to "whose address is this": every address field of a live person (email, email2, emails; several in one field).
 export function personAddrs(p){return [p.email,p.email2,...(p.emails||[])].flatMap(x=>String(x||'').toLowerCase().split(/[;,\s]+/)).filter(x=>x.includes('@'))}
 export function personByAddress(a){a=String(a||'').toLowerCase().trim();if(!a||!a.includes('@'))return null;return (S.people||[]).find(p=>!p.deleted&&!p.archived&&!p.mergedInto&&personAddrs(p).includes(a))||null}
+// Who wrote or was written to, always as a name (Leif 30.12.2026: one line showed the address, the next the name): a known
+// address becomes its person, "first.last@" is read as a name, anything else stays as it is.
+export function whoName(w){
+  const cap=x=>x.length===1?x.toUpperCase()+'.':x.split('-').map(y=>y.charAt(0).toUpperCase()+y.slice(1)).join('-');
+  return [...new Set(String(w||'').split(/\s*[;,]\s*/).filter(Boolean).map(part=>{
+    const m=part.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/);if(!m)return part.trim();
+    const p=personByAddress(m[0]);if(p&&p.name)return p.name;
+    const own=part.replace(m[0],'').replace(/[<>()"']/g,'').trim();if(own)return own;
+    const l=m[0].split('@')[0].toLowerCase();
+    return /^[a-zäöüß-]+\.[a-zäöüß-]{2,}$/.test(l)?l.split('.').map(cap).join(' '):m[0].toLowerCase();
+  }))].join(', ');
+}
 // The organisation a person belongs to: linked record, else a record whose name matches the firm text, else null.
 export function personOrg(p){
   if(p.orgId){const o=findRec(p.orgId);if(o)return o}

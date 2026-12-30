@@ -1,3 +1,4 @@
+import {openScore, resting} from './opens.js';
 import {S, allRecs, addTouch, dispName, findRec, fixUml, lastTouch, rowLabel} from '../state.js';
 import {addDays, esc, fmtAgo, foldSearch, toast, today, uid, wordHas, termHas} from '../util.js';
 import {searchHay, digitQuery} from './search.js';
@@ -52,7 +53,8 @@ function search(q){
     if(!score)return null;
     // firm name before person name before city and other fields (Leif 04.12.2026)
     const tier=score>=50?(r.kind==='person'?100:200):0;
-    return {r,score:tier+score+(lastTouch(r)?1:0)};
+    // on hold or dead goes below the rest for the same letters, unless the full name was typed; often opened goes up (Leif 30.12.2026)
+    return {r,score:tier+score+(lastTouch(r)?1:0)-(resting(r)&&name!==q?150:0)+Math.min(45,openScore(r.id)*15)};
   }).filter(Boolean).sort((a,b)=>b.score-a.score||(lastTouch(b.r)||'').localeCompare(lastTouch(a.r)||''));
   return scored.slice(0,12).map(x=>x.r);
 }

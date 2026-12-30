@@ -3,13 +3,15 @@ import {validate} from '../contract.js';
 import {openDialog, confirmDialog} from './dialog.js';
 import {invalidateThreads} from '../views/threads.js';
 import {ACT_TYPES, ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, PRIORITIES, PTYPES, STAGES} from '../constants.js';
-import {S, addTouch, allOrgs, cadenceOf, chanOf, deadCatOf, dispName, findRec, fixUml, isDeadSelf, isSysNote, newPerson, orgByDomain, orgDomain, orgPeople, personOrg, primaryOf, splitPhones, tType, touchList, touchTomb, lastTouch, meetMode, foldConv, withRenderCache} from '../state.js';
+import {S, addTouch, allOrgs, cadenceOf, chanOf, deadCatOf, dispName, findRec, fixUml, isDeadSelf, isSysNote, newPerson, orgByDomain, orgDomain, orgPeople, personOrg, primaryOf, splitPhones, tType, whoName, touchList, touchTomb, lastTouch, meetMode, foldConv, withRenderCache} from '../state.js';
 import {addDays, avatarHtml, photoOk, cleanPrev, isNoticeMail, esc, fmtAgo, fmtD, fmtDe, normDomain, normName, shortLoc, toast, today, uid} from '../util.js';
 import {fld, gv, n1, selFld, starHtml, stagePill} from './ui.js';
 import {letterBox} from './pipeline.js';
 import {addrParts, setAddrPart} from '../addr.js';
 import {landOf} from '../bundesland.js';
 import {finCells, finSource, foundVia} from '../fin.js';
+import {renderGlobalSearch} from './search.js';
+import {countOpen} from './opens.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
 import {shareHtml, sharedByRec, partnerMails} from '../shares.js';
@@ -35,7 +37,7 @@ function fieldSpecs(r){
   if(r.kind==='target')return {
     sections:[
       ['Company',[F('name','Company name','text',{required:true}),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Website'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true}),LAND])],
-      ['Deal',[F('stage','Stage','select',{options:STAGES}),F('channel','Channel','select',{options:CHANNELS,get:c=>chanOf(c)}),F('channelVia','Via (partner, fair, contact)'),F('foundVia','Found via','text',{ro:true,get:foundVia})]
+      ['Deal',[F('stage','Stage','select',{options:STAGES}),F('channel','Channel','select',{options:CHANNELS,get:c=>chanOf(c)}),F('channelVia','Via (partner, fair, contact)')]
         .concat(r.stage==='Dead'?[F('deadCat','Dead category','select',{options:DEADREASONS,get:deadCatOf}),F('revisitDate','Revisit date','date'),F('deadReason','Dead reason (detail)','textarea')]:[])],
       ['Financials (€m) and scoring',[]],
       ['Profile',[F('description','Description','textarea'),F('ownership','Ownership','text',RO),F('flag','Key points','text',RO),F('notes','Research notes','textarea',{rows:6})]]
@@ -62,6 +64,8 @@ function display(r,s){
   if(!v&&s.key==='state'&&r.kind==='person'){const l=landOf(personOrg(r));if(l)return '<span class="muted" title="From the organisation address">'+esc(l)+' (organisation)</span>'}
   if((v===null||v===undefined||v==='')&&s.key==='domain'&&needsDomain(r))return '<span class="miss">missing, mails are not matched</span>';
   if((v===null||v===undefined||v==='')&&s.addr&&r.kind==='person'){const o=personOrg(r);const ov=o?(s.key==='street'?addrParts(o).rawStreet:addrParts(o)[s.key]):'';if(ov)return '<span class="muted" title="No own office: the organisation address">'+esc(fixUml(ov))+' (organisation)</span>'}
+  // nothing entered: where the company was found; one field, not two that say the same (Leif 30.12.2026)
+  if(!v&&s.key==='channelVia'&&foundVia(r))return '<span class="muted" title="Follows from channel and list">'+esc(fixUml(foundVia(r)))+'</span>';
   if(v===null||v===undefined||v==='')return '<span class="muted">-</span>';
   if(s.type==='date')return esc(fmtDe(v));
   if(s.type==='number')return esc(n1(v)===''?String(v):n1(v));
@@ -71,7 +75,7 @@ function display(r,s){
   if(s.key==='email')return '<a href="mailto:'+esc(v)+'" data-click="!">'+esc(v)+'</a>';
   return esc(fixUml(String(v))).replace(/\n/g,'<br>');
 }
-function fieldHtml(r,s){return s.ro?'<div class="rf ro" data-f="'+s.key+'"><label>'+esc(s.label)+'</label><div class="rfv" title="'+(s.key==='foundVia'?'Follows from channel and list':'Comes from the workbook or the detailed profile')+'">'+display(r,s)+'</div></div>':'<div class="rf" data-f="'+s.key+'"><label>'+esc(s.label)+'</label><div class="rfv" tabindex="0" title="'+esc(srcTip(r,s.key)||'Click to edit')+'">'+display(r,s)+'</div></div>'}
+function fieldHtml(r,s){return s.ro?'<div class="rf ro" data-f="'+s.key+'"><label>'+esc(s.label)+'</label><div class="rfv" title="Comes from the workbook or the detailed profile">'+display(r,s)+'</div></div>':'<div class="rf" data-f="'+s.key+'"><label>'+esc(s.label)+'</label><div class="rfv" tabindex="0" title="'+esc(srcTip(r,s.key)||'Click to edit')+'">'+display(r,s)+'</div></div>'}
 function editorHtml(r,s){
   const v=getVal(r,s);const cur=v===null||v===undefined?'':String(v);
   if(s.type==='select'){const has=cur===''||s.options.includes(cur);return '<select class="rfe">'+s.options.map(o=>'<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+'</option>').join('')+(has?'':'<option selected>'+esc(cur)+'</option>')+'</select>'}
@@ -195,7 +199,7 @@ function drawRecordPage(){
   // The people sit in the first box with the firm (Leif 07.11.2026): main contact with numbers and email, the others by name
   const pplBox=isP?'':'<div class="pp-in"><div class="pp-hd">People <button class="sm" data-click="addPersonToOrg">+ Person</button></div>'+peopleBoxHtml(r,ppl)+'</div>';
   // Financials: one compact line, empty figures left out, the source in words (Leif 29. and 30.12.2026)
-  const finBox=()=>{const src=finSource(r);return '<div class="finline" title="Edit these in the workbook or the detailed profile">'+finCells(r).map(([k,l,v,b])=>'<span data-f="'+k+'"><i>'+esc(l)+'</i> <b>'+esc(v)+'</b>'+(b?' <em>'+esc(b)+'</em>':'')+'</span>').join('')+'</div>'+(src?'<div class="finsrc">Figures: '+esc(src)+'</div>':'')};
+  const finBox=()=>{const src=finSource(r);return '<div class="finline" title="Edit these in the workbook or the detailed profile">'+finCells(r).map(([k,l,v,b])=>'<span data-f="'+k+'"><i>'+esc(l)+'</i> <span>'+esc(v)+'</span>'+(b?' <em>'+esc(b)+'</em>':'')+'</span>').join('')+'</div>'+(src?'<div class="finsrc">Figures: '+esc(src)+'</div>':'')};
   const details=spec.sections.map(([title,fs],i)=>/^Financials/.test(title)?'<div class="pbox finbox"><h4>'+esc(title)+'</h4>'+finBox()+'</div>':'<div class="pbox"><h4>'+esc(title)+'</h4>'+(i===0?pplBox:'')+'<div class="pgrid">'+fs.filter(s=>!(s.hide&&s.hide(r))).map(s=>s.type==='textarea'?'</div>'+fieldHtml(r,s)+'<div class="pgrid">':fieldHtml(r,s)).join('')+'</div></div>').join('');
   el.innerHTML=headHtml(r)
     +'<div class="rec-grid"><div class="rec-l">'
@@ -233,7 +237,7 @@ export function openProfile(rec){
   if(!rec)return;
   const open=document.body.classList.contains('rec-open');
   if(!open){const t=document.querySelector('.tab.active');prevTab=t?t.dataset.t:'home'}
-  profRec=rec;isNew=!findRec(rec.id);
+  profRec=rec;isNew=!findRec(rec.id);if(!isNew)countOpen(rec.id);
   document.body.classList.add('rec-open');
   const want='#rec/'+(isNew?'new':rec.id);
   if(location.hash!==want){if(open)history.replaceState(null,'',want);else location.hash=want}
@@ -245,6 +249,8 @@ export function closeProfile(){
   if(profChart){try{profChart.destroy()}catch(e){}profChart=null}
   profRec=null;isNew=false;
   document.body.classList.remove('rec-open');
+  // back from a record is a fresh page: what was typed to find it goes too (Leif 30.12.2026)
+  ['gSearch','homeSearch'].forEach(id=>{const f=document.getElementById(id);if(f&&f.value)f.value=''});renderGlobalSearch();
   const el=document.getElementById('p-record');if(el)el.innerHTML='';
   if(location.hash.startsWith('#rec/'))history.replaceState(null,'',location.pathname+location.search);
   renderAll();
@@ -319,7 +325,7 @@ export function tlHtml(r){
   const legend='<div style="font-size:10px;color:#595959;margin-bottom:6px;line-height:1.6"><span style="color:#2E3C65">●</span> Email sent &nbsp;<span style="color:#C6943E">●</span> Email received &nbsp;<span style="color:#008A3E">●</span> Meeting/Granola &nbsp;<span style="color:#7030A0">●</span> Call &nbsp;<span style="color:#8C97B8">●</span> Note/other</div>';
   return legend+'<div class="timeline">'+ts.slice(0,30).map(t=>{
     const k=Object.keys(r.touches||{}).find(k=>(r.touches||{})[k]===(t._orig||t));
-    return '<div class="titem t'+tType(t)+(t.dir==='out'?' out':'')+'"><b>'+fmtD(t.date)+'</b> '+(t.link?'<a href="'+esc(t.link)+'" target="_blank" title="Open original">'+esc(fixUml(subjOf(t)))+'</a>':esc(fixUml(subjOf(t))))+' <span class="chip">'+esc(srcLabel(t))+'</span>'+(t.who?' <span class="muted">- '+esc(fixUml(t.who))+'</span>':'')+(t.link?' <a href="'+esc(t.link)+'" target="_blank">↗</a>':'')+(k?'<br><button class="sm" data-click="editNote|'+r.id+'|'+k+'">Note</button> <button class="sm" data-click="removeTouch|'+r.id+'|'+k+'" title="Filed here by mistake">Remove</button>':'')+(t.note?'<div class="tnote">'+esc(fixUml(t.note))+'</div>':(t.prev?'<div class="tnote">'+esc(fixUml(cleanPrev(t.prev,400)))+'</div>':''))+'</div>'
+    return '<div class="titem t'+tType(t)+(t.dir==='out'?' out':'')+'"><b>'+fmtD(t.date)+'</b> '+(t.link?'<a href="'+esc(t.link)+'" target="_blank" title="Open original">'+esc(fixUml(subjOf(t)))+'</a>':esc(fixUml(subjOf(t))))+' <span class="chip">'+esc(srcLabel(t))+'</span>'+(t.who?' <span class="muted">- '+esc(fixUml(whoName(t.who)))+'</span>':'')+(t.link?' <a href="'+esc(t.link)+'" target="_blank">↗</a>':'')+(k?'<br><button class="sm" data-click="editNote|'+r.id+'|'+k+'">Note</button> <button class="sm" data-click="removeTouch|'+r.id+'|'+k+'" title="Filed here by mistake">Remove</button>':'')+(t.note?'<div class="tnote">'+esc(fixUml(t.note))+'</div>':(t.prev?'<div class="tnote">'+esc(fixUml(cleanPrev(t.prev,400)))+'</div>':''))+'</div>'
   }).join('')+'</div>';
 }
 export async function editNote(recId,key){
@@ -411,7 +417,7 @@ function elsewhereHtml(r){
   if(r.kind!=='person')return '';
   const {other,o}=splitFirm(r);const t=other.find(x=>/@/.test(x.who||'')||meetMode(x));if(!t||!o)return '';
   const em=addrOf(t.who),p=em&&(S.people||[]).find(x=>personAddrs(x).has(em));
-  const who=p?dispName(p):(em||'');
+  const who=p?dispName(p):whoName(em);
   return '<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--lgray);font-size:11px"><span style="font-size:10px;text-transform:uppercase;letter-spacing:.4px">Elsewhere at '+esc(fixUml(dispName(o)))+'</span><br>'+fmtD(t.date)+' · '+(meetMode(t)?srcLabel(t).toLowerCase():(t.dir==='out'?'you wrote to ':'received from '))+esc(fixUml(who))+': '+linkWrap(t,esc(fixUml(subjOf(t)||'(no subject)')))+(other.length>1?' <span class="muted">and '+(other.length-1)+' more on the firm page</span>':'')+'</div>';
 }
 // A call or meeting has no direction for the purpose of "who owes the next move".
@@ -451,7 +457,7 @@ export function wrapUpHtml(r){
         : 'Ball with them - you wrote last, '+fmtAgo(newest.date))
     +(open?' <span class="muted" style="font-weight:400">&middot; your next step is set above</span>':'');
   const cut=(s,n)=>{s=(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n)+' …':s};
-  const blk=t=>!t?'':'<div style="margin-bottom:9px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#595959">'+dirWord(t)+' &middot; '+fmtD(t.date)+' &middot; '+fmtAgo(t.date)+(isCallTouch(t)?'':' &middot; '+esc(srcLabel(t)))+(t.who?' &middot; '+esc(fixUml(t.who)):'')+'</div><b style="font-size:12px">'+linkWrap(t,esc(fixUml(subjOf(t)||'(no subject)')))+(t.link?' <span class="muted">&#8599;</span>':'')+'</b>'+((t.prev||t.note)?'<div class="tnote" style="margin-top:4px">'+esc(cut(fixUml(cleanPrev(t.prev||t.note,1200)),1200))+'</div>':'')+'</div>';
+  const blk=t=>!t?'':'<div style="margin-bottom:9px"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#595959">'+dirWord(t)+' &middot; '+fmtD(t.date)+' &middot; '+fmtAgo(t.date)+(isCallTouch(t)?'':' &middot; '+esc(srcLabel(t)))+(t.who?' &middot; '+esc(fixUml(whoName(t.who))):'')+'</div><b style="font-size:12px">'+linkWrap(t,esc(fixUml(subjOf(t)||'(no subject)')))+(t.link?' <span class="muted">&#8599;</span>':'')+'</b>'+((t.prev||t.note)?'<div class="tnote" style="margin-top:4px">'+esc(cut(fixUml(cleanPrev(t.prev||t.note,1200)),1200))+'</div>':'')+'</div>';
   const older=ts.slice(2,6);
   return '<div class="pbox" style="border-left:3px solid '+(!isCallTouch(newest)&&newest.dir==='in'?'#C6943E':'#2E3C65')+'">'+
     '<h4>Where we left things</h4>'+stand+calLine(cals)+

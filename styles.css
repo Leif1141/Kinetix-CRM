@@ -23,6 +23,9 @@ table.ps th{cursor:pointer;white-space:nowrap}
 table.ps td{vertical-align:top}
 details.psec{background:#fff;border:1px solid #E3E5EC;border-radius:6px;margin-bottom:8px}
 details.psec>summary{padding:7px 10px;cursor:pointer;font-weight:bold;color:var(--deep)}
+details.psec.sale{border-left:4px solid #C6943E}
+.salewrap{overflow-x:auto}
+@media(max-width:700px){.salewrap td{white-space:normal!important;overflow:visible!important}}
 .bcard.due{border-left:3px solid #C00000}
 .bcol.dragover,.dropz.dragover{outline:2px dashed #2E3C65;background:#E6E8F2}
 .star{color:#C9CBD6;cursor:pointer;font-size:13px}.star.on{color:#C6943E}
