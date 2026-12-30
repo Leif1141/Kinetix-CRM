@@ -36,7 +36,7 @@ function fieldSpecs(r){
   const next=[F('nextAction','Next action','textarea'),F('nextDate','Due','date'),F('priority','Priority','select',{options:PRIORITIES})];
   if(r.kind==='target')return {
     sections:[
-      ['Company',[F('name','Company name','text',{required:true}),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Website'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true}),LAND])],
+      ['Company',[F('name','Company name','text',{required:true}),F('industry','Business (1 to 3 words)'),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Website'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true}),LAND])],
       ['Deal',[F('stage','Stage','select',{options:STAGES}),F('channel','Channel','select',{options:CHANNELS,get:c=>chanOf(c)}),F('channelVia','Via (partner, fair, contact)')]
         .concat(r.stage==='Dead'?[F('deadCat','Dead category','select',{options:DEADREASONS,get:deadCatOf}),F('revisitDate','Revisit date','date'),F('deadReason','Dead reason (detail)','textarea')]:[])],
       ['Financials (€m) and scoring',[]],
@@ -153,7 +153,7 @@ export function headHtml(r){
   // A click on an existing photo shows it large (Leif 13.12.2026); changing it moves into that view
   const av=r.kind==='person'&&!isNew?(photoOk(r)?'<button class="av-edit av-btn" title="Foto vergrößern" data-click="showPhoto|'+r.id+'">'+avatarHtml(r,56)+'</button><button class="av-x" title="Foto entfernen" data-click="clearPhoto|'+r.id+'">&times;</button>':'<label class="av-edit" title="Foto hinzufügen">'+avatarHtml(r,56)+'<input type="file" accept="image/*" hidden data-change="setPhoto|'+r.id+'|$el"></label>'):'';
   return '<div class="rec-head"><button class="sm" id="recBack" title="Back (Esc)">&larr; Back</button>'+av
-    +'<div class="rec-title"><h2>'+(isNew?'<span class="muted">New '+kind.toLowerCase()+'</span>':esc(fixUml(dispName(r))))+'</h2><div class="muted" style="font-size:11px">'+kind+' &middot; '+status+(r.kind==='person'&&isDeadSelf(r)?' <span class="chip">Dead</span>':'')+(org?' &middot; <a href="#rec/'+org.id+'">'+esc(fixUml(dispName(org)))+'</a>':'')+pplLine+' &middot; last contact '+(lastTouch(r)?fmtAgo(lastTouch(r)):'never')+callNotesLink(r)+'</div></div>'
+    +'<div class="rec-title"><h2>'+(isNew?'<span class="muted">New '+kind.toLowerCase()+'</span>':esc(fixUml(dispName(r))))+'</h2><div class="muted" style="font-size:11px">'+kind+(r.kind==='target'&&r.industry?' &middot; <b class="biz">'+esc(r.industry)+'</b>':'')+' &middot; '+status+(r.kind==='person'&&isDeadSelf(r)?' <span class="chip">Dead</span>':'')+(org?' &middot; <a href="#rec/'+org.id+'">'+esc(fixUml(dispName(org)))+'</a>':'')+pplLine+' &middot; last contact '+(lastTouch(r)?fmtAgo(lastTouch(r)):'never')+callNotesLink(r)+'</div></div>'
     +'<div class="rec-tools">'+(isNew?'':(isDeadSelf(r)?'<button class="sm" data-click="reviveRec|'+r.id+'|$e">Zurückholen</button> ':'<button class="sm" data-click="markDead|'+r.id+'|$e">Dead</button> '))+starHtml(r)+'</div></div>';
 }
 function promisesHtml(r){

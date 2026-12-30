@@ -225,7 +225,7 @@ function rowHtml(it,sec){
     :'<button class="sm primary" data-act="done" data-id="'+r.id+'" data-key="'+it.key+'" title="Log as done">Done</button> <button class="sm" data-act="2w" data-id="'+r.id+'" data-key="'+it.key+'" title="Push by two weeks">+2w</button> <button class="sm" data-act="ignore" data-id="'+r.id+'" data-key="'+it.key+'" title="bis zur nächsten Aktivität">Hide</button>'+deadBtn;
   return '<div class="qrow" data-open="'+r.id+'" data-key="'+esc(it.key)+'"'+(sec?' data-sec="'+sec+'" draggable="true"':'')+'>'
     +'<div class="q-acts">'+(sec?'<span class="q-grip" title="Drag to reorder">⋮⋮</span>':'')+acts+'</div>'
-    +'<div class="q-name"><b>'+esc(fixUml(lab.top))+'</b>'+(draftChip(r)?'<div>'+draftChip(r)+'</div>':'')+(sub?'<div class="muted" style="font-size:10px">'+esc(fixUml(sub))+'</div>':'')+(r.kind==='target'?'<div>'+stagePill(r.stage)+'</div>':'')+'</div>'
+    +'<div class="q-name"><b>'+esc(fixUml(lab.top))+'</b>'+(r.kind==='target'&&r.industry?'<div class="biz">'+esc(r.industry)+'</div>':'')+(draftChip(r)?'<div>'+draftChip(r)+'</div>':'')+(sub?'<div class="muted" style="font-size:10px">'+esc(fixUml(sub))+'</div>':'')+(r.kind==='target'?'<div>'+stagePill(r.stage)+'</div>':'')+'</div>'
     +'<div class="q-type">'+grpChip(r)+'</div>'
     +'<div class="q-step">'+(it.answered?'<span class="qk qk-ans" title="You wrote after this step was set; Done if it is settled">ANSWERED '+fmtDe(it.answered.date.slice(0,10))+'</span> ':'')+kindTag+' '+esc(fixUml(it.text||''))+(it.link?'<a class="q-mail" href="'+esc(it.link)+'" target="_blank" title="Open the mail in Outlook">Mail ↗</a>':'')+runNoteHtml(r)+'</div>'
     +'<div class="q-due">'+dueTxt(it.due)+'</div>'

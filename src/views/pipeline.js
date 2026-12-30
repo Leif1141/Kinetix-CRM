@@ -200,6 +200,8 @@ export function bCard(c){
   const ch=chanOf(c);
   return '<div class="bcard'+(isDue(c)?' due':'')+'" draggable="true" data-dragstart="pipeDragStart|$e|'+c.id+'" data-click="openRec|'+c.id+'|$e">'+
     '<div class="nm"><span class="star'+(c.fav?' on':'')+'" data-click="toggleFav|'+c.id+'|$e" title="Markieren">&#9733;</span> '+esc(fixUml(dispName(c)))+'</div>'+
+    // what the company makes, in one to three words (30.12.2026)
+    (c.industry?'<div class="biz">'+esc(c.industry)+'</div>':'')+
     '<div class="muted">'+[c.ebitda!=null&&c.ebitda!==''?'EBITDA '+esc(amountPct(c.ebitda,figures(c).ebitdaM)):c.ebit!=null&&c.ebit!==''?'EBIT '+esc(amountPct(c.ebit,figures(c).ebitM)):'',c.revenue?'Revenue '+fmtM(c.revenue):'',esc(placeOf(c))].filter(Boolean).join(' · ')+'</div>'+
     (ch?'<span class="chch">'+esc(chDe(c))+(c.channelVia&&(withAdviser(c)||ch==='Partner letter'||ch==='M&A house / advisor'||ch==='Tax adviser / auditor'||ch==='Trade fair')?': '+esc(c.channelVia.split(/[ (]/)[0]):'')+'</span> ':'')+lsChip(c)+cadChip(c)+draftChip(c)+
     (forSale(c)&&c.description?'<div class="wd">'+esc(fixUml(c.description))+'</div>':'')+
@@ -214,7 +216,7 @@ export function renderPipeline(){
   const q=(document.getElementById('fSearch').value||'').toLowerCase(),fch=fc?fc.value:'',onlyFav=!!(document.getElementById('fFav')||{}).checked;
   const t=today(),ws=weekStart(t);
   const LIVE=ACTIVE_STAGES;
-  const base=cs.filter(c=>(!q||wordHit(c.name||'',q)||wordHit(c.location||'',q)||wordHit(primaryName(c),q)||wordHit(c.channelVia||'',q))&&(!fch||chanOf(c)===fch)&&(!onlyFav||c.fav));
+  const base=cs.filter(c=>(!q||wordHit(c.name||'',q)||wordHit(c.industry||'',q)||wordHit(c.location||'',q)||wordHit(primaryName(c),q)||wordHit(c.channelVia||'',q))&&(!fch||chanOf(c)===fch)&&(!onlyFav||c.fav));
   const isReady=toContact;
   const lettersWeek=letterRows(cs).filter(r=>isOwnLetter(r)&&r.date>=ws).length;
   const kdef=[
@@ -236,7 +238,7 @@ export function renderPipeline(){
   const stageSel=c=>'<select class="stagesel" data-click="!" data-change="pipeSetStage|'+c.id+'|$v">'+STAGES.map(s=>'<option value="'+s+'"'+(s===c.stage?' selected':'')+'>'+(ST_DE[s]||s)+'</option>').join('')+'</select>';
   const lsSel=c=>'<select class="stagesel" data-click="!" data-change="setLetterStatus|'+c.id+'|$v"><option value="">no letter</option><option value="planned"'+(c.letterStatus==='planned'?' selected':'')+'>planned</option><option value="ready"'+(c.letterStatus==='ready'?' selected':'')+'>drafted</option></select>';
   const C={
-    name:{k:'name',t:'Company',w:'22%',v:c=>dispName(c),h:c=>'<span class="star'+(c.fav?' on':'')+'" data-click="toggleFav|'+c.id+'|$e">&#9733;</span> <b>'+esc(fixUml(dispName(c)))+'</b>'},
+    name:{k:'name',t:'Company',w:'22%',v:c=>dispName(c),h:c=>'<span class="star'+(c.fav?' on':'')+'" data-click="toggleFav|'+c.id+'|$e">&#9733;</span> <b>'+esc(fixUml(dispName(c)))+'</b>'+(c.industry?'<div class="biz">'+esc(c.industry)+'</div>':'')},
     loc:{k:'loc',t:'Location',v:c=>placeOf(c),h:c=>esc(placeOf(c)),muted:1},
     ebit:{k:'ebit',t:'EBIT',num:1,v:c=>c.ebit==null||c.ebit===''?null:+c.ebit,h:c=>esc(amountPct(c.ebit,figures(c).ebitM)||'-'),muted:1},
     rev:{k:'rev',t:'Revenue',num:1,v:c=>c.revenue==null||c.revenue===''?null:+c.revenue,h:c=>fmtM(c.revenue),muted:1},

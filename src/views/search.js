@@ -8,7 +8,7 @@ export function digitQuery(raw){raw=String(raw||'').trim();return /^[\d\s+\/().-
 export function searchHay(r){
   // second address, phone numbers, the open next step and the subjects of the last mails and calls are searchable too
   const tl=touchList(r);
-  return foldSearch([dispName(r),r.name,r.firm,primaryName(r),r.email,r.email2,r.domain,r.city,r.location,r.title,r.category,r.ptype,r.stage,r.status,(r.lists||[]).join(' '),r.description,(r.notes||'').slice(0,600),r.nextAction,tl.slice(0,8).map(t=>t.subject||'').join(' ')].filter(Boolean).join(' '))+' '+phoneKeys(r.phone)+' '+phoneKeys(r.mobile);
+  return foldSearch([dispName(r),r.name,r.firm,primaryName(r),r.email,r.email2,r.domain,r.city,r.location,r.title,r.category,r.ptype,r.stage,r.status,r.industry,(r.lists||[]).join(' '),r.description,(r.notes||'').slice(0,600),r.nextAction,tl.slice(0,8).map(t=>t.subject||'').join(' ')].filter(Boolean).join(' '))+' '+phoneKeys(r.phone)+' '+phoneKeys(r.mobile);
 }
 export function renderGlobalSearch(){
   const q=foldSearch((document.getElementById('gSearch')||{}).value||'');
@@ -54,7 +54,7 @@ export function renderGlobalSearch(){
         // Detail: role or type, a mail address, city. An organisation without its own address shows its main contact's (Leif 22.12.2026)
         const pr=r.kind!=='person'&&!r.email&&r.primaryId?allRecs().find(p=>p.id===r.primaryId):null;
         const detail=[r.kind==='person'?r.title:'',r.category||r.ptype||'',r.email||(pr&&pr.email)||'',r.city||r.location||''].filter(Boolean).map(v=>esc(v)).join(' &middot; ');
-        return '<tr class="rowlink" data-click="openRec|'+r.id+'|$e"><td><span class="chip">'+kindLbl[r.kind]+'</span></td><td><b>'+esc(fixUml(rowLabel(r).top))+'</b></td><td class="muted">'+contact+'</td><td class="muted">'+detail+'</td><td class="muted">'+fmtAgo(lastTouch(r))+'</td></tr>';
+        return '<tr class="rowlink" data-click="openRec|'+r.id+'|$e"><td><span class="chip">'+kindLbl[r.kind]+'</span></td><td><b>'+esc(fixUml(rowLabel(r).top))+'</b>'+(r.kind==='target'&&r.industry?'<div class="biz">'+esc(r.industry)+'</div>':'')+'</td><td class="muted">'+contact+'</td><td class="muted">'+detail+'</td><td class="muted">'+fmtAgo(lastTouch(r))+'</td></tr>';
       }).join('')+'</table>'+(hits.length>80?'<p class="muted" style="padding:8px 12px">Showing the first 80.</p>':'')
     : '<p class="muted" style="padding:12px">Nothing found. Umlauts do not matter here - Koehler, Kohler and Köhler all match.</p>';
 }
