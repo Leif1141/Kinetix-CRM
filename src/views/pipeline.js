@@ -3,6 +3,7 @@ import {logDone} from './actions.js';
 import {openDialog, confirmDialog} from './dialog.js';
 import {ACTIVE_STAGES, BOARD_COLS, CHANNELS, CH_DE, LETTER_TARGET_WEEK, LIVE, LS_DE, STAGES, ST_DE} from '../constants.js';
 import {S, addTouch, cadenceOf, chanOf, dispName, findRec, fixUml, isDue, lastTouch, tType, touchList} from '../state.js';
+import {figures, amountPct} from '../fin.js';
 import {addDays, daysAgo, daysBetween, esc, fmtDe, fmtM, normName, toast, today, uid, weekStart, wordHit} from '../util.js';
 import {openProfile, profRec, renderRecordPage} from './record.js';
 import {placeOf} from '../bundesland.js';
@@ -132,11 +133,11 @@ function drillHtml(cs){
 function analysedSec(recs,q){
   const have=new Set((S.companies||[]).map(c=>normName(dispName(c))));
   const ext=((S.analysed&&S.analysed.items)||[]).filter(x=>x&&x.name&&!have.has(normName(x.name))&&(!q||wordHit(x.name,q)));
-  const rows=recs.map(c=>({id:c.id,name:dispName(c),loc:c.location||'',ebit:c.ebit,score:c.score,why:c.deadReason||c.flag||'',src:'CRM'}))
-    .concat(ext.map(x=>({name:x.name,loc:x.loc||'',ebit:x.ebit,score:x.score,why:x.reason||'',src:x.src||'MASTER Scoring'})))
+  const rows=recs.map(c=>({id:c.id,name:dispName(c),loc:c.location||'',ebit:c.ebit,ebitM:figures(c).ebitM,score:c.score,why:c.deadReason||c.flag||''}))
+    .concat(ext.map(x=>({name:x.name,loc:x.loc||'',ebit:x.ebit,score:x.score,why:x.reason||''})))
     .sort((a,b)=>a.name.localeCompare(b.name));
   const shown=pipeMore.analysed?rows:rows.slice(0,50);
-  const tbl=rows.length?'<table class="ps"><tr><th style="width:24%">Company</th><th>Location</th><th style="text-align:right">EBIT</th><th style="text-align:right">Score</th><th style="width:40%">Reason</th><th>Source</th></tr>'+shown.map(x=>'<tr'+(x.id?' class="rowlink" data-click="openRec|'+x.id+'|$e"':'')+'><td><b>'+esc(fixUml(x.name))+'</b></td><td class="muted">'+esc(x.loc)+'</td><td class="muted" style="text-align:right">'+(x.ebit!=null&&x.ebit!==''?fmtM(x.ebit):'')+'</td><td class="muted" style="text-align:right">'+(x.score!=null&&x.score!==''?Math.round(x.score):'')+'</td><td style="font-size:11px">'+esc(fixUml(x.why))+'</td><td class="muted" style="font-size:10px">'+esc(x.src)+'</td></tr>').join('')+'</table>'+(rows.length>50?'<div style="padding:6px 10px"><button class="sm" data-click="togglePipeMore|analysed">'+(pipeMore.analysed?'Show fewer':'Show all '+rows.length)+'</button></div>':''):'<p class="muted" style="padding:6px 10px">None.</p>';
+  const tbl=rows.length?'<table class="ps"><tr><th style="width:24%">Company</th><th>Location</th><th style="text-align:right">EBIT</th><th style="text-align:right">Score</th><th style="width:45%">Reason</th></tr>'+shown.map(x=>'<tr'+(x.id?' class="rowlink" data-click="openRec|'+x.id+'|$e"':'')+'><td><b>'+esc(fixUml(x.name))+'</b></td><td class="muted">'+esc(x.loc)+'</td><td class="muted" style="text-align:right">'+esc(x.ebit!=null&&x.ebit!==''?amountPct(x.ebit,x.ebitM):'')+'</td><td class="muted" style="text-align:right">'+(x.score!=null&&x.score!==''?Math.round(x.score):'')+'</td><td style="font-size:11px">'+esc(fixUml(x.why))+'</td></tr>').join('')+'</table>'+(rows.length>50?'<div style="padding:6px 10px"><button class="sm" data-click="togglePipeMore|analysed">'+(pipeMore.analysed?'Show fewer':'Show all '+rows.length)+'</button></div>':''):'<p class="muted" style="padding:6px 10px">None.</p>';
   return '<details class="psec"'+(pipeExpand.analysed||(q&&rows.length)?' open':'')+' data-toggle="setPipeExpand|analysed|$el"><summary>Analysed, not approached <span style="font-weight:400">('+rows.length+')</span></summary>'+tbl+'</details>';
 }
 export function setLetterStatus(id,v){const r=findRec(id);if(!r)return;r.letterStatus=r.letterStatus===v?'':v;save();if(profRec&&profRec.id===id)renderRecordPage();renderAll()}
@@ -193,7 +194,7 @@ export function bCard(c){
   const ch=chanOf(c);
   return '<div class="bcard'+(isDue(c)?' due':'')+'" draggable="true" data-dragstart="pipeDragStart|$e|'+c.id+'" data-click="openRec|'+c.id+'|$e">'+
     '<div class="nm"><span class="star'+(c.fav?' on':'')+'" data-click="toggleFav|'+c.id+'|$e" title="Markieren">&#9733;</span> '+esc(fixUml(dispName(c)))+'</div>'+
-    '<div class="muted">'+[c.ebitda!=null&&c.ebitda!==''?'EBITDA '+fmtM(c.ebitda):c.ebit!=null&&c.ebit!==''?'EBIT '+fmtM(c.ebit):'',c.revenue?'Revenue '+fmtM(c.revenue):'',esc(placeOf(c))].filter(Boolean).join(' · ')+'</div>'+
+    '<div class="muted">'+[c.ebitda!=null&&c.ebitda!==''?'EBITDA '+esc(amountPct(c.ebitda,figures(c).ebitdaM)):c.ebit!=null&&c.ebit!==''?'EBIT '+esc(amountPct(c.ebit,figures(c).ebitM)):'',c.revenue?'Revenue '+fmtM(c.revenue):'',esc(placeOf(c))].filter(Boolean).join(' · ')+'</div>'+
     (ch?'<span class="chch">'+esc(chDe(c))+(c.channelVia&&(withAdviser(c)||ch==='Partner letter'||ch==='M&A house / advisor'||ch==='Tax adviser / auditor'||ch==='Trade fair')?': '+esc(c.channelVia.split(/[ (]/)[0]):'')+'</span> ':'')+lsChip(c)+cadChip(c)+draftChip(c)+
     (c.nextAction?'<div class="na"'+(letterDoneStep(c)?' style="color:#595959" title="Done by the letter; the cadence follows"':'')+'>'+(letterDoneStep(c)?'Letter sent '+fmtDe(c.letterSent)+'. ':'')+esc(c.nextAction)+'</div>':(['Contacted','Replied','Meeting','NDA','LOI','Diligence'].includes(c.stage)&&!cadenceOf(c)?'<div class="na" style="color:#9A3B12">No next step recorded</div>':''))+
     '<div style="margin-top:3px">'+(letterDoneStep(c)?'':dueDe(c.nextDate,c.id))+' <span class="mini" data-click="shiftDue|'+c.id+'|#7|$e" title="one week later">+1W</span><span class="mini" data-click="shiftDue|'+c.id+'|#30|$e" title="one month later">+1M</span>'+(c.stage==='Dead'?'':'<span class="mini" data-click="markDead|'+c.id+'|$e" title="Mark as dead">Dead</span>')+staleTxt(c)+'</div></div>'
@@ -228,7 +229,7 @@ export function renderPipeline(){
   const C={
     name:{k:'name',t:'Company',w:'22%',v:c=>dispName(c),h:c=>'<span class="star'+(c.fav?' on':'')+'" data-click="toggleFav|'+c.id+'|$e">&#9733;</span> <b>'+esc(fixUml(dispName(c)))+'</b>'},
     loc:{k:'loc',t:'Location',v:c=>placeOf(c),h:c=>esc(placeOf(c)),muted:1},
-    ebit:{k:'ebit',t:'EBIT',num:1,v:c=>c.ebit==null||c.ebit===''?null:+c.ebit,h:c=>fmtM(c.ebit),muted:1},
+    ebit:{k:'ebit',t:'EBIT',num:1,v:c=>c.ebit==null||c.ebit===''?null:+c.ebit,h:c=>esc(amountPct(c.ebit,figures(c).ebitM)||'-'),muted:1},
     rev:{k:'rev',t:'Revenue',num:1,v:c=>c.revenue==null||c.revenue===''?null:+c.revenue,h:c=>fmtM(c.revenue),muted:1},
     score:{k:'score',t:'Score',num:1,v:c=>c.score==null||c.score===''?null:+c.score,h:c=>c.score!=null&&c.score!==''?Math.round(c.score):'-',muted:1},
     verdict:{k:'verdict',t:'Verdict',v:c=>c.verdict||'',h:c=>esc(c.verdict||''),muted:1},

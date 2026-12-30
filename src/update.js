@@ -1,5 +1,13 @@
 import {toast} from './util.js';
 
+// Work in progress holds the reload back; a bar then says so and reloads on a click (Leif 30.12.2026: his tab showed the
+// old record page for a day).
+function bar(){
+  if(document.getElementById('kxNew'))return;
+  const d=document.createElement('div');d.id='kxNew';d.innerHTML='A new version of the CRM is ready. <button class="sm primary">Reload now</button>';
+  d.querySelector('button').addEventListener('click',()=>refresh(true));document.body.appendChild(d);
+}
+
 // An open tab picks up a new version by itself (Leif 29.12.2026: his tab still showed the old record page after a
 // push). GitHub Pages stamps every file with the deploy time; when it changes, all loaded files are fetched fresh and
 // the page reloads, never while something is being typed or a dialog is open.
@@ -11,11 +19,12 @@ export function busy(doc=document){
   const a=doc.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
   return [...doc.querySelectorAll('textarea')].some(t=>t.offsetParent&&t.value.trim()&&t.value!==t.defaultValue);
 }
-async function refresh(){
-  if(busy())return;
+async function refresh(now){
+  if(!now&&busy()){bar();return}
   const own=performance.getEntriesByType('resource').map(e=>e.name).filter(u=>u.startsWith(location.origin)&&/\.(js|css)(\?|$)/.test(u));
   await Promise.all([...new Set(own)].map(u=>fetch(u,{cache:'reload'}).catch(()=>{})));
-  if(busy())return;
+  if(now){location.reload();return}
+  if(busy()){bar();return}
   toast('New version, reloading');setTimeout(()=>{if(!busy())location.reload()},900);
 }
 export async function checkVersion(force){

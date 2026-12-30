@@ -40,6 +40,6 @@ export async function moveContacts(){
   exportJSON();
   const r=applyContactPlan(S,plan);
   // financials already in the CRM came from MASTER Scoring before the stamp existed
-  (S.companies||[]).forEach(c=>{if(!c.finSrc&&['revenue','ebitda','ebit','score'].some(k=>c[k]!=null&&c[k]!==''))c.finSrc={file:'',date:S.contactsMigV1,held:true}});
+  (S.companies||[]).forEach(c=>{if(!c.finSrc&&['revenue','ebitda','ebit','score'].some(k=>c[k]!=null&&c[k]!==''))c.finSrc={kind:'master',date:S.contactsMigV1}});
   save();renderAll();toast(r.created+' people created, '+r.linked+' linked, '+r.newOrgs+' organisations added, '+r.merged+' merged');
 }

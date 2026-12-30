@@ -1,11 +1,11 @@
 import {ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, OUTREACH, PTYPES, STAGES} from './constants.js';
 
 // Patch contract as data (Leif 16.11.2026); exported in the backup and as KinetixCRM Contract.json. Version +1 on any change.
-const SET_FIELDS=['metrics','namedOn','street','zip','homeStreet','homeZip','homeCity','notes','nextAction','nextDate','nextSet','angle','flag','description','contact','email','domain','title','city','address','networkPath','introPath','ptype','market','geo','status','category','ownership','location','priority','firm','cadence','orgId','linkedin','phone','mobile','detail','lastSummary','lastSummaryDate','deadReason','revisitDate','revenue','ebitda','ebit','gm','industry','tier','website','rationale','score','verdict','outreachChannel','stage','channel','channelVia','letterSent','letterStatus','fav','ignored','cadDone','archived','deadCat','primaryId','relevantFor','relevantCos','notShared','sharedWith','callBriefs','email2','channelDir','career','primaryHand','photo','photoSrc','state'];
+const SET_FIELDS=['metrics','namedOn','street','zip','homeStreet','homeZip','homeCity','notes','nextAction','nextDate','nextSet','angle','flag','description','contact','email','domain','title','city','address','networkPath','introPath','ptype','market','geo','status','category','ownership','location','priority','firm','cadence','orgId','linkedin','phone','mobile','detail','lastSummary','lastSummaryDate','deadReason','revisitDate','revenue','ebitda','ebit','gm','industry','tier','website','rationale','score','verdict','outreachChannel','stage','channel','channelVia','letterSent','letterStatus','fav','ignored','cadDone','archived','deadCat','primaryId','relevantFor','relevantCos','notShared','sharedWith','callBriefs','email2','channelDir','career','primaryHand','photo','photoSrc','state','gp','finSrc'];
 
 export const CONTRACT={
-  version:3,
-  updated:'2026-12-29',
+  version:4,
+  updated:'2026-12-30',
   ops:{
     upsertAdvisor:['match','set'],
     upsertCompany:['match','set'],
@@ -55,9 +55,10 @@ export const CONTRACT={
 };
 // One check before a value is stored: patches (upserts and setField) and the edit form use it.
 // An empty value always passes (it clears the field). Returns {ok, value}; value is the normalised form.
-const V_DATE=['nextDate','revisitDate','letterSent'],V_NUM=['revenue','ebitda','ebit','gm'],V_MAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const V_DATE=['nextDate','revisitDate','letterSent'],V_NUM=['revenue','ebitda','ebit','gm','gp','score'],V_MAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function validate(kind,field,value){
   if(value===null||value===undefined||value==='')return {ok:true,value};
+  if(field==='finSrc')return {ok:typeof value==='object'&&['profile','master','adviser','leif'].includes(value.kind)&&/^\d{4}-\d{2}-\d{2}$/.test(value.date||''),value};
   if(field==='stage')return {ok:kind!=='target'||CONTRACT.enums.targetStage.includes(value),value};
   if(V_DATE.includes(field))return {ok:/^\d{4}-\d{2}-\d{2}$/.test(String(value))&&!isNaN(new Date(value+'T12:00:00')),value};
   if(V_NUM.includes(field)){const n=typeof value==='number'?value:+String(value).trim().replace(',','.');return {ok:!isNaN(n),value:n}}

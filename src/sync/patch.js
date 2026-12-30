@@ -61,9 +61,9 @@ function patchFind0(m){
     return shortT.every(t=>longT.includes(t));
   })||null;
 }
-// Fields owned by MASTER Scoring: a patch that writes one stamps the record with the file and date (finSrc).
-const FIN_FIELDS=['revenue','ebitda','ebit','gm','score','verdict','ownership','flag','metrics'];
-let _patchName='';
+// finSrc says where the figures come from: {kind: profile|master|adviser|leif, date, lock}. Only a figure moves it, never a
+// flag, verdict or score, and never the name of the patch file (Leif 30.12.2026).
+const FIN_FIELDS=['revenue','ebitda','ebit','gm','gp'];
 // Contact data carries its source (legal notice, register, business card, mail signature) and date: op.source, op.date.
 // homeStreet/homeZip/homeCity: an owner's private address, on the person (Leif 11.11.2026); the business address stays on the organisation
 const SRC_FIELDS=['domain','email','phone','mobile','street','zip','city','address','title','linkedin','contact','name','homeStreet','homeZip','homeCity'];
@@ -109,21 +109,24 @@ export function unmergeRecs(dup,keep,ids){
   if(ids.includes(keep.primaryId)){if(!dup.primaryId)dup.primaryId=keep.primaryId;delete keep.primaryId}
   return true;
 }
-function stampFin(r,k){if(r.kind==='target'&&FIN_FIELDS.includes(k)&&!(r.finSrc&&r.finSrc.lock))r.finSrc={file:_patchName,date:today()}}
+function stampFin(r,k){if(r.kind==='target'&&FIN_FIELDS.includes(k)&&!(r.finSrc&&r.finSrc.lock))r.finSrc={kind:'master',date:today()}}
 // Figures from the adviser, management or Leif lock the record (finSrc.lock): a MASTER Scoring patch no longer
 // overwrites revenue, EBITDA or EBIT (Leif 14.12.2026, Schüßler: filed KG figures replaced the group figure).
 // An empty workbook cell arrives as null, never as 0 (23 records showed "EBIT 0.0").
-const NUM_FIN=['revenue','ebitda','ebit'];
+const NUM_FIN=['revenue','ebitda','ebit','gp','gm'];
+// a new detailed profile or a figure from Leif brings its own locked source and may replace a locked figure
+const finLocked=(r,set)=>!!(r.finSrc&&r.finSrc.lock)&&!(set&&set.finSrc&&set.finSrc.lock);
 export function patchSet(r,set,src,d,rej){
   if(!set)return;
+  const locked=finLocked(r,set);
   for(const k of Object.keys(set)){
     if(['id','kind','touches','stageLog','stage'].includes(k))continue;
     const vd=validate(r.kind,k,set[k]);if(!vd.ok){if(rej)rej(k);continue}
-    if(NUM_FIN.includes(k)){if(r.finSrc&&r.finSrc.lock)continue;if(set[k]===''||set[k]===undefined)set[k]=null}
+    if(NUM_FIN.includes(k)){if(locked)continue;if(set[k]===''||set[k]===undefined)set[k]=null}
     if(k==='email'&&r.kind!=='person'&&set[k])continue; // addresses live on people only (Leif 10.11.2026)
     if(k==='notes'&&r.notes&&set.notes){if(!r.notes.includes(set.notes))r.notes=(r.notes+' | '+set.notes).trim();continue}
     if(k==='nextAction'&&set[k]!==r[k])r.nextSet=today();
-    putVal(r,k,set[k]);stampFin(r,k);stampSrc(r,k,src,d);if(k==='phone')splitPhones(r);
+    putVal(r,k,set[k]);if(!set.finSrc)stampFin(r,k);stampSrc(r,k,src,d);if(k==='phone')splitPhones(r);
   }
 }
 // Runs still write contact, email, mobile and title onto organisations (phase 3 part A). After every patch the
@@ -286,9 +289,7 @@ export function applyPatchObj(p,name,force){
 
   S.appliedPatchTitles=S.appliedPatchTitles||{};
   if(S.appliedPatchTitles[name]&&!force)return null;
-  _patchName=name||'';
   const r=applyPatchOps(p.ops);
-  _patchName='';
   S.appliedPatchTitles[name]=today();
   keepResult(name,p.ops,r);
   try{backfillPersonTouches();const _rt=retriageUnmatched();r.made+=_rt.assigned}catch(e){console.warn('post-patch triage:',e)}

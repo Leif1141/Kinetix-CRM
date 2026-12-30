@@ -6,6 +6,7 @@ import {S, dispName, fixUml, findRec} from '../state.js';
 import {esc} from '../util.js';
 import {stagePill} from './ui.js';
 import {openProfile} from './record.js';
+import {figures, amountPct} from '../fin.js';
 
 const F0={dead:false,stage:'',own:'',minScore:'',q:'',sort:'score',dir:-1};
 let f={...F0};
@@ -16,10 +17,9 @@ const STAGE_GRP=s=>['Replied','Meeting','NDA','LOI','Diligence'].includes(s)?'Li
 const GRP_COL={'Live deal':'#2E3C65','Approached':'#888888','Identified':'#CCCCCC','Dead':'#E0B4B4'};
 
 function row(c){
-  const m=c.metrics||{},rev=num(c.revenue),eb=num(c.ebitda);
-  const ebM=m.ebitdaM!=null?m.ebitdaM:(rev&&eb!=null?eb/rev:null);
+  const m=c.metrics||{},x=figures(c),rev=x.rev,eb=x.ebitda,ebM=x.ebitdaM;
   const age=m.ownerYob?new Date().getFullYear()-m.ownerYob:null;
-  return {c,name:fixUml(dispName(c)),stage:c.stage||'',grp:STAGE_GRP(c.stage),score:num(c.score),rev,eb,ebM,gp:m.gp,growth:m.growth,fte:m.fte!=null?m.fte:num(c.fte),own:m.ownType||'',age,ndE:m.ndEbitda,basis:m.basis||'',src:m.src||''};
+  return {c,name:fixUml(dispName(c)),stage:c.stage||'',grp:STAGE_GRP(c.stage),score:x.score,rev,eb,ebM,ebit:x.ebit,ebitM:x.ebitM,gpA:x.gp,gp:x.gpM,growth:m.growth,fte:m.fte!=null?m.fte:num(c.fte),own:m.ownType||'',age,ndE:m.ndEbitda,basis:m.basis||'',src:m.row||x.score!=null?'y':''};
 }
 const num=v=>{if(v==null||v==='')return null;const n=+v;return isNaN(n)?null:n};
 const med=a=>{a=a.filter(v=>v!=null).sort((x,y)=>x-y);if(!a.length)return null;const k=a.length>>1;return a.length%2?a[k]:(a[k-1]+a[k])/2};
@@ -49,24 +49,24 @@ export function renderScreening(){
     +'<input data-scr="q" placeholder="Search company" style="width:180px" value="'+esc(f.q)+'">'
     +'<label class="muted" style="font-size:11px"><input type="checkbox" data-scr="dead"'+(f.dead?' checked':'')+'> Include Dead</label>'
     +'</div>'
-    +'<div class="kpis">'+kpi(rs.length,'Companies')+kpi(m1(med(rs.map(r=>r.rev))),'Median revenue €mn')+kpi(m1(med(rs.map(r=>r.eb))),'Median EBITDA €mn')+kpi(pct(med(rs.map(r=>r.ebM))),'Median EBITDA margin')+kpi(m1(med(rs.map(r=>r.score))),'Median score')+kpi(withData+' / '+rs.length,'With MASTER Scoring ratios')+'</div>'
+    +'<div class="kpis">'+kpi(rs.length,'Companies')+kpi(m1(med(rs.map(r=>r.rev))),'Median revenue €mn')+kpi(m1(med(rs.map(r=>r.eb))),'Median EBITDA €mn')+kpi(pct(med(rs.map(r=>r.ebM))),'Median EBITDA margin')+kpi(m1(med(rs.map(r=>r.score))),'Median score')+kpi(withData+' / '+rs.length,'With a score')+'</div>'
     +'<div class="charts">'
     +'<div class="chartbox"><h4>Revenue vs EBITDA margin <span class="muted" style="font-weight:400">(dot colour = stage)</span></h4><canvas id="scrScatter"></canvas></div>'
-    +'<div class="chartbox"><h4>Gross margin vs EBITDA margin</h4><canvas id="scrGp"></canvas></div>'
+    +'<div class="chartbox"><h4>Gross profit margin vs EBITDA margin</h4><canvas id="scrGp"></canvas></div>'
     +'<div class="chartbox"><h4>Score distribution</h4><canvas id="scrScore"></canvas></div>'
     +'<div class="chartbox"><h4>EBITDA margin distribution</h4><canvas id="scrMargin"></canvas></div>'
     +'</div>';
   // ownership analysis: medians per ownership type and the owner age profile
   const byOwn={};rs.forEach(r=>{const k=r.own||'Not in MASTER Scoring';(byOwn[k]=byOwn[k]||[]).push(r)});
   const ownRows=Object.entries(byOwn).sort((a,b)=>b[1].length-a[1].length);
-  h+='<div class="section" style="margin-top:14px"><div class="section-hdr">Ownership analysis</div><div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:2;min-width:420px;overflow-x:auto"><table><tr><th>Ownership type</th><th style="text-align:right">Companies</th><th style="text-align:right">Median revenue €mn</th><th style="text-align:right">Median EBITDA margin</th><th style="text-align:right">Median gross margin</th><th style="text-align:right">Median owner age</th><th style="text-align:right">Median score</th></tr>'
+  h+='<div class="section" style="margin-top:14px"><div class="section-hdr">Ownership analysis</div><div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:2;min-width:420px;overflow-x:auto"><table><tr><th>Ownership type</th><th style="text-align:right">Companies</th><th style="text-align:right">Median revenue €mn</th><th style="text-align:right">Median EBITDA margin</th><th style="text-align:right">Median gross profit margin</th><th style="text-align:right">Median owner age</th><th style="text-align:right">Median score</th></tr>'
     +ownRows.map(([k,l])=>'<tr><td>'+esc(k)+'</td><td style="text-align:right">'+l.length+'</td><td style="text-align:right">'+m1(med(l.map(r=>r.rev)))+'</td><td style="text-align:right">'+pct(med(l.map(r=>r.ebM)))+'</td><td style="text-align:right">'+pct(med(l.map(r=>r.gp)))+'</td><td style="text-align:right">'+n0(med(l.map(r=>r.age)))+'</td><td style="text-align:right">'+m1(med(l.map(r=>r.score)))+'</td></tr>').join('')
     +'</table></div><div class="chartbox" style="flex:1;min-width:280px"><h4>Age of the oldest owner</h4><canvas id="scrAge"></canvas></div></div></div>';
   // ranking table
-  const cols=[['score','Score','r',m1],['name','Company','l'],['stage','Stage','l'],['rev','Revenue €mn','r',m1],['eb','EBITDA €mn','r',m1],['ebM','EBITDA margin','r',pct],['gp','Gross margin','r',pct],['growth','Growth','r',pct],['fte','FTE','r',n0],['own','Ownership','l'],['age','Owner age','r',n0],['basis','Basis','l']];
+  const cols=[['score','Score','r',m1],['name','Company','l'],['stage','Stage','l'],['rev','Revenue €mn','r',m1],['eb','EBITDA €mn / margin','r',(v,r)=>amountPct(v,r.ebM)||'-'],['ebit','EBIT €mn / margin','r',(v,r)=>amountPct(v,r.ebitM)||'-'],['gp','Gross profit €mn / margin','r',(v,r)=>amountPct(r.gpA,v)||'-'],['growth','Growth','r',pct],['fte','FTE','r',n0],['own','Ownership','l'],['age','Owner age','r',n0],['basis','Basis','l']];
   const sorted=rs.slice().sort((a,b)=>{const x=a[f.sort],y=b[f.sort];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==='string'?x.localeCompare(y):x-y)*f.dir});
   h+='<div class="section" style="margin-top:14px"><div class="section-hdr">Company ranking ('+rs.length+')</div><div style="overflow-x:auto"><table class="scr-tab"><tr>'+cols.map(c=>'<th data-scrsort="'+c[0]+'" style="cursor:pointer;text-align:'+(c[2]==='r'?'right':'left')+'">'+c[1]+(f.sort===c[0]?(f.dir<0?' ▼':' ▲'):'')+'</th>').join('')+'</tr>'
-    +sorted.map(r=>'<tr class="rowlink" data-scropen="'+r.c.id+'">'+cols.map(c=>c[0]==='stage'?'<td>'+stagePill(r.stage)+'</td>':c[0]==='name'?'<td><b>'+esc(r.name)+'</b></td>':'<td style="text-align:'+(c[2]==='r'?'right':'left')+'">'+(c[3]?c[3](r[c[0]]):esc(r[c[0]]||'-'))+'</td>').join('')+'</tr>').join('')
+    +sorted.map(r=>'<tr class="rowlink" data-scropen="'+r.c.id+'">'+cols.map(c=>c[0]==='stage'?'<td>'+stagePill(r.stage)+'</td>':c[0]==='name'?'<td><b>'+esc(r.name)+'</b></td>':'<td style="text-align:'+(c[2]==='r'?'right':'left')+'">'+(c[3]?c[3](r[c[0]],r):esc(r[c[0]]||'-'))+'</td>').join('')+'</tr>').join('')
     +'</table></div></div>';
   el.innerHTML=h;
   wire(el);drawCharts(rs);
@@ -87,7 +87,7 @@ function drawCharts(rs){
   const pc=v=>(v).toFixed(1)+'%';
   const mk=(id,cfg)=>{const c=document.getElementById(id);if(c)charts[id]=new Chart(c,cfg)};
   mk('scrScatter',{type:'scatter',data:{datasets:sets(r=>r.rev,r=>r.ebM!=null?r.ebM*100:null)},options:opt('Revenue €mn','EBITDA margin %',true,v=>m1(v)+' €mn',pc)});
-  mk('scrGp',{type:'scatter',data:{datasets:sets(r=>r.gp!=null?r.gp*100:null,r=>r.ebM!=null?r.ebM*100:null)},options:opt('Gross margin %','EBITDA margin %',true,pc,pc)});
+  mk('scrGp',{type:'scatter',data:{datasets:sets(r=>r.gp!=null?r.gp*100:null,r=>r.ebM!=null?r.ebM*100:null)},options:opt('Gross profit margin %','EBITDA margin %',true,pc,pc)});
   const sc=hist(rs.map(r=>r.score).filter(v=>v!=null),[0,40,50,60,70,80,100],v=>v);
   mk('scrScore',{type:'bar',data:{labels:sc.lab,datasets:[{data:sc.cnt,backgroundColor:'#2E3C65'}]},options:base});
   const mg=hist(rs.map(r=>r.ebM).filter(v=>v!=null).map(v=>v*100),[-1e6,0,5,10,15,20,1e6],v=>v);

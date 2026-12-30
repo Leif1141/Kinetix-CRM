@@ -2,13 +2,14 @@ import {lib} from '../libs.js';
 import {validate} from '../contract.js';
 import {openDialog, confirmDialog} from './dialog.js';
 import {invalidateThreads} from '../views/threads.js';
-import {ACT_TYPES, ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, PRIORITIES, PTYPES, STAGES, VERDICTS} from '../constants.js';
+import {ACT_TYPES, ADV_CATS, ADV_STATUS, CHANNELS, DEADREASONS, PRIORITIES, PTYPES, STAGES} from '../constants.js';
 import {S, addTouch, allOrgs, cadenceOf, chanOf, deadCatOf, dispName, findRec, fixUml, isDeadSelf, isSysNote, newPerson, orgByDomain, orgDomain, orgPeople, personOrg, primaryOf, splitPhones, tType, touchList, touchTomb, lastTouch, meetMode, foldConv, withRenderCache} from '../state.js';
 import {addDays, avatarHtml, photoOk, cleanPrev, isNoticeMail, esc, fmtAgo, fmtD, fmtDe, normDomain, normName, shortLoc, toast, today, uid} from '../util.js';
 import {fld, gv, n1, selFld, starHtml, stagePill} from './ui.js';
 import {letterBox} from './pipeline.js';
 import {addrParts, setAddrPart} from '../addr.js';
 import {landOf} from '../bundesland.js';
+import {finCells, finSource, foundVia} from '../fin.js';
 import {renderAll} from '../main.js';
 import {save} from '../store/firebase.js';
 import {shareHtml, sharedByRec, partnerMails} from '../shares.js';
@@ -34,10 +35,10 @@ function fieldSpecs(r){
   if(r.kind==='target')return {
     sections:[
       ['Company',[F('name','Company name','text',{required:true}),F('phone','Phone (office)')].concat(r.mobile?[F('mobile','Mobile (not yet on a person)')]:[]).concat([F('domain','Website'),F('street','Street and number','text',{get:c=>addrParts(c).rawStreet,addr:true}),F('city','City','text',{get:c=>addrParts(c).city,addr:true}),LAND])],
-      ['Deal',[F('stage','Stage','select',{options:STAGES}),F('channel','Channel','select',{options:CHANNELS,get:c=>chanOf(c)}),F('channelVia','Via (partner, fair, contact)')]
+      ['Deal',[F('stage','Stage','select',{options:STAGES}),F('channel','Channel','select',{options:CHANNELS,get:c=>chanOf(c)}),F('channelVia','Via (partner, fair, contact)'),F('foundVia','Found via','text',{ro:true,get:foundVia})]
         .concat(r.stage==='Dead'?[F('deadCat','Dead category','select',{options:DEADREASONS,get:deadCatOf}),F('revisitDate','Revisit date','date'),F('deadReason','Dead reason (detail)','textarea')]:[])],
-      ['Financials (€m) and scoring',[F('revenue','Revenue','number',RO),F('ebitda','EBITDA','number',RO),F('ebit','EBIT','number',RO),F('gm','GM %','number',Object.assign({get:c=>c.gm==null||c.gm===''?null:Math.round(c.gm*1000)/10},RO)),F('score','Score','number',RO),F('verdict','Verdict','select',Object.assign({options:VERDICTS},RO))]],
-      ['Profile',[F('description','Description','textarea'),F('ownership','Ownership','text',RO),F('flag','Flag','text',RO),F('notes','Research notes','textarea',{rows:6})]]
+      ['Financials (€m) and scoring',[]],
+      ['Profile',[F('description','Description','textarea'),F('ownership','Ownership','text',RO),F('flag','Key points','text',RO),F('notes','Research notes','textarea',{rows:6})]]
     ],next};
   if(r.kind==='advisor')return {
     sections:[
@@ -70,7 +71,7 @@ function display(r,s){
   if(s.key==='email')return '<a href="mailto:'+esc(v)+'" data-click="!">'+esc(v)+'</a>';
   return esc(fixUml(String(v))).replace(/\n/g,'<br>');
 }
-function fieldHtml(r,s){return s.ro?'<div class="rf ro" data-f="'+s.key+'"><label>'+esc(s.label)+'</label><div class="rfv" title="From MASTER Scoring, edit it in the workbook">'+display(r,s)+'</div></div>':'<div class="rf" data-f="'+s.key+'"><label>'+esc(s.label)+'</label><div class="rfv" tabindex="0" title="'+esc(srcTip(r,s.key)||'Click to edit')+'">'+display(r,s)+'</div></div>'}
+function fieldHtml(r,s){return s.ro?'<div class="rf ro" data-f="'+s.key+'"><label>'+esc(s.label)+'</label><div class="rfv" title="'+(s.key==='foundVia'?'Follows from channel and list':'Comes from the workbook or the detailed profile')+'">'+display(r,s)+'</div></div>':'<div class="rf" data-f="'+s.key+'"><label>'+esc(s.label)+'</label><div class="rfv" tabindex="0" title="'+esc(srcTip(r,s.key)||'Click to edit')+'">'+display(r,s)+'</div></div>'}
 function editorHtml(r,s){
   const v=getVal(r,s);const cur=v===null||v===undefined?'':String(v);
   if(s.type==='select'){const has=cur===''||s.options.includes(cur);return '<select class="rfe">'+s.options.map(o=>'<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+'</option>').join('')+(has?'':'<option selected>'+esc(cur)+'</option>')+'</select>'}
@@ -120,7 +121,7 @@ export function commitField(r,s,raw){
   }
   const old=getVal(r,s);
   const same=(a,b)=>(a===null||a===undefined||a==='')&&(b===null||b===undefined||b==='')||a===b;
-  if(s.key==='gm'?same(r.gm,v):same(old,v))return true;
+  if(same(old,v))return true;
   if(s.key==='stage'){r.stageLog=r.stageLog||[];r.stageLog.push({stage:v,date:today()})}
   if(s.key==='nextAction'){r.nextSet=today();invalidateThreads()}
   if(s.key==='deadCat'){r.deadCat=v}
@@ -193,9 +194,9 @@ function drawRecordPage(){
   const ppl=isP?[]:orgPeople(r);
   // The people sit in the first box with the firm (Leif 07.11.2026): main contact with numbers and email, the others by name
   const pplBox=isP?'':'<div class="pp-in"><div class="pp-hd">People <button class="sm" data-click="addPersonToOrg">+ Person</button></div>'+peopleBoxHtml(r,ppl)+'</div>';
-  // Financials: one compact line, empty figures left out (Leif 29.12.2026)
-  const finLine=fs=>{const have=fs.filter(s=>{const v=getVal(r,s);return v!==null&&v!==undefined&&v!==''});return have.length?'<div class="finline" title="From MASTER Scoring, edit it in the workbook">'+have.map(s=>'<span data-f="'+s.key+'"><i>'+esc(s.label)+'</i> <b>'+display(r,s)+'</b></span>').join('')+'</div>':'<div class="muted">No figures yet</div>'};
-  const details=spec.sections.map(([title,fs],i)=>/^Financials/.test(title)?'<div class="pbox finbox"><h4>'+esc(title)+'</h4>'+finLine(fs)+'</div>':'<div class="pbox"><h4>'+esc(title)+'</h4>'+(i===0?pplBox:'')+'<div class="pgrid">'+fs.filter(s=>!(s.hide&&s.hide(r))).map(s=>s.type==='textarea'?'</div>'+fieldHtml(r,s)+'<div class="pgrid">':fieldHtml(r,s)).join('')+'</div></div>').join('');
+  // Financials: one compact line, empty figures left out, the source in words (Leif 29. and 30.12.2026)
+  const finBox=()=>{const src=finSource(r);return '<div class="finline" title="Edit these in the workbook or the detailed profile">'+finCells(r).map(([k,l,v])=>'<span data-f="'+k+'"><i>'+esc(l)+'</i> <b>'+esc(v)+'</b></span>').join('')+'</div>'+(src?'<div class="finsrc">Figures: '+esc(src)+'</div>':'')};
+  const details=spec.sections.map(([title,fs],i)=>/^Financials/.test(title)?'<div class="pbox finbox"><h4>'+esc(title)+'</h4>'+finBox()+'</div>':'<div class="pbox"><h4>'+esc(title)+'</h4>'+(i===0?pplBox:'')+'<div class="pgrid">'+fs.filter(s=>!(s.hide&&s.hide(r))).map(s=>s.type==='textarea'?'</div>'+fieldHtml(r,s)+'<div class="pgrid">':fieldHtml(r,s)).join('')+'</div></div>').join('');
   el.innerHTML=headHtml(r)
     +'<div class="rec-grid"><div class="rec-l">'
     +details
