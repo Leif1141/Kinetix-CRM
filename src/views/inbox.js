@@ -1,3 +1,5 @@
+import {samePerson, suggestPerson, suggestText} from './suggest.js';
+import {firmFromDomain} from '../sync/signature.js';
 import {displayToName} from '../sync/signature.js';
 import {openDialog, confirmDialog} from './dialog.js';
 import {MY_ADDR} from '../constants.js';
@@ -27,7 +29,19 @@ export async function assignByName(i,inp){const v=(inp.value||'').trim();if(!v)r
 // Counterparty address of an unmatched item: the sender of an incoming mail, the first other recipient of an outgoing one.
 function counterAddr(u){const base=u.dir==='out'?(u.who||''):(u.sender||'');return ((base.toLowerCase().match(/[\w.+-]+@[\w.-]+/g))||[]).find(a=>!MY_ADDR.some(m=>a.includes(m)))||''}
 // Sender's domain belongs to an organisation (its domain, general email or a linked person's address): offer it first.
-function inboxOrgBtn(u,i){const o=orgByDomain(counterAddr(u),{viaPeople:true});return o?'<button class="sm primary" data-click="addToOrgFromInbox|#'+i+'|'+o.id+'" title="Create '+esc(counterAddr(u))+' as a person at '+esc(dispName(o))+' and file this mail">Add to '+esc(dispName(o))+'</button>':''}
+function inboxOrgBtn(u,i){const o=orgByDomain(counterAddr(u),{viaPeople:true});return o?'<button class="sm primary" data-click="addToOrgFromInbox|#'+i+'|'+o.id+'" title="Create '+esc(counterAddr(u))+' as a person at '+esc(dispName(o))+' and file this mail">Add to '+esc(dispName(o))+'</button>':counterAddr(u)?'<button class="sm" data-click="addPersonFromInbox|#'+i+'" title="Create a person for '+esc(counterAddr(u))+' and file this mail">Add person</button>':''}
+// Nobody in the CRM owns the domain: name and firm are suggested from the mail, the firm can be an existing one
+export async function addPersonFromInbox(i){
+  const u=(S.unmatched||[])[i];if(!u)return;const addr=counterAddr(u);if(!addr)return;
+  const s=suggestPerson(addr,null,u),nm=personFromDisplay(u.sname)||s.name;
+  const w=await openDialog({title:'Add person',text:addr+'. '+(personFromDisplay(u.sname)?'':suggestText(s,null)),fields:[{key:'name',label:'Full name',required:true,value:nm},{key:'firm',label:'Firm',value:isGenericDomain(addr)?'':firmFromDomain(addr.split('@')[1]),list:allOrgs().map(dispName).filter(Boolean)}],ok:'Add person'});if(!w)return;
+  const firm=(w.firm||'').trim(),o=firm?allOrgs().find(x=>normName(dispName(x))===normName(firm)):null;
+  let p=o?samePerson(o,w.name):null;
+  if(p)giveAddr(p,addr);else{p=newPerson();p.name=w.name.trim();p.email=addr;p.firm=firm;if(o)p.orgId=o.id;S.people=S.people||[];S.people.push(p)}
+  assignEmail((S.unmatched||[]).indexOf(u),p.id);toast(p.name+' added, mail filed');
+}
+const isGenericDomain=a=>/@(gmail|googlemail|gmx|web|t-online|outlook|hotmail|icloud|yahoo|live|aol|freenet)\./i.test(a);
+const giveAddr=(p,addr)=>{if(!p.email)p.email=addr;else if(!p.email2)p.email2=addr;else p.emails=[...(p.emails||[]),addr]};
 // "Muster, Max" -> "Max Muster"; quotes and role suffixes dropped. Returns '' when it is not a person's name.
 function personFromDisplay(s){s=String(s||'').replace(/["']/g,'').replace(/\s*[\(\[].*?[\)\]]\s*/g,' ').trim();if(!s||s.includes('@'))return '';
   const m=s.match(/^([^,]+),\s*([^,]+)$/);if(m)s=m[2].trim()+' '+m[1].trim();
@@ -35,10 +49,14 @@ function personFromDisplay(s){s=String(s||'').replace(/["']/g,'').replace(/\s*[\
 export async function addToOrgFromInbox(i,orgId){
   const u=(S.unmatched||[])[i],o=findRec(orgId);if(!u||!o)return;
   const addr=counterAddr(u);
-  let p=addr?(S.people||[]).find(x=>(x.email||'').toLowerCase()===addr):null;
+  let name='',p=addr?(S.people||[]).find(x=>(x.email||'').toLowerCase()===addr):null;
   if(!p){
-    let name=personFromDisplay(u.sname);
-    if(!name){const w=await openDialog({title:'Add to '+dispName(o),text:(addr||'This sender')+' comes without a person\'s name. Enter the name, or cancel and use Assign for a general address.',fields:[{key:'name',label:'Full name',required:true,value:u.sname||''}],ok:'Add person'});if(!w)return;name=w.name.trim()}
+    name=personFromDisplay(u.sname);
+    if(!name){const s=suggestPerson(addr,o,u);const w=await openDialog({title:'Add to '+dispName(o),text:(addr||'This sender')+' comes without a name. '+suggestText(s,o),fields:[{key:'name',label:'Full name',required:true,value:s.name||(String(u.sname||'').includes('@')?'':u.sname||'')}],ok:'Add person'});if(!w)return;name=w.name.trim()}
+    p=samePerson(o,name); // already there without this address: no second record
+    if(p)giveAddr(p,addr);
+  }
+  if(!p){
     p=newPerson();p.name=name;p.email=addr;p.orgId=o.id;p.firm=dispName(o);
     p.ptype=o.kind==='target'?'Target contact':(PTYPES.includes(o.category)?o.category:'');
     p.city=o.city||shortLoc(o).replace(/,.*$/,'')||'';

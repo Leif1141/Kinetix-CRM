@@ -14,7 +14,9 @@ let first='',last=0,ready=false;
 const stamp=async()=>{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});return r.ok?(r.headers.get('last-modified')||''):''};
 // The browser may start the page from files it kept from before the push (GitHub Pages allows ten minutes). Their stamps
 // tell which version is really running; asking the server alone took such an old page for the newest one (30.12.2026).
-export const outdated=(server,loaded)=>loaded.some(s=>s&&Date.parse(s)<Date.parse(server));
+// The servers of GitHub Pages stamp one and the same version up to some seconds apart: under a minute is no new version.
+const newer=(a,b)=>Date.parse(a)-Date.parse(b)>60e3;
+export const outdated=(server,loaded)=>loaded.some(s=>s&&newer(server,s));
 const ownFiles=()=>[...new Set(performance.getEntriesByType('resource').map(e=>e.name).filter(u=>u.startsWith(location.origin)&&/\.(js|css)(\?|$)/.test(u)))];
 async function loadedStamps(){
   if(!/\.github\.io$/.test(location.hostname))return [];
@@ -31,7 +33,7 @@ async function refresh(){
 export async function checkVersion(force){
   if(!force&&Date.now()-last<60e3)return ready;
   last=Date.now();
-  try{const s=await stamp();if(!s)return ready;newest=s;if(!first){first=s;if(outdated(s,await loadedStamps()))ready=true}else if(s!==first)ready=true}catch(e){}
+  try{const s=await stamp();if(!s)return ready;newest=s;if(!first){first=s;if(outdated(s,await loadedStamps()))ready=true}else if(newer(s,first))ready=true}catch(e){}
   if(ready&&!reloadedJustNow(newest))bar();
   return ready;
 }
