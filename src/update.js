@@ -14,6 +14,17 @@ function bar(){
 const EVERY=5*60e3;
 let first='',last=0,ready=false;
 const stamp=async()=>{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});return r.ok?(r.headers.get('last-modified')||''):''};
+// The browser may start the page from files it kept from before the push (GitHub Pages allows ten minutes). Their stamps
+// tell which version is really running; asking the server alone took such an old page for the newest one (30.12.2026).
+export const outdated=(server,loaded)=>loaded.some(s=>s&&Date.parse(s)<Date.parse(server));
+const ownFiles=()=>[...new Set(performance.getEntriesByType('resource').map(e=>e.name).filter(u=>u.startsWith(location.origin)&&/\.(js|css)(\?|$)/.test(u)))];
+async function loadedStamps(){
+  if(!/\.github\.io$/.test(location.hostname))return [];
+  return Promise.all([location.origin+location.pathname,...ownFiles()].map(u=>fetch(u,{cache:'force-cache'}).then(r=>r.ok?r.headers.get('last-modified')||'':'').catch(()=>'')));
+}
+// One automatic reload per version in three minutes, so a slow server copy cannot cause a reload loop.
+function reloadedJustNow(s){try{const [v,t]=JSON.parse(sessionStorage.kxReload||'[]');return v===s&&Date.now()-t<180e3}catch(e){return false}}
+let newest='';
 export function busy(doc=document){
   if(doc.querySelector('#kxDialog,#kxPhoto,#palette:not([hidden]),#p-record .rfe'))return true;
   const a=doc.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
@@ -21,16 +32,17 @@ export function busy(doc=document){
 }
 async function refresh(now){
   if(!now&&busy()){bar();return}
-  const own=performance.getEntriesByType('resource').map(e=>e.name).filter(u=>u.startsWith(location.origin)&&/\.(js|css)(\?|$)/.test(u));
-  await Promise.all([...new Set(own)].map(u=>fetch(u,{cache:'reload'}).catch(()=>{})));
-  if(now){location.reload();return}
+  if(!now&&reloadedJustNow(newest))return;
+  await Promise.all(ownFiles().map(u=>fetch(u,{cache:'reload'}).catch(()=>{})));
+  const go=()=>{try{sessionStorage.kxReload=JSON.stringify([newest,Date.now()])}catch(e){}location.reload()};
+  if(now){go();return}
   if(busy()){bar();return}
-  toast('New version, reloading');setTimeout(()=>{if(!busy())location.reload()},900);
+  toast('New version, reloading');setTimeout(()=>{if(busy())bar();else go()},900);
 }
 export async function checkVersion(force){
   if(!force&&Date.now()-last<60e3)return ready;
   last=Date.now();
-  try{const s=await stamp();if(!s)return ready;if(!first)first=s;else if(s!==first)ready=true}catch(e){}
+  try{const s=await stamp();if(!s)return ready;newest=s;if(!first){first=s;if(outdated(s,await loadedStamps()))ready=true}else if(s!==first)ready=true}catch(e){}
   if(ready)await refresh();
   return ready;
 }
