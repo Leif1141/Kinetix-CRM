@@ -82,6 +82,7 @@ const groupOf=n=>GROUPS.find(g=>g.re.test(n||''))||null;
 export function planContacts(st,mk,id){
   const orgs=[...(st.companies||[]),...(st.advisors||[])];
   const people=st.people||[];
+  const advIds=new Set((st.advisors||[]).filter(o=>!o.archived&&!o.mergedInto).map(o=>o.id));
   const byOrg=new Map();
   const addTo=(org,p)=>(byOrg.get(org)||byOrg.set(org,[]).get(org)).push(p);
   people.forEach(p=>{if(p.orgId)addTo(p.orgId,p)});
@@ -142,6 +143,12 @@ export function planContacts(st,mk,id){
           const movable=x=>!x.orgId&&(!linkedNow.has(x.id)||(links.get(x.id)||{}).why==='new organisation');
           const elsewhere=people.find(x=>movable(x)&&((email&&(x.email||'').toLowerCase()===email)||(normName(x.name||'')===nn&&tk.length>1)));
           if(elsewhere){p=elsewhere;link(p.id,o.id,'contact text');linkedNow.add(p.id);known.push(p);const r=review.findIndex(x=>x.id===p.id);if(r>=0)review.splice(r,1)}
+        }
+        // an adviser named as the contact of a target stays one person at the adviser's firm; the target
+        // shows the adviser through its channel, never a second record (Leif 31.12.2026)
+        if(!p&&o.kind==='target'){
+          const adv=people.find(x=>!x.archived&&!x.mergedInto&&x.orgId&&x.orgId!==o.id&&advIds.has(x.orgId)&&((email&&(x.email||'').toLowerCase()===email)||(normName(x.name||'')===nn&&tk.length>1)));
+          if(adv){review.push({kind:'person',id:adv.id,name:adv.name,org:orgName(o),issue:'adviser contact, not filed again under the target'});return}
         }
         if(!p){
           p=Object.assign(mk(),{id:id(),name:pt.name,title:pt.role,firm:orgName(o),orgId:o.id,email:email||'',

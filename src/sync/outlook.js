@@ -43,7 +43,11 @@ export function ensurePeople(msgs){
     const org=matchRecords('',e.a,true).find(r=>r.kind!=='person');if(!org)return;
     const disp=e.names.find(looksName)||'';
     let sig=null;for(const b of e.bodies){sig=(disp&&parseSignature(b,disp))||signatureByAddress(b,e.a);if(sig)break}
-    const name=(sig&&sig.name)||disp;
+    let name=(sig&&sig.name)||disp;
+    // a display name that carries the mail domain itself is a mailbox, not a person (Leif 31.12.2026)
+    const fl=s=>String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
+    const lab=fl((e.a.split('@')[1]||'').split('.').slice(-2,-1)[0]);
+    if(!sig&&lab&&name.split(/\s+/).some(t=>fl(t)===lab))name='';
     if(!name){S.addrNoPerson=S.addrNoPerson||{};S.addrNoPerson[akey(e.a)]={orgId:org.id,date:e.date};return}
     // the person may already exist at the firm under another address: map the new address to that record
     const nk=s=>String(s||'').toLowerCase().replace(/\b(dr|prof)\.?\s*/g,'').replace(/\s+/g,' ').trim();
