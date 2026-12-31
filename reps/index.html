@@ -1076,10 +1076,10 @@ function mathHTML(){
 }
 function memoryHTML(){
   const n = S.mem.n; let stage;
-  if (!mem) stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="word">${n} words</div><p class="note" style="margin-top:8px">Longest perfect list: ${S.mem.best || 0} &middot; ${S.mem.runs || 0} runs</p></div></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mstart">Start</button><div class="seg"><button data-act="mlen" data-d="-2">Shorter</button><button data-act="mlen" data-d="2">Longer</button></div></div>`;
+  if (!mem) stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="word">${n} words</div><p class="note" style="margin-top:8px">Longest perfect list: ${S.mem.best || 0} &middot; ${S.mem.runs || 0} runs</p></div></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mstart">Start</button><div class="seg"><button data-act="mlen" data-d="-2">Shorter</button><button data-act="mlen" data-d="2">Longer</button></div></div><p class="note" style="margin-top:8px">Three steps: place each word along your route, count backwards for 20 seconds, then ${typeof memSpeakHTML === "function" ? "type or say" : "type"} the list in order.</p>`;
   else if (mem.phase === "study") stage = `<div class="pacer"><div style="text-align:center"><div class="tag">Stop ${mem.i + 1} of ${mem.words.length}</div><div class="word">${esc(mem.words[mem.i])}</div></div><i class="prog" style="width:${100 * mem.i / mem.words.length}%"></i></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mnext">${mem.i + 1 < mem.words.length ? "Placed, next" : "Done, test me"}</button></div>`;
-  else if (mem.phase === "gap") stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="tag">Count backwards aloud in sevens</div><div class="word">${mem.from}</div></div><span class="cl" id="mClock">0:30</span></div>`;
-  else if (mem.phase === "recall") stage = `<div class="card stack"><label class="tag" for="mAns">Walk the route. One word per line, in order.</label><textarea id="mAns" autocorrect="off" autocapitalize="off" spellcheck="false" rows="${Math.min(16, mem.words.length + 1)}" autocomplete="off" spellcheck="false"></textarea><div><button class="btn go" data-act="mcheck">Check</button></div></div>`;
+  else if (mem.phase === "gap") stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="tag">Count backwards aloud in sevens</div><div class="word">${mem.from}</div><p class="note" style="margin-top:8px">Nothing is recorded here. The counting only clears your short-term memory before the recall.</p></div><span class="cl" id="mClock">0:30</span></div>`;
+  else if (mem.phase === "recall") stage = `<div class="card stack"><label class="tag" for="mAns">Walk the route and type the words, one per line, in order.</label><textarea id="mAns" autocorrect="off" autocapitalize="off" spellcheck="false" rows="${Math.min(16, mem.words.length + 1)}" autocomplete="off"></textarea>${typeof memSpeakHTML === "function" ? memSpeakHTML() : ""}<div><button class="btn go" data-act="mcheck">Check</button></div></div>`;
   else stage = `<div class="card stack">${rewardHTML(mem, "memory", "% in order")}${numsHTML([[mem.right + " / " + mem.words.length,"in the right place"],[mem.any,"recalled anywhere"],[(mem.secs / mem.words.length).toFixed(1) + "s","study time per word"],[S.mem.n,"words next time"]])}
       <table><tbody>${mem.words.map((w,i) => `<tr><td>${i+1}</td><td>${esc(w)}</td><td>${mem.ans[i] === w ? "&#10003;" : `<span class="warn">${esc(mem.ans[i] || "blank")}</span>`}</td></tr>`).join("")}</tbody></table>
       <p class="fix">${mem.right === mem.words.length ? "Clean run. The next list is two longer." : mem.right / mem.words.length < .6 ? "The misses are usually weak images, not weak memory. Make each one bigger, stranger and in motion, interacting with the place." : "Close. Revisit the stops you missed and exaggerate the image."}</p>
@@ -1241,6 +1241,59 @@ document.addEventListener("click", e => {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Sync.ref) syncNow(); });
 addEventListener("online", () => { if (Sync.ref) syncNow(); else if (Sync.on) syncLoad(); });
 if (Sync.on) syncLoad();
+/* ============ spoken recall (installed app only) ============ */
+/* The recording is transcribed on the device by a speech model in a worker (stt.js). Nothing is uploaded. */
+const Stt = { w:null, n:0, jobs:{}, onProg:null,
+  call(msg){ if (!this.w){ this.w = new Worker("stt.js", {type:"module"});
+      this.w.onmessage = e => { const d = e.data; if (d.type === "progress"){ if (this.onProg) this.onProg(d.pct); return; } const j = this.jobs[d.id]; if (!j) return; delete this.jobs[d.id]; d.ok ? j.res(d) : j.rej(new Error(d.error)); };
+      this.w.onerror = e => { e.preventDefault(); for (const k in this.jobs) this.jobs[k].rej(new Error("could not start")); this.jobs = {}; this.w = null; }; }
+    return new Promise((res, rej) => { const id = ++this.n; this.jobs[id] = {res, rej}; this.w.postMessage(Object.assign({id}, msg)); }); },
+  load(onProg){ this.onProg = onProg || null; return this.call({cmd:"load"}); },
+  async text(blob){ return (await this.call({cmd:"text", audio:await pcm16k(blob), lang:"en"})).text; } };
+async function pcm16k(blob){
+  const ctx = pcm16k.ctx || (pcm16k.ctx = new (window.AudioContext || window.webkitAudioContext)());
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 16000), 16000), src = off.createBufferSource();
+  src.buffer = buf; src.connect(off.destination); src.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+const edit = (a, b) => { const d = Array.from({length:a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[a.length][b.length]; };
+/* Keeps only the words of the list vocabulary, in the order spoken. Filler such as "then" or "um" is dropped. */
+function spokenWords(text, list){
+  const vocab = Array.isArray(WORDS) ? WORDS : String(WORDS).split(/\s+/), out = [];
+  const near = (t, pool) => pool.find(w => w === t) || pool.find(w => w + "s" === t || w + "es" === t) || (t.length >= 5 ? pool.find(w => Math.abs(w.length - t.length) <= 1 && edit(w, t) <= (t.length >= 7 ? 2 : 1)) : null);
+  for (const t of String(text).toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean)){ const w = near(t, list || []) || near(t, vocab); if (w && out[out.length - 1] !== w) out.push(w); }
+  return out;
+}
+const Spk = {state:"idle", mr:null, chunks:[], stream:null, pct:0, err:""};
+function memSpeakHTML(){
+  if (!window.MediaRecorder || !navigator.mediaDevices) return "";
+  const s = Spk.state, ready = localStorage.getItem("reps.stt");
+  return `<div class="row" id="spk">${s === "idle" ? `<button class="btn alt" data-act="spkgo">Say it instead</button><span class="note">${ready ? "Written down on this phone, nothing is uploaded." : "First use downloads a speech model of about 80 MB. Best on Wi-Fi."}</span>`
+    : s === "rec" ? `<button class="btn go" data-act="spkstop">Done speaking</button><span class="note">Listening. Say the words in order, clearly, with a short pause between them.</span>`
+    : s === "load" ? `<span class="note">Getting the speech model: ${Spk.pct}%. Keep the app open.</span>`
+    : s === "work" ? `<span class="note">Writing down what you said. This can take up to half a minute.</span>`
+    : `<button class="btn alt" data-act="spkgo">Try again</button><span class="note">${esc(Spk.err)}</span>`}</div>`;
+}
+function spkPaint(){ const el = $("#spk"); if (el) el.outerHTML = memSpeakHTML(); }
+async function spkGo(){
+  try { Spk.stream = await navigator.mediaDevices.getUserMedia({audio:true}); Spk.chunks = []; Spk.mr = new MediaRecorder(Spk.stream); }
+  catch(e){ Spk.state = "err"; Spk.err = "Microphone not available. Allow it for this app in the phone settings, or type the list."; return spkPaint(); }
+  Spk.mr.ondataavailable = ev => { if (ev.data.size) Spk.chunks.push(ev.data); }; Spk.mr.start(); Spk.state = "rec"; tone(660, .08); spkPaint();
+}
+async function spkStop(){
+  const mr = Spk.mr; if (!mr || Spk.state !== "rec") return; Spk.state = "work"; spkPaint();
+  await new Promise(r => { mr.onstop = r; mr.stop(); }); Spk.stream.getTracks().forEach(t => t.stop());
+  const blob = new Blob(Spk.chunks, {type:mr.mimeType || "audio/mp4"}), list = mem && mem.words;
+  try {
+    if (!localStorage.getItem("reps.stt")){ Spk.state = "load"; Spk.pct = 0; spkPaint(); await Stt.load(p => { Spk.pct = p; spkPaint(); }); localStorage.setItem("reps.stt", "1"); Spk.state = "work"; spkPaint(); }
+    const words = spokenWords(await Stt.text(blob), list); Spk.state = "idle"; spkPaint();
+    const a = $("#mAns"); if (a) a.value = words.join("\n");
+    toast(words.length ? words.length + " words heard. Correct any that are wrong, then press Check." : "No list words heard. Try again closer to the phone, or type.");
+  } catch(e){ Spk.state = "err"; Spk.err = localStorage.getItem("reps.stt") ? "Could not write that down. Try again or type the list." : "The speech model could not be downloaded. Check the connection and try again, or type the list."; spkPaint(); }
+}
+document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el) return; if (el.dataset.act === "spkgo") spkGo(); else if (el.dataset.act === "spkstop") spkStop(); });
+addEventListener("hashchange", () => { try { if (Spk.mr && Spk.mr.state !== "inactive") Spk.mr.stop(); } catch(e){} if (Spk.stream) Spk.stream.getTracks().forEach(t => t.stop()); Spk.state = "idle"; });
 
 document.addEventListener("keydown", e => { if (!mth || mth.done || e.metaKey || e.ctrlKey) return; const k = /^[0-9]$/.test(e.key) ? e.key : e.key === "." || e.key === "," ? "." : e.key === "Backspace" ? "back" : e.key === "Enter" ? "enter" : null; if (k){ e.preventDefault(); mathKey(k); } });
 let wakeL = null;
