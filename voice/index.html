@@ -431,7 +431,7 @@ function pitchOf(buf, rate) {
 // jitter (how much the length of each cycle varies, %), shimmer (how much its height varies, %)
 // and HNR (tone against noise, dB). Each cycle is found by sliding it along the next one until they match.
 function quality(x, rate, hz) {
-  const T = rate / hz, W = Math.round(T), lo = Math.floor(T * 0.85), hi = Math.ceil(T * 1.15), n = x.length;
+  const T = rate / hz, W = Math.round(T), lo = Math.floor(T * 0.92), hi = Math.ceil(T * 1.08), n = x.length;
   const per = [], amp = [], cor = [], c = new Float32Array(hi - lo + 1);
   let p = 0;
   for (let i = 1; i < W; i++) if (x[i] > x[p]) p = i;
@@ -451,11 +451,17 @@ function quality(x, rate, hz) {
     per.push(bl + off); amp.push(mx - mn); cor.push(best); p += bl;
   }
   if (per.length < 3) return null;
-  const local = a => { let d = 0; for (let i = 1; i < a.length; i++) d += Math.abs(a[i] - a[i - 1]); return d / (a.length - 1) / mean(a) * 100; };
-  const r = Math.min(0.9999, Math.max(0.01, mean(cor)));
-  return { jit: local(per), shim: local(amp), hnr: 10 * Math.log10(r / (1 - r)) };
+  if (Math.min(...cor) < 0.5) return null;   // the cycles did not line up: not a clean stretch
+  const diff = a => { let d = 0; for (let i = 1; i < a.length; i++) d += Math.abs(a[i] - a[i - 1]); return d / (a.length - 1); };
+  const r = Math.min(0.9999, mean(cor));
+  return { dT: diff(per), T: mean(per), dA: diff(amp), A: mean(amp), hnr: 10 * Math.log10(r / (1 - r)) };
 }
-const qSum = qs => qs.length < 10 ? {} : { jit: Math.round(median(qs.map(q => q.jit)) * 100) / 100, shim: Math.round(median(qs.map(q => q.shim)) * 10) / 10, hnr: Math.round(median(qs.map(q => q.hnr)) * 10) / 10 };
+// Pools the readings of one exercise: average cycle-to-cycle change over average size, as a percentage.
+const qSum = qs => qs.length < 5 ? {} : {
+  jit: Math.round(mean(qs.map(q => q.dT)) / mean(qs.map(q => q.T)) * 10000) / 100,
+  shim: Math.round(mean(qs.map(q => q.dA)) / mean(qs.map(q => q.A)) * 1000) / 10,
+  hnr: Math.round(median(qs.map(q => q.hnr)) * 10) / 10,
+};
 // Hesitation sounds ("um", "äh", a drawn-out vowel): a voiced stretch of at least 0.35 s in which pitch,
 // loudness and the shape of the sound all stay still. Normal syllables are shorter and keep moving.
 // Returns a function to call every frame; it answers true once per hesitation.
@@ -643,7 +649,7 @@ function sustain() {
           if (!on) { lead = m.voiced ? lead + dt : 0; if (lead > 0.25) { open(); dur = lead; lead = 0; } }
           else if (m.voiced) {
             gap = 0; dur += dt;
-            if (dur > 0.4) { hzs.push(m.hz); cls.push(m.clar); if (!ref && hzs.length > 8) ref = median(hzs); const q = quality(Mic.wave(), Mic.ctx.sampleRate, m.hz); if (q) qs.push(q); }
+            if (dur > 0.4) { hzs.push(m.hz); cls.push(m.clar); if (!ref && hzs.length > 8) ref = median(hzs); if (hzs.length % 3 === 0) { const q = quality(Mic.wave(), Mic.ctx.sampleRate, m.hz); if (q) qs.push(q); } }
             if (ref) $('#wb').style.left = Math.max(4, Math.min(96, 50 + 1200 * Math.log2(m.hz / ref) / 3)) + '%';
           } else { gap += dt; if (gap > 0.5) close(); else dur += dt; }
         } else if (on) dur += dt;
