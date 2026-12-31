@@ -132,6 +132,10 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
 td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 textarea { width: 100%; min-height: 130px; font: inherit; color: inherit; background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; }
 .passage { background: var(--bg); border-radius: 10px; padding: 12px; font-size: 17px; line-height: 1.6; }
+.tscript { text-align: left; line-height: 1.6; max-height: 32vh; overflow: auto; }
+.tscript mark { background: var(--accent-soft); color: var(--bad); font-weight: 700; border-radius: 4px; padding: 0 3px; }
+.jumps { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
+.jumps button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .passage mark { background: transparent; color: var(--bad); text-decoration: underline; text-decoration-thickness: 2px; font-weight: 600; }
 .pace { font-size: 21px; line-height: 1.7; background: var(--surface); border: 1.5px solid var(--line); }
 .pace span { color: var(--muted); border-radius: 5px; padding: 1px 2px; }
@@ -233,6 +237,7 @@ const FILL = {
   en: ['um', 'uh', 'erm', 'like', 'you know', 'i mean', 'basically', 'actually', 'sort of', 'kind of', 'literally', 'obviously'],
   de: ['äh', 'ähm', 'also', 'halt', 'eben', 'quasi', 'sozusagen', 'irgendwie', 'eigentlich', 'genau', 'na ja', 'im prinzip', 'im endeffekt'],
 };
+const UMS = ['um', 'uh', 'erm', 'äh', 'ähm'];
 const PLAN_DAYS = 56, MILES = [3, 7, 14, 30, 56, 100];
 // The daily session: five short games, about six minutes in total.
 const STEPS = [
@@ -531,12 +536,13 @@ function run(title, setup, mic = true) {
   });
 }
 // card() shows a still screen with one main button. Resolves true on the button, false on close.
-function card(html, label = 'Continue', center = true) {
+function card(html, label = 'Continue', center = true, bind = null) {
   return new Promise(resolve => {
     const host = $('#runHost');
     host.innerHTML = `<div class="run" role="dialog" aria-modal="true">${topBar()}<div class="body ${center ? 'mid' : ''}">${html}</div><div class="row"><button class="btn primary wide" id="cGo">${esc(label)}</button></div></div>`;
     const end = v => { host.innerHTML = ''; resolve(v); };
     $('#cGo').onclick = () => end(true); $('#rExit').onclick = () => end(false);
+    if (bind) bind(host);
   });
 }
 function howto(id) {
@@ -827,7 +833,7 @@ function timed(title, seconds, html, record) {
 function recorder(kind, lang) {
   if (!Mic.ok || !window.MediaRecorder) return null;
   let mr; const chunks = [], hzs = [], dbs = [], cls = [];
-  let sec = 0, talk = 0, pauses = 0, quiet = 0, e = -100, pk = -100, vl = -100, dir = 1, syl = 0, hes = 0; const um = hesitation();
+  let sec = 0, talk = 0, pauses = 0, quiet = 0, e = -100, pk = -100, vl = -100, dir = 1, syl = 0, hes = 0; const um = hesitation(), hesAt = [];
   try { mr = new MediaRecorder(Mic.stream); } catch (err) { return null; }
   mr.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
   mr.start();
@@ -835,7 +841,7 @@ function recorder(kind, lang) {
     get hes() { return hes; },
     feed(dt, m) {
       sec += dt;
-      if (um(dt, m)) hes++;
+      if (um(dt, m)) { hes++; hesAt.push(Math.max(0, Math.round((sec - 0.4) * 10) / 10)); }
       const loud = m.db > Mic.noise + 8;
       if (loud) { talk += dt; dbs.push(m.db); if (quiet > 0.6) pauses++; quiet = 0; if (m.voiced) { hzs.push(m.hz); cls.push(m.clar); } }
       else quiet += dt;
@@ -851,7 +857,7 @@ function recorder(kind, lang) {
           const mid = median(hzs);
           const clip = { id: Date.now(), date: today(), kind, lang, sec: Math.round(sec), hz: Math.round(mid), talk: Math.round(talk / sec * 100), pauses,
             pace: talk > 3 ? Math.round(syl / talk * 60) : null, vary: hzs.length > 20 ? Math.round(Math.sqrt(mean(hzs.map(h => semis(h, mid) ** 2))) * 10) / 10 : null,
-            clar: cls.length ? Math.round(mean(cls) * 100) : null, hes, hpm: Math.round(hes / sec * 600) / 10,
+            clar: cls.length ? Math.round(mean(cls) * 100) : null, hes, hesAt, hpm: Math.round(hes / sec * 600) / 10,
             rel: DB.base != null && dbs.length ? Math.round((mean(dbs) - DB.base) * 10) / 10 : null, blob: new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }) };
           try { await idb.put(clip); } catch (err) {}
           if (sec >= 30) { DB.hes.push({ d: today(), pm: clip.hpm }); save(); }
@@ -866,6 +872,25 @@ const TOPICS = {
   en: ['What your company does, for someone who has never heard of it', 'The best decision you made this year', 'A place you would send a friend to visit, and why', 'What you would change about your industry', 'Your plan for the next three months'],
   de: ['Was Ihre Firma macht, für jemanden, der sie nicht kennt', 'Die beste Entscheidung dieses Jahres', 'Ein Ort, den Sie einem Freund empfehlen, und warum', 'Was Sie an Ihrer Branche ändern würden', 'Ihr Plan für die nächsten drei Monate'],
 };
+// Listen-back block for a recording: player, a jump button per hesitation sound heard, transcript with fillers marked.
+function markFillers(text, lang) {
+  const alt = FILL[lang].slice().sort((a, b) => b.length - a.length).join('|');
+  return esc(text).replace(new RegExp(`(^|[^\\p{L}])(${alt})(?=$|[^\\p{L}])`, 'giu'), '$1<mark>$2</mark>');
+}
+function review(c) {
+  const at = c.hesAt || [];
+  return `<audio controls preload="metadata" data-clip="${c.id}" style="width:100%"></audio>
+    ${at.length ? `<div class="jumps" data-jumps="${c.id}">${at.map(t => `<button class="btn" data-at="${t}">${clock(t)}</button>`).join('')}</div><p class="small muted">Tap a time to hear what was counted as a hesitation sound.</p>` : ''}
+    ${c.text ? `<p class="tscript">${markFillers(c.text, c.lang)}</p>` : ''}`;
+}
+function bindReview(root, clips) {
+  for (const a of root.querySelectorAll('audio[data-clip]')) { const c = clips.find(x => x.id === +a.dataset.clip); if (c && c.blob) a.src = URL.createObjectURL(c.blob); }
+  for (const j of root.querySelectorAll('[data-jumps]')) j.onclick = e => {
+    const b = e.target.closest('[data-at]'), a = root.querySelector(`audio[data-clip="${j.dataset.jumps}"]`); if (!b || !a) return;
+    try { a.currentTime = Math.max(0, +b.dataset.at - 1); } catch (err) {}
+    a.play().catch(() => {});
+  };
+}
 // Counts the filler words in a text.
 function fillers(text, lang) {
   const ws = words(text), hay = ' ' + ws.join(' ') + ' ';
@@ -924,10 +949,12 @@ function noFiller() {
       const text = ear ? ear.stop() : '';
       const clip = await r.stop(true);
       if (!clip || tt < SEC * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
+      if (text) { clip.text = text; try { await idb.put(clip); } catch (err) {} }
       const f = fillers(text, lang), tx = f.words >= 20 ? { ...f, wpm: Math.round(f.words / tt * 60) } : null;
       if (tx) { DB.fill.push({ d: today(), lang, n: tx.n, per: tx.per, wpm: tx.wpm, top: tx.found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save(); }
-      const score = tx ? Math.max(tx.n, clip.hes) / tt * 60 : clip.hpm;
-      ui.end({ hes: clip.hes, pm: clip.hpm, tx, stars: score <= 1 ? 3 : score <= 4 ? 2 : 1 });
+      const ums = tx ? tx.found.filter(x => UMS.includes(x[0])).reduce((a, x) => a + x[1], 0) : 0;
+      const total = tx ? tx.n - ums + Math.max(ums, clip.hes) : clip.hes, score = total / tt * 60;
+      ui.end({ hes: clip.hes, pm: clip.hpm, tx, ums, total, clip, stars: score <= 1 ? 3 : score <= 4 ? 2 : 1 });
     };
     $('#go').onclick = e => {
       rec = recorder('free', lang);
@@ -951,12 +978,12 @@ function weeklyClip() {
     ui.body.className = 'body mid';
     ui.body.innerHTML = `<div class="clock num" id="c">${clock(SEC)}</div><p class="cue">Talk for one minute: your week, or your introduction. Same distance from the phone each time.</p>${micNote(ui.mic)}`;
     ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start recording</button>';
-    let rec = null, t = -1;
-    const fin = async () => { const r = rec; rec = null; t = -1; const clip = await r.stop(true); ui.end(clip || (toast('Too short, not saved'), null)); };
+    let rec = null, t = -1, ear = null;
+    const fin = async () => { const r = rec; rec = null; t = -1; const text = ear ? ear.stop() : ''; const clip = await r.stop(true); if (clip && text) { clip.text = text; try { await idb.put(clip); } catch (err) {} } ui.end(clip || (toast('Too short, not saved'), null)); };
     $('#go').onclick = e => {
       rec = recorder('weekly', langFor());
       if (!rec) { toast('Recording needs the microphone'); return; }
-      t = 0; e.currentTarget.textContent = 'Stop and save'; e.currentTarget.onclick = fin;
+      t = 0; e.currentTarget.textContent = 'Stop and save'; e.currentTarget.onclick = fin; ear = listen(langFor());
     };
     return { tick(dt, m) { if (t < 0 || !rec) return; t += dt; rec.feed(dt, m); $('#c').textContent = clock(SEC - t); if (t >= SEC) { beep(); fin(); } } };
   });
@@ -1087,9 +1114,13 @@ function vExtras() {
     if (r) { DB.xp += 5; if (b.dataset.x === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
     if (r && r.hes != null) {
       chime();
-      await card(r.tx
-        ? `${stars(r.stars, true)}<h1>${r.tx.n} filler word${r.tx.n === 1 ? '' : 's'}</h1><h3>No-filler minute</h3><p>${r.tx.found.length ? r.tx.found.map(x => `${esc(x[0])}: ${x[1]}`).join(' &middot; ') : 'None in the transcript.'}</p><p class="muted num">${r.tx.words} words &middot; ${r.tx.wpm} words per minute &middot; ${r.hes} hesitation sound${r.hes === 1 ? '' : 's'} heard</p>`
-        : `${stars(r.stars, true)}<h1>${r.hes} hesitation sound${r.hes === 1 ? '' : 's'}</h1><h3>No-filler minute</h3><p class="muted">${r.pm} per minute. Counted by sound, so treat it as an estimate.</p>${(DB.sr || 0) >= 2 ? '<p class="small muted">Live transcript is not available in this app window. Open the app in Safari to get word counts, or switch it back on under Guide.</p>' : ''}`);
+      const wordsOnly = r.tx ? r.tx.found.filter(x => !UMS.includes(x[0])) : [], heard = Math.max(r.ums, r.hes);
+      const parts = [heard ? `um / äh: ${heard}` : '', ...wordsOnly.map(x => `${esc(x[0])}: ${x[1]}`)].filter(Boolean);
+      await card(`${stars(r.stars, true)}<h1>${r.total} filler${r.total === 1 ? '' : 's'}</h1><h3>No-filler minute</h3>
+        <p>${parts.length ? parts.join(' &middot; ') : 'None found.'}</p>
+        ${r.tx ? `<p class="muted num">${r.tx.words} words &middot; ${r.tx.wpm} words per minute</p>` : ''}
+        <p class="small muted">${r.tx ? 'The iPhone transcript usually leaves out "um" and "äh", so those are counted by sound. Words such as "like" come from the transcript.' : 'Counted by sound only, so treat it as an estimate.'}${!r.tx && (DB.sr || 0) >= 2 ? ' Live transcript is not available in this app window; it can be switched back on under Guide.' : ''}</p>
+        ${review(r.clip)}<p class="small muted">Kept under Weekly, Recordings.</p>`, 'Continue', false, host => bindReview(host, [r.clip]));
     }
     show();
   });
@@ -1120,8 +1151,8 @@ async function vWeekly() {
       <button class="btn primary wide" id="fcnt">Count fillers</button><div id="fres"></div>
       ${fills.length ? `<table><tr><th>Date</th><th class="r">Per 100 words</th><th>Most used</th></tr>${fills.map(x => `<tr><td>${niceDate(x.d)}</td><td class="r">${x.per}</td><td>${esc(x.top.join(', '))}</td></tr>`).join('')}</table>` : ''}</div>
     <div class="card"><h2>Recordings</h2>${clips.length ? '' : '<p class="muted">Nothing recorded yet. Weekly recordings and "Speak freely" are kept here, on this phone only.</p>'}
-      <div id="clips">${clips.map(c => `<div class="rec"><div class="row between"><b>${niceDate(c.date)} &middot; ${c.kind === 'weekly' ? 'Weekly' : 'Speak freely'}</b><button class="btn" data-del="${c.id}" style="min-height:36px;padding:6px 10px">Delete</button></div>
-        <audio controls preload="none" data-clip="${c.id}"></audio><span class="small muted num">${stat(c)}</span></div>`).join('')}</div></div>`;
+      <div id="clips">${clips.map(c => `<div class="rec"><div class="row between"><b>${niceDate(c.date)} &middot; ${c.kind === 'weekly' ? 'Weekly' : c.text != null || c.hesAt ? 'Talk' : 'Speak freely'}</b><button class="btn" data-del="${c.id}" style="min-height:36px;padding:6px 10px">Delete</button></div>
+        ${review(c)}<span class="small muted num">${stat(c)}</span></div>`).join('')}</div></div>`;
   $('#rec').onclick = async () => { const c = await weeklyClip(); Mic.off(); if (c) toast('Saved'); show(); };
   bindLang(l => { wkLang = l; show(); });
   $('#cnt').onclick = () => {
@@ -1139,7 +1170,7 @@ async function vWeekly() {
     DB.fill.push({ d: today(), lang, n, per, top: found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save();
     $('#fres').innerHTML = `<p><b>${n} filler word${n === 1 ? '' : 's'} in ${ws.length} words</b>, ${per} per 100.</p>${found.length ? `<p>${found.map(x => `${esc(x[0])}: ${x[1]}`).join(' &middot; ')}</p><p class="small muted">Some of these words also have a proper use, so read the list as candidates.</p>` : ''}`;
   };
-  for (const a of view.querySelectorAll('audio')) { const c = clips.find(x => x.id === +a.dataset.clip); if (c && c.blob) a.src = URL.createObjectURL(c.blob); }
+  bindReview(view, clips);
   $('#clips').onclick = async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
     if (b.dataset.armed) { await idb.del(+b.dataset.del); show(); }
