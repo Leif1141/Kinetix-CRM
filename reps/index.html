@@ -18,18 +18,18 @@
   /* Layout idea: a training log that plays like a game. Chalk ground, chunky pressable buttons, one colour per skill, a score ring as the hero of every result. */
   --ground:#F1F3EE; --card:#FFFFFF; --ink:#14181B; --mute:#5C666B; --line:#D6DAD3; --shade:#C4C9C0;
   --on:#0A7468; --on-soft:#DDEFEA; --mark:#FFD94D; --off:#B3372B; --xp:#E8A100;
-  --eyes:#0A7468; --posture:#2456C8; --hands:#D2570F; --loose:#7A45C2; --memory:#C2327A;
+  --eyes:#0A7468; --posture:#2456C8; --hands:#D2570F; --loose:#7A45C2; --memory:#C2327A; --math:#8F6400;
   --display:"Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
   --body:"Onest", "Helvetica Neue", Arial, sans-serif;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --ground:#0F1213; --card:#181C1E; --ink:#ECEFEA; --mute:#98A3A6; --line:#2B3235; --shade:#050607;
   --on:#45C9B6; --on-soft:#12302C; --off:#FF8274; --xp:#FFC83D;
-  --eyes:#45C9B6; --posture:#7FA6FF; --hands:#FF9A5C; --loose:#B994F5; --memory:#F47DB6; color-scheme:dark; } }
+  --eyes:#45C9B6; --posture:#7FA6FF; --hands:#FF9A5C; --loose:#B994F5; --memory:#F47DB6; --math:#F2C14E; color-scheme:dark; } }
 :root[data-theme="dark"]{
   --ground:#0F1213; --card:#181C1E; --ink:#ECEFEA; --mute:#98A3A6; --line:#2B3235; --shade:#050607;
   --on:#45C9B6; --on-soft:#12302C; --off:#FF8274; --xp:#FFC83D;
-  --eyes:#45C9B6; --posture:#7FA6FF; --hands:#FF9A5C; --loose:#B994F5; --memory:#F47DB6; color-scheme:dark; }
+  --eyes:#45C9B6; --posture:#7FA6FF; --hands:#FF9A5C; --loose:#B994F5; --memory:#F47DB6; --math:#F2C14E; color-scheme:dark; }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -166,6 +166,13 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
 .pacer .cl{position:absolute;bottom:14px;right:16px;font-family:var(--display);font-size:26px;font-variant-numeric:tabular-nums;color:var(--mute)}
 .pacer .prog{background:var(--mc,var(--on))}
 .word{font-family:var(--display);font-weight:800;font-size:clamp(48px,9vw,96px);text-transform:uppercase;line-height:1}
+.mth{place-items:stretch}.mq{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:18px 18px 40px;min-height:0;overflow:auto}
+.mqt{font-size:clamp(21px,5.2vw,32px);font-weight:700;line-height:1.25}
+.ma{font-family:var(--display);font-weight:800;font-size:clamp(44px,12vw,72px);line-height:1;color:var(--math);font-variant-numeric:tabular-nums}.ma small{font-size:.4em;margin-left:8px;color:var(--mute)}
+.mfb p{margin:6px 0 0}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:520px;width:100%;margin:10px auto 0}
+.kp button{font-family:var(--display);font-size:28px;font-weight:700;padding:11px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.kp button:active{background:var(--line)}.kp .ok{grid-column:span 2;background:var(--ink);color:var(--ground);border-color:var(--ink)}.kp .alt{font-size:18px;color:var(--mute)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
@@ -184,7 +191,7 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
 .week .z i{background:var(--posture);border-color:var(--posture);color:#fff}
 .week .t i{border-color:var(--ink)}
 .chip.ice{border-color:var(--posture);color:var(--posture)}
-@media (max-width:820px){.two{grid-template-columns:1fr}nav{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);gap:0;padding-bottom:max(14px,env(safe-area-inset-bottom))}nav a{padding:10px 0 6px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700;border-radius:0;letter-spacing:-.01em}nav svg{display:block}nav a[aria-current="page"]{background:transparent;color:var(--eyes,var(--ink));box-shadow:inset 0 3px 0 currentColor}.wrap{padding-bottom:140px}#toast{bottom:100px}.chips .chip:last-child{display:none}.hero{grid-template-columns:1fr;gap:14px}.node{grid-template-columns:52px 1fr;}.node .dot{width:52px;height:52px;font-size:24px}.node .r{grid-column:2;text-align:left}}
+@media (max-width:820px){.two{grid-template-columns:1fr}nav{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(8,1fr);gap:0;padding-bottom:max(14px,env(safe-area-inset-bottom))}nav a{padding:10px 0 6px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;border-radius:0;letter-spacing:-.02em}nav svg{display:block}nav a[aria-current="page"]{background:transparent;color:var(--eyes,var(--ink));box-shadow:inset 0 3px 0 currentColor}.wrap{padding-bottom:140px}#toast{bottom:100px}.chips .chip:last-child{display:none}.hero{grid-template-columns:1fr;gap:14px}.node{grid-template-columns:52px 1fr;}.node .dot{width:52px;height:52px;font-size:24px}.node .r{grid-column:2;text-align:left}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -193,7 +200,7 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
   <header>
     <a class="brand" href="#today">Daily reps</a>
     <div class="chips" id="chips"></div>
-    <nav id="nav"><a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a><a href="#eyes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Eyes</span></a><a href="#posture"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"/><path d="M12 7v8M7.5 10h9M12 15l-3 6M12 15l3 6"/></svg><span>Posture</span></a><a href="#hands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v8c0 4-2.5 7-6.5 7S5 18.5 4.5 15l-1-3.5a1.4 1.4 0 012.6-1L8 13"/></svg><span>Hands</span></a><a href="#loose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9c3-4 5-4 8 0s5 4 8 0 3-2 4-1M2 16c3-4 5-4 8 0s5 4 8 0 3-2 4-1"/></svg><span>Loose</span></a><a href="#memory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6M9 10h.01M15 10h.01"/></svg><span>Memory</span></a><a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V11M12 21V4M19 21v-7"/></svg><span>Progress</span></a></nav>
+    <nav id="nav"><a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a><a href="#eyes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Eyes</span></a><a href="#posture"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"/><path d="M12 7v8M7.5 10h9M12 15l-3 6M12 15l3 6"/></svg><span>Posture</span></a><a href="#hands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v8c0 4-2.5 7-6.5 7S5 18.5 4.5 15l-1-3.5a1.4 1.4 0 012.6-1L8 13"/></svg><span>Hands</span></a><a href="#loose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9c3-4 5-4 8 0s5 4 8 0 3-2 4-1M2 16c3-4 5-4 8 0s5 4 8 0 3-2 4-1"/></svg><span>Loose</span></a><a href="#memory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6M9 10h.01M15 10h.01"/></svg><span>Memory</span></a><a href="#math"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg><span>Math</span></a><a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V11M12 21V4M19 21v-7"/></svg><span>Stats</span></a></nav>
   </header>
   <main id="main"></main>
 </div>
@@ -265,13 +272,14 @@ function firstDay(){ const k = Object.keys(S.days).sort()[0]; return k || today(
 const week = () => Math.min(8, Math.floor((new Date(today()) - new Date(firstDay())) / 6048e5) + 1);
 
 /* ============ game layer: xp, levels, stars, badges ============ */
-const MODK = ["eyes","posture","hands","loose","memory"];
+const MODK = ["eyes","posture","hands","loose","memory","math"];
 const MOD = {
   eyes:{t:"Hold the lens", sub:"45 seconds of talking with your eyes up", unit:"% on the lens"},
   posture:{t:"Posture", sub:"Two minutes of the routine that changes how you sit", unit:"% tall"},
   hands:{t:"Talk with your hands", sub:"45 seconds, one prompt, hands in the frame", unit:"gesture score"},
   loose:{t:"Let go", sub:"One minute of exhale-led breathing", unit:"done"},
-  memory:{t:"Memory palace", sub:"One list along a route you know", unit:"% in order"}
+  memory:{t:"Memory palace", sub:"One list along a route you know", unit:"% in order"},
+  math:{t:"Deal math", sub:"60 seconds of multiples, margins and returns in your head", unit:"score"}
 };
 function doneOn(d, m){ const x = d && d[m]; if (!x) return false; return !!(x.done || (m === "eyes" && x.pct != null) || (m === "posture" && (x.routine || x.pct != null)) || (m === "hands" && x.spm != null) || (m === "loose" && (x.breath || x.pmr || x.face != null)) || (m === "memory" && x.score != null)); }
 const doneToday = m => doneOn(S.days[today()], m);
@@ -282,7 +290,7 @@ const hist = k => (S.hist && S.hist[k]) || [];
 const bestOf = k => hist(k).reduce((a,x) => Math.max(a, x.s), 0);
 const BADGES = [
   ["first","First rep","Finish any drill", () => S.xp > 0],
-  ["full","Full house","All five in one day", () => Object.values(S.days).some(d => MODK.every(m => doneOn(d, m)))],
+  ["full","Full house","All six in one day", () => Object.values(S.days).some(d => MODK.every(m => doneOn(d, m)))],
   ["s3","Three in a row","3 day streak", () => Math.max(S.bestStreak||0, streak()) >= 3],
   ["s7","One week","7 day streak", () => Math.max(S.bestStreak||0, streak()) >= 7],
   ["s30","The habit","30 day streak", () => Math.max(S.bestStreak||0, streak()) >= 30],
@@ -301,6 +309,8 @@ const BADGES = [
   ["wild25","25 real reps","Log 25 real-world eye contact reps", () => S.ladder.length >= 25],
   ["m12","Twelve stops","12 words in perfect order", () => (S.mem.best || 0) >= 12],
   ["m20","Twenty stops","20 words in perfect order", () => (S.mem.best || 0) >= 20],
+  ["mq90","Quick figures","A deal math sprint at 90 or better", () => hist("math").some(x => x.s >= 90)],
+  ["mq4","Numbers person","Reach deal math level 4", () => ((S.math || {}).lv || 1) >= 4],
   ["lv5","Level 5","Reach level 5", () => level(S.xp).n >= 5]
 ];
 const badgeIds = () => BADGES.filter(b => { try { return b[3](); } catch(e){ return false; } }).map(b => b[0]);
@@ -734,8 +744,8 @@ function startBreath(kind, secs){
 
 /* ============ shared view parts ============ */
 let view = "today", mem = null;
-const VIEWS = ["today","eyes","posture","hands","loose","memory","progress"];
-function route(){ const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : "today"; stopAll(); result = null; mem = null; render(); scrollTo({top:0}); }
+const VIEWS = ["today","eyes","posture","hands","loose","memory","math","progress"];
+function route(){ const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : "today"; stopAll(); result = null; mem = null; mth = null; render(); scrollTo({top:0}); }
 function stopAll(){ RUN++; Cam.starting = false; document.body.classList.remove("focus"); sess = null; recStop(true); camStop(); if (runner){ clearInterval(runner.h); runner = null; } }
 addEventListener("hashchange", route);
 const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F26B1D" d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2 .8-3.3 1.8-4.4.3 1.6 1 2.4 1.9 2.4C11 8 10.500 5 12 2z"/></svg>`;
@@ -744,7 +754,7 @@ function render(){
   const lv = level(S.xp);
   $("#chips").innerHTML = `${S.freezes ? `<span class="chip ice" title="A freeze covers one missed day">${S.freezes} freeze${S.freezes > 1 ? "s" : ""}</span>` : ""}<span class="chip" title="Day streak">${FLAME}${streak()}</span><span class="chip" title="${lv.into} of ${lv.need} XP to level ${lv.n + 1}">Lv ${lv.n}<span class="bar"><i style="width:${100 * lv.into / lv.need}%"></i></span>${S.xp} XP</span><button class="chip" data-act="sound" aria-pressed="${!!S.sound}" title="Sound on or off">${S.sound ? "Sound on" : "Sound off"}</button>`;
   document.documentElement.style.setProperty("--mc", MOD[view] ? `var(--${view})` : "var(--on)");
-  $("#main").innerHTML = ({today:todayHTML, eyes:eyesHTML, posture:postureHTML, hands:handsHTML, loose:looseHTML, memory:memoryHTML, progress:progressHTML})[view]();
+  $("#main").innerHTML = ({today:todayHTML, eyes:eyesHTML, posture:postureHTML, hands:handsHTML, loose:looseHTML, memory:memoryHTML, math:mathHTML, progress:progressHTML})[view]();
   const rp = $("#replay"); if (rp && replay){ rp.src = replay.url; $("#replayBox").hidden = false; }
 }
 const ring = (pct, big, small, cls) => `<div class="ringbox ${cls || ""}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="${326.7 * (1 - clamp(pct, 0, 100) / 100)}"/></svg><div class="mid"><div><b>${big}</b>${small ? `<span>${small}</span>` : ""}</div></div></div>`;
@@ -789,12 +799,12 @@ function nextHTML(mod, again){
 /* ============ today ============ */
 function todayHTML(){
   const d = S.days[today()] || {}, wk = week(), rung = LADDER[S.rung - 1], done = MODK.filter(doneToday).length, nx = MODK.find(m => !doneToday(m)), lv = level(S.xp);
-  const info = {eyes:() => d.eyes && d.eyes.top != null ? d.eyes.top : d.eyes && d.eyes.pct, posture:() => d.posture && d.posture.top, hands:() => d.hands && d.hands.top, loose:() => null, memory:() => d.memory && d.memory.top};
+  const info = {eyes:() => d.eyes && d.eyes.top != null ? d.eyes.top : d.eyes && d.eyes.pct, posture:() => d.posture && d.posture.top, hands:() => d.hands && d.hands.top, loose:() => null, memory:() => d.memory && d.memory.top, math:() => d.math && d.math.top};
   const dates = [...Array(56)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - 55 + i); return dstr(x); });
   const wkSec = dates.slice(-7).reduce((a,k) => a + ((S.days[k] || {}).sec || 0), 0), got = badgeIds();
-  return `<section class="hero">${ring(100 * done / 5, done + "/5", "today")}
-    <div><div class="tag">Week ${wk} of 8 &middot; level ${lv.n} &middot; ${lv.need - lv.into} XP to level ${lv.n + 1}</div><h1>${done === 5 ? "Done for today." : done ? "Keep going." : "Five reps. Seven minutes."}</h1>
-    <p class="lede" style="margin:8px 0 14px">${done === 5 ? "All five logged. Take one of them into a real conversation: the mission below." : "Each of these is a motor habit. Habits change through short daily practice with feedback, so every drill here gives you a number to beat."}</p>
+  return `<section class="hero">${ring(100 * done / MODK.length, done + "/" + MODK.length, "today")}
+    <div><div class="tag">Week ${wk} of 8 &middot; level ${lv.n} &middot; ${lv.need - lv.into} XP to level ${lv.n + 1}</div><h1>${done === MODK.length ? "Done for today." : done ? "Keep going." : "Six reps. Eight minutes."}</h1>
+    <p class="lede" style="margin:8px 0 14px">${done === MODK.length ? "All six logged. Take one of them into a real conversation: the mission below." : "Each of these is a motor habit. Habits change through short daily practice with feedback, so every drill here gives you a number to beat."}</p>
     ${nx ? `<a class="btn go" style="--mc:var(--${nx})" href="#${nx}">${done ? "Continue" : "Start"}: ${esc(MOD[nx].t)}</a>` : `<a class="btn alt" href="#progress">See your progress</a>`}
     <div class="week">${[...Array(7)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) + i); const k = dstr(x); return `<div class="${isPart(k) ? "f" : S.frozen[k] ? "z" : ""} ${k === today() ? "t" : ""}"><i>${S.frozen[k] && !isPart(k) ? "&#10052;" : "&#10003;"}</i>${"MTWTFSS"[i]}</div>`; }).join("")}</div></div></section>
   <div class="path">${MODK.map((m,i) => { const sc = info[m](), dn = doneToday(m); return `<a class="node ${dn ? "done" : ""} ${m === nx ? "next" : ""}" style="--mc:var(--${m})" href="#${m}"><span class="dot">${dn ? "&#10003;" : i + 1}</span><span><b>${esc(MOD[m].t)}</b><span class="sub">${esc(MOD[m].sub)}</span></span>
@@ -926,6 +936,144 @@ function looseHTML(){
   </div></div>`;
 }
 
+/* ============ deal math ============ */
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pk = a => a[Math.floor(Math.random() * a.length)];
+const nf = (v, d) => { const s = (+v).toFixed(d == null ? 2 : d); return s.includes(".") ? s.replace(/\.?0+$/, "") : s; };
+const divHow = (n, d) => { const f = Math.floor(n / d + 1e-9); const r = n - f * d; return `Ask what times ${nf(d)} gives ${nf(n)}. ${f} x ${nf(d)} = ${nf(f * d)}` + (r < 1e-9 ? ", exactly." : `, ${nf(r)} left over, about ${nf(r / d, 1)} of one more.`); };
+const pctHow = (part, whole, a) => `10% of ${nf(whole)} = ${nf(whole / 10)}, 1% = ${nf(whole / 100)}. Count how many of each fit into ${nf(part)}: about ${nf(a, 1)}%.`;
+/* [minimum level, generator]. Each returns {cat, q, a, u, tol, how}; an answer within 3% (or tol) counts. */
+const MATHQ = [
+ [1, L => { const e = L < 3 ? pk([2,3,4,5,6,8]) : ri(12,95) / 10, m = L < 2 ? pk([5,6,7,8,10]) : pk([4.5,5.5,6.5,7.5,8.5,9.5,6,7,8]), w = Math.floor(m);
+   return {cat:"multiples", q:`EBITDA €${nf(e)}m at ${nf(m)}x. Enterprise value?`, a:e * m, u:"€m", how:`${w} x ${nf(e)} = ${nf(w * e)}${m > w ? `, plus half of ${nf(e)} = ${nf(e / 2)}` : ""}. Answer ${nf(e * m, 1)}.`}; }],
+ [2, L => { const e = L < 3 ? pk([2,4,5,8,10]) : ri(15,90) / 10, m = L < 3 ? pk([5,6,7,8]) : ri(45,110) / 10, ev = L < 3 ? e * m : Math.round(e * m);
+   return {cat:"multiples", q:`EV €${nf(ev)}m, EBITDA €${nf(e)}m. Multiple?`, a:ev / e, u:"x", tol:.15, how:divHow(ev, e) + ` About ${nf(ev / e, 1)}x.`}; }],
+ [1, L => { const rev = L < 3 ? pk([20,40,50,80]) : ri(18,95), mg = L < 3 ? pk([10,15,20,25]) : ri(6,28), eb = L < 3 ? rev * mg / 100 : Math.round(rev * mg / 10) / 10;
+   return {cat:"margins", q:`Revenue €${rev}m, EBITDA €${nf(eb)}m. Margin?`, a:100 * eb / rev, u:"%", tol:.5, how:pctHow(eb, rev, 100 * eb / rev)}; }],
+ [1, L => { const rev = L < 3 ? pk([20,40,50,80]) : ri(18,95), mg = L < 3 ? pk([10,15,20,25]) : pk([7.5,12.5,17.5,11,13,16,18,22]);
+   return {cat:"margins", q:`Revenue €${rev}m at ${nf(mg)}% EBITDA margin. EBITDA?`, a:rev * mg / 100, u:"€m", how:`10% of ${rev} = ${nf(rev / 10)}, 5% = ${nf(rev / 20)}, 1% = ${nf(rev / 100)}. Build ${nf(mg)}% from those: ${nf(rev * mg / 100)}.`}; }],
+ [1, L => { const ev = ri(20,90), debt = ri(5,18), cash = ri(1,4);
+   return {cat:"the bridge", q:`EV €${ev}m, debt €${debt}m, cash €${cash}m. Equity value?`, a:ev - debt + cash, u:"€m", how:`Net debt = ${debt} - ${cash} = ${debt - cash}. Equity = EV - net debt = ${ev - debt + cash}.`}; }],
+ [2, L => { const e = L < 3 ? pk([2,4,5,8]) : ri(20,90) / 10, x = L < 3 ? pk([2,3,4,5]) : ri(20,60) / 10, nd = L < 3 ? e * x : Math.round(e * x);
+   return {cat:"leverage", q:`Net debt €${nf(nd)}m, EBITDA €${nf(e)}m. Leverage?`, a:nd / e, u:"x", tol:.15, how:divHow(nd, e) + ` About ${nf(nd / e, 1)}x.`}; }],
+ [2, L => { const base = L < 3 ? pk([20,40,50,80]) : ri(15,90), g = L < 3 ? pk([5,10,20,25]) : ri(4,35), nw = Math.round(base * (1 + g / 100) * 10) / 10, a = 100 * (nw - base) / base;
+   return {cat:"growth", q:`Revenue went from €${base}m to €${nf(nw)}m. Growth?`, a, u:"%", tol:.5, how:`The change is ${nf(nw - base)}. ` + pctHow(nw - base, base, a)}; }],
+ [3, L => { if (Math.random() < .5){ const n = pk([3,4,5,6,8,10]), a = 100 * (2 ** (1 / n) - 1); return {cat:"returns", q:`Revenue doubles in ${n} years. Growth per year?`, a, u:"%", tol:1, how:`Rule of 72: 72 / ${n} = ${nf(72 / n, 1)}%. The exact figure is ${nf(a, 1)}%.`}; }
+   const r = pk([6,8,9,10,12,15,18]), a = Math.log(2) / Math.log(1 + r / 100); return {cat:"returns", q:`Growing ${r}% a year. Years to double?`, a, u:"years", tol:.5, how:`Rule of 72: 72 / ${r} = ${nf(72 / r, 1)} years.`}; }],
+ [3, L => { if (L >= 4 && Math.random() < .35){ const r = pk([15,20,25]), n = pk([3,4,5]), a = (1 + r / 100) ** n, st = []; for (let i = 1; i <= n; i++) st.push(nf((1 + r / 100) ** i, 2)); return {cat:"returns", q:`${r}% IRR held for ${n} years. Money multiple?`, a, u:"x", tol:.15, how:`Compound step by step: ${st.join(", ")}. About ${nf(a, 1)}x.`}; }
+   const m = L < 4 ? pk([2,3]) : pk([2,2.5,3,4]), n = pk([3,4,5]), a = 100 * (m ** (1 / n) - 1);
+   return {cat:"returns", q:`${nf(m)}x money in ${n} years. IRR?`, a, u:"%", tol:2, how:(m === 2 ? `2x is a doubling: 72 / ${n} = ${nf(72 / n, 0)}%. ` : "") + `Know the grid for 3, 4 and 5 years: 2x = 26, 19, 15%. 3x = 44, 32, 25%. Here: ${nf(a, 0)}%.`}; }],
+ [3, L => { const rev = pk([20,30,40,50,60]), mg = pk([8,10,12,15]), p = pk([1,2,3,5]), a = rev * mg / 100 + rev * p / 100;
+   return {cat:"pricing", q:`Revenue €${rev}m, ${mg}% EBITDA margin. Prices up ${p}%, volume and costs unchanged. New EBITDA?`, a, u:"€m", how:`A price rise with no extra cost falls straight to profit: ${p}% of ${rev} = ${nf(rev * p / 100)}. EBITDA goes from ${nf(rev * mg / 100)} to ${nf(a)}, up ${nf(100 * p / mg, 0)}%.`}; }],
+ [2, L => { const e = pk([3,4,5,6,8]), m = pk([6,7,8,9]), d = pk([10,15,20,25]);
+   return {cat:"multiples", q:`Asking ${m}x on €${e}m EBITDA. You offer ${d}% less. Your offer?`, a:e * m * (1 - d / 100), u:"€m", how:`${m} x ${e} = ${e * m}. ${d}% of that is ${nf(e * m * d / 100)}. Offer ${nf(e * m * (1 - d / 100))}.`}; }],
+ [1, L => { const eq = L < 3 ? pk([20,40,50,60,80]) : ri(12,80), pct = pk([15,20,25,30,35,40,45,60]);
+   return {cat:"percentages", q:`Equity is worth €${eq}m. You hold ${pct}%. Your stake?`, a:eq * pct / 100, u:"€m", how:`10% of ${eq} = ${nf(eq / 10)}, 5% = ${nf(eq / 20)}. ${pct}% = ${nf(eq * pct / 100)}.`}; }],
+ [1, L => { if (Math.random() < .5){ const debt = pk([10,15,20,25,30,40]), r = pk([5,6,7,8,9]); return {cat:"leverage", q:`Debt €${debt}m at ${r}% interest. Interest per year?`, a:debt * r / 100, u:"€m", how:`1% of ${debt} = ${nf(debt / 100)}, times ${r} = ${nf(debt * r / 100)}.`}; }
+   const e = pk([4,5,6,8]), it = pk([1,1.5,2,2.5]); return {cat:"leverage", q:`EBITDA €${e}m, interest €${nf(it)}m. Interest cover?`, a:e / it, u:"x", tol:.15, how:divHow(e, it)}; }],
+ [3, L => { const fc = pk([1.2,2,2.4,3,3.6,4.5,6]), cm = pk([20,25,30,40,50,60]);
+   return {cat:"breakeven", q:`Fixed costs €${nf(fc)}m, contribution margin ${cm}%. Breakeven revenue?`, a:fc / (cm / 100), u:"€m", how:`Breakeven revenue = fixed costs / contribution margin. Dividing by ${nf(cm / 100)} is multiplying by ${nf(100 / cm, 2)}: ${nf(fc * 100 / cm, 1)}.`}; }],
+ [3, L => { if (Math.random() < .5){ const mk = pk([20,25,33.3,50,100]), a = 100 * mk / (100 + mk); return {cat:"margins", q:`Markup on cost is ${nf(mk, 1)}%. Gross margin?`, a, u:"%", tol:.5, how:`Margin = markup / (1 + markup). Cost 100, price ${nf(100 + mk, 1)}, profit ${nf(mk, 1)}: ${nf(a, 1)}%.`}; }
+   const mg = pk([20,25,33.3,40,50]), a = 100 * mg / (100 - mg); return {cat:"margins", q:`Gross margin is ${nf(mg, 1)}%. Markup on cost?`, a, u:"%", tol:1, how:`Markup = margin / (1 - margin). Price 100, cost ${nf(100 - mg, 1)}, profit ${nf(mg, 1)}: ${nf(a, 1)}%.`}; }],
+ [2, L => { const e0 = pk([3,4,5,6]), m0 = pk([5,6,7]), e1 = e0 + pk([1,2,3]), m1 = m0 + pk([0,1,2]);
+   return {cat:"value creation", q:`Buy at ${m0}x on €${e0}m EBITDA, sell at ${m1}x on €${e1}m. Gain in enterprise value?`, a:e1 * m1 - e0 * m0, u:"€m", how:`Exit ${m1} x ${e1} = ${e1 * m1}, entry ${m0} x ${e0} = ${e0 * m0}. Gain ${e1 * m1 - e0 * m0}: ${(e1 - e0) * m0} from EBITDA growth, ${(m1 - m0) * e1} from the higher multiple.`}; }],
+ [3, L => { const rev = pk([24,36,48,60,72,90]), days = pk([30,45,60,90]), a = rev * days / 360;
+   return {cat:"working capital", q:`Revenue €${rev}m, customers pay after ${days} days. Receivables?`, a, u:"€m", tol:a * .05, how:`${days} days is ${({30:"one twelfth",45:"one eighth",60:"one sixth",90:"one quarter"})[days]} of a year: ${rev} / ${360 / days} = ${nf(rev * days / 360, 1)}.`}; }],
+ [2, L => { const price = pk([16,20,24,32,40,48]), f = pk([2,3,4,5,6]); if (Math.random() < .5){ const a = 100 * f / price; return {cat:"returns", q:`Price €${price}m, free cash flow €${f}m a year. Cash yield?`, a, u:"%", tol:.5, how:pctHow(f, price, a)}; }
+   return {cat:"returns", q:`Price €${price}m, free cash flow €${f}m a year. Payback in years?`, a:price / f, u:"years", tol:.2, how:divHow(price, f)}; }],
+ [1, L => { if (Math.random() < .5){ const [n, d, a] = pk([[1,8,12.5],[1,6,16.7],[1,7,14.3],[1,12,8.3],[3,8,37.5],[5,8,62.5],[1,3,33.3],[2,3,66.7]]); return {cat:"percentages", q:`What is ${n}/${d} as a percentage?`, a, u:"%", tol:.4, how:`Anchors to know cold: 1/3 = 33.3, 1/6 = 16.7, 1/7 = 14.3, 1/8 = 12.5, 1/12 = 8.3. Multiples of those follow.`}; }
+   const p = pk([15,35,45,12.5,7.5]), w = pk([80,120,160,240,360]); return {cat:"percentages", q:`${nf(p)}% of ${w}?`, a:p * w / 100, u:"", how:`10% = ${nf(w / 10)}, 5% = ${nf(w / 20)}, 2.5% = ${nf(w / 40)}. Add what you need: ${nf(p * w / 100)}.`}; }]
+];
+let mth = null;
+const mfmt = (v, u) => u === "€m" ? "€" + nf(v, 1) + "m" : nf(v, 1) + (u === "years" ? " years" : u);
+function mathPick(L, last){ const g = pk(MATHQ.filter(x => x[0] <= L && x !== last)), q = g[1](L); q.g = g; return q; }
+function mathStart(mode){
+  result = null; tone(660, .08);
+  const L = (S.math && S.math.lv) || 1;
+  mth = {mode, L, qs:[], left:60, buf:"", wait:false, last:performance.now(), t0:Date.now()}; mth.cur = mathPick(L); mth.qt = performance.now();
+  document.body.classList.add("focus"); render();
+  const me = mth; me.h = setInterval(() => { if (mth !== me || me.done){ clearInterval(me.h); return; }
+    const now = performance.now(), dt = Math.min(.5, (now - me.last) / 1000); me.last = now; if (me.mode !== "sprint" || me.wait) return;
+    me.left -= dt; const c = $("#mthClock"); if (c) c.textContent = mmss(me.left); const p = $("#mthProg"); if (p) p.style.width = clamp(100 * (1 - me.left / 60), 0, 100) + "%";
+    if (me.left <= 0) mathEnd(); }, 200);
+}
+function mathPaint(){ const w = $("#stageWrap"); if (w && mth && !mth.done) w.innerHTML = mathLive(); }
+function mathKey(k){
+  if (!mth || mth.done) return;
+  if (mth.wait){ if (k === "enter") mathNext(); return; }
+  if (k === "enter") return mathSubmit(false);
+  if (k === "skip") return mathSubmit(true);
+  if (k === "back") mth.buf = mth.buf.slice(0, -1);
+  else if (k === "."){ if (!mth.buf.includes(".")) mth.buf += mth.buf ? "." : "0."; }
+  else if (mth.buf.length < 7) mth.buf += k;
+  tone(600, .03); const a = $("#mthAns"); if (a) a.textContent = mth.buf || "?";
+}
+function mathSubmit(skip){
+  const q = mth.cur; if (!skip && (!mth.buf || mth.buf === "0.")) return;
+  const x = skip ? null : parseFloat(mth.buf), t = (performance.now() - mth.qt) / 1000, ok = x != null && Math.abs(x - q.a) <= Math.max(q.tol || 0, .03 * Math.abs(q.a)) + 1e-9;
+  mth.qs.push({q:q.q, a:q.a, u:q.u, how:q.how, cat:q.cat, x, ok, t}); tone(ok ? 880 : 220, .12);
+  if (ok && mth.mode === "sprint" && t <= 15) mathNext(); else { mth.wait = true; mathPaint(); }
+}
+function mathNext(){
+  if (mth.mode === "learn" && mth.qs.length >= 6) return mathEnd();
+  mth.wait = false; mth.buf = ""; mth.cur = mathPick(mth.L, mth.cur.g); mth.qt = performance.now(); mathPaint();
+}
+function mathEnd(){
+  const me = mth; me.done = true; clearInterval(me.h); document.body.classList.remove("focus");
+  const n = me.qs.length, c = me.qs.filter(x => x.ok).length;
+  if (!n){ mth = null; render(); toast("No answers, so nothing was logged"); return; }
+  me.score = Math.round(100 * c / (me.mode === "sprint" ? Math.max(n, 5) : n));
+  S.math = S.math || {lv:1, runs:0}; S.math.runs = (S.math.runs || 0) + 1;
+  if (me.mode === "sprint") S.math.lv = clamp(me.L + (me.score >= 85 ? 1 : me.score < 50 ? -1 : 0), 1, 5);
+  me.reward = award("math", me.score, {c, n, lv:me.L}, me.mode === "sprint" ? "math" : null, (Date.now() - me.t0) / 1000);
+  render(); celebrate(me.reward, me.score);
+}
+function mathLive(){
+  const q = mth.cur, n = mth.qs.length, last = mth.qs[n - 1];
+  const fb = mth.wait ? `<div class="mfb"><p class="fix">${last.ok ? "Right: " + esc(mfmt(last.a, last.u)) + (mth.mode === "sprint" ? ", but it took " + Math.round(last.t) + " seconds." : ".") : (last.x == null ? "Answer: " : "Not quite. You said " + esc(nf(last.x)) + ". Answer: ") + esc(mfmt(last.a, last.u)) + "."}</p><p>${esc(last.how)}</p></div>` : "";
+  return `<div class="pacer mth" style="--mc:var(--math)"><div class="mq"><div class="tag">${esc(q.cat)} &middot; ${mth.mode === "learn" ? "question " + Math.min(6, n + (mth.wait ? 0 : 1)) + " of 6" : n + " answered, level " + mth.L}</div>
+    <div class="mqt">${esc(q.q)}</div><div class="ma"><span id="mthAns">${esc(mth.buf || "?")}</span><small>${esc(q.u === "€m" ? "€m" : q.u)}</small></div>${fb}</div>
+    ${mth.mode === "sprint" ? `<span class="cl" id="mthClock">${mmss(mth.left)}</span><i class="prog" id="mthProg" style="width:${clamp(100 * (1 - mth.left / 60), 0, 100)}%"></i>` : ""}</div>
+  ${mth.wait ? `<div class="row" style="margin-top:12px"><button class="btn go" data-act="mathkey" data-k="enter">Next</button><button class="btn alt sm" data-act="mathstop">Stop</button>${mth.mode === "sprint" ? `<span class="note">Clock paused</span>` : ""}</div>`
+    : `<div class="kp">${["7","8","9","4","5","6","1","2","3",".","0","back"].map(k => `<button data-act="mathkey" data-k="${k}" ${k === "back" ? 'aria-label="Delete"' : ""}>${k === "back" ? "&#9003;" : k}</button>`).join("")}<button class="alt" data-act="mathkey" data-k="skip">Skip</button><button class="ok" data-act="mathkey" data-k="enter">Check</button></div><div class="row" style="margin-top:8px;justify-content:center"><button class="btn alt sm" data-act="mathstop">Stop</button></div>`}`;
+}
+function mathHTML(){
+  const M = S.math || {lv:1, runs:0}; let stage;
+  if (mth && !mth.done) stage = mathLive();
+  else if (mth && mth.done){
+    const qs = mth.qs, n = qs.length, c = qs.filter(x => x.ok).length, ts = qs.map(x => x.t).sort((a,b) => a - b), med = ts[Math.floor(ts.length / 2)];
+    const miss = {}; qs.filter(x => !x.ok).forEach(x => miss[x.cat] = (miss[x.cat] || 0) + 1); const worst = Object.keys(miss).sort((a,b) => miss[b] - miss[a])[0];
+    const coach = c === n && mth.mode === "sprint" && n < 5 ? `All right, but only ${n} answers in the minute. Round first and say the rough number, then refine only if there is time.` : c === n ? (mth.mode === "sprint" && mth.score >= 85 ? "Clean and fast. Next sprint the numbers get less round." : "All right. Now do it against the clock.") : `Most misses: ${worst}. Read the method below, then do a learn round and say each step aloud before you touch the keys.`;
+    stage = `<div class="card stack">${rewardHTML(mth, "math", mth.mode === "sprint" ? "score" : "")}${numsHTML([[c + " / " + n, "right"],[med.toFixed(1) + "s", "median time per answer"],[M.lv, "level next sprint"]])}
+      <p class="fix">${esc(coach)}</p>
+      <ul class="plain">${qs.map(x => `<li><b>${x.ok ? "&#10003;" : "&#10007;"}</b> ${esc(x.q)} <b>${esc(mfmt(x.a, x.u))}</b>${x.ok ? "" : `<br><span class="note">${x.x == null ? "Skipped. " : "You said " + esc(nf(x.x)) + ". "}${esc(x.how)}</span>`}</li>`).join("")}</ul>
+      ${nextHTML("math", `<button class="btn alt" data-act="mathgo" data-k="sprint">Sprint again</button>`)}</div>`;
+  } else stage = `<div class="pacer" style="--mc:var(--math)"><div style="text-align:center;padding:20px"><div class="word">Level ${M.lv}</div><p class="note" style="margin-top:8px">Best sprint: ${hist("math").reduce((a,x) => Math.max(a, x.s), 0)} &middot; ${M.runs || 0} rounds</p></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn go" data-act="mathgo" data-k="sprint">Start sprint, 60 seconds</button><button class="btn alt" data-act="mathgo" data-k="learn">Learn mode, 6 questions</button></div>
+    <p class="note" style="margin-top:8px">Sprint: as many as you can in a minute. The method appears only after a miss or a slow answer, and the clock stops while you read. Learn mode has no clock and shows the method every time.</p>`;
+  return `<section class="head"><h2>Deal math</h2><p class="lede">The numbers you need on your feet: multiples, margins, the bridge, leverage, returns. An answer within 3% counts, because in a meeting the fast, roughly right number wins. Speed comes from a handful of methods and anchors, drilled until they run without thought.</p></section>
+  <div class="two"><div id="stageWrap">${stage}</div>
+  <div class="stack">
+    ${statCard("math", "Sprints", "score")}
+    ${fold("How to approach it", `<ul class="plain">
+      <li><b>Round, answer, refine.</b> Say the rough number first ("about seven times"), then tighten it. Never calculate in silence to the decimal.</li>
+      <li><b>Percentages are built from 10%, 5% and 1%.</b> 17.5% of 46: 4.6 plus 2.3 plus 1.15.</li>
+      <li><b>Multiples: whole number first, then the half.</b> 7.5 x 4.2 is 7 x 4.2 plus half of 4.2.</li>
+      <li><b>Turn division into multiplication.</b> For 38 / 5.2 ask what times 5.2 gives 38. Seven gives 36.4, so a bit over seven.</li>
+      <li><b>Halve and double.</b> 4.5 x 16 is 9 x 8. Dividing by 5 is doubling and moving the comma. Dividing by 0.4 is times 2.5.</li>
+      <li><b>Check the size.</b> Before you say it, ask whether the answer can be right: a margin above 40% or a multiple of 30 usually means a slipped comma.</li></ul>`, !hist("math").length)}
+    ${fold("Anchors to know cold", `<ul class="plain">
+      <li><b>Fractions:</b> 1/3 = 33.3%, 1/6 = 16.7%, 1/7 = 14.3%, 1/8 = 12.5%, 1/12 = 8.3%.</li>
+      <li><b>Rule of 72:</b> years to double = 72 / growth rate. 12% a year doubles in six years.</li>
+      <li><b>Money multiple to IRR</b> over 3, 4, 5 years: 2x = 26, 19, 15%. 2.5x = 36, 26, 20%. 3x = 44, 32, 25%.</li>
+      <li><b>Days of a year:</b> 30 = 1/12, 45 = 1/8, 60 = 1/6, 90 = 1/4. Receivables = revenue times that fraction.</li>
+      <li><b>The bridge:</b> equity = enterprise value minus debt plus cash.</li>
+      <li><b>Price:</b> a 1% price rise at a 10% margin lifts profit 10%, if volume holds.</li>
+      <li><b>Margin and markup:</b> 20% margin = 25% markup, 33% margin = 50% markup, 50% margin = 100% markup.</li></ul>`)}
+    ${fold("How you get better", `<ul class="plain"><li>Short daily sprints beat a long weekly session: speed in arithmetic comes from retrieval that has become automatic, and that is built by spaced repetition.</li><li>Use learn mode when a category keeps failing, and say the steps aloud.</li><li>Take it into the day: every time a number comes up in a call or a memo, work it out in your head before you look.</li><li>The level rises after a sprint at 85 or better and falls below 50. Higher levels use less round numbers and add returns, breakeven and working capital.</li></ul>
+      <p class="note" style="margin-top:8px">This trains these calculations. It makes no claim about general intelligence.</p>`)}
+  </div></div>`;
+}
 function memoryHTML(){
   const n = S.mem.n; let stage;
   if (!mem) stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="word">${n} words</div><p class="note" style="margin-top:8px">Longest perfect list: ${S.mem.best || 0} &middot; ${S.mem.runs || 0} runs</p></div></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mstart">Start</button><div class="seg"><button data-act="mlen" data-d="-2">Shorter</button><button data-act="mlen" data-d="2">Longer</button></div></div>`;
@@ -971,7 +1119,7 @@ function memCheck(){
 /* ============ progress ============ */
 function progressHTML(){
   const lv = level(S.xp), got = badgeIds(), days = Object.keys(S.days).filter(k => Object.keys(S.days[k]).length).length, sec = Object.values(S.days).reduce((a,d) => a + (d.sec || 0), 0);
-  const series = [["eyes","eyes","Eyes: % of time on the lens"],["posture","posture","Posture: % of time tall in checks"],["hands","hands","Hands: gesture score"],["face","loose","Loose: face softness"],["memory","memory","Memory: % in the right place"]];
+  const series = [["eyes","eyes","Eyes: % of time on the lens"],["posture","posture","Posture: % of time tall in checks"],["hands","hands","Hands: gesture score"],["face","loose","Loose: face softness"],["memory","memory","Memory: % in the right place"],["math","math","Deal math: sprint score"]];
   const delta = k => { const v = hist(k).map(x => x.s); if (v.length < 4) return ""; const c = Math.round(mean(v.slice(-3)) - mean(v.slice(0,3))); return `<span class="pill ${c >= 0 ? "up" : "dn"}">${c >= 0 ? "+" : ""}${c}</span>`; };
   const eh = hist("eyes").filter(x => x.dpm != null).slice(-30);
   return `<section class="head"><h2>Progress</h2><p class="lede">Every number here is measured against your own earlier runs. The change figure compares the average of your last three sessions with your first three.</p></section>
@@ -1011,6 +1159,9 @@ document.addEventListener("click", e => {
   else if (a === "rstop"){ stopAll(); render(); }
   else if (a === "tcheck"){ const v = ["tj","ts","th"].map(id => +$("#" + id).value); const d = day(); d.loose = d.loose || {}; (d.loose.checks = d.loose.checks || []).push(v); (S.hist.tense = S.hist.tense || []).push({d:today(), s:Math.round(100 - 10 * mean(v))}); S.xp += 3; const fz = litToday(); save(); tone(784, .15); toast(fz ? "Logged, +3 XP. Streak freeze earned." : "Logged, +3 XP. Now one long exhale."); if (!sess && !runner) render(); }
   else if (a === "gnext"){ handsHTML.i = (handsHTML.i || 0) + 1; if (!sess) render(); }
+  else if (a === "mathgo") mathStart(el.dataset.k);
+  else if (a === "mathkey") mathKey(el.dataset.k);
+  else if (a === "mathstop"){ if (mth && mth.qs.length) mathEnd(); else { mth = null; document.body.classList.remove("focus"); render(); } }
   else if (a === "mstart") memStart();
   else if (a === "mnext"){ tone(700, .05); if (mem.i + 1 < mem.words.length){ mem.i++; render(); } else memGap(); }
   else if (a === "mcheck") memCheck();
@@ -1038,6 +1189,7 @@ function mergeState(local, remote){
   const lseen = new Set((out.ladder || []).map(x => JSON.stringify(x))); out.ladder = (out.ladder || []).concat((O.ladder || []).filter(x => !lseen.has(JSON.stringify(x)))).sort((p, q) => p.d < q.d ? -1 : p.d > q.d ? 1 : 0);
   out.xp = Math.max(out.xp || 0, O.xp || 0); out.rung = Math.max(out.rung || 1, O.rung || 1); out.bestStreak = Math.max(out.bestStreak || 0, O.bestStreak || 0);
   if (((O.mem || {}).runs || 0) > ((out.mem || {}).runs || 0)) out.mem = O.mem;
+  if (((O.math || {}).runs || 0) > ((out.math || {}).runs || 0)) out.math = O.math;
   out.frozen = Object.assign({}, O.frozen, out.frozen);
   ["cal","post","sens","sound"].forEach(k => { out[k] = local[k]; });
   out.t = Math.max(local.t || 0, remote.t || 0);
@@ -1067,7 +1219,7 @@ async function syncNow(){
     if (remote && remote.json){ const R = JSON.parse(remote.json); S = mergeState(S, R); migrate(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
     await Promise.race([Sync.ref.set({json:JSON.stringify(S), t:S.t || 0}), late]);
     Sync.state = "ok"; Sync.at = Date.now();
-    if (!sess && !runner && !mem) render();
+    if (!sess && !runner && !mem && !mth) render();
   } catch(e){ Sync.state = /permission/i.test(String((e && (e.code || e.message)) || "")) ? "denied" : "offline"; paintSync(); }
   Sync.busy = false;
 }
@@ -1090,11 +1242,12 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 addEventListener("online", () => { if (Sync.ref) syncNow(); else if (Sync.on) syncLoad(); });
 if (Sync.on) syncLoad();
 
+document.addEventListener("keydown", e => { if (!mth || mth.done || e.metaKey || e.ctrlKey) return; const k = /^[0-9]$/.test(e.key) ? e.key : e.key === "." || e.key === "," ? "." : e.key === "Backspace" ? "back" : e.key === "Enter" ? "enter" : null; if (k){ e.preventDefault(); mathKey(k); } });
 let wakeL = null;
-setInterval(() => { const want = !!(sess || runner || Cam.starting || (mem && mem.phase === "gap")) && !document.hidden;
+setInterval(() => { const want = !!(sess || runner || Cam.starting || (mem && mem.phase === "gap") || (mth && !mth.done)) && !document.hidden;
   if (want && !wakeL && navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { wakeL = l; l.addEventListener("release", () => { if (wakeL === l) wakeL = null; }); }).catch(() => {});
   else if (!want && wakeL){ wakeL.release().catch(() => {}); wakeL = null; } }, 1500);
-document.addEventListener("visibilitychange", () => { if (document.hidden){ if (sess || runner){ stopAll(); render(); toast("Stopped, because the app went to the background"); } } else if (!sess && !runner && !Cam.starting && !mem){ settle(); render(); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden){ if (sess || runner){ stopAll(); render(); toast("Stopped, because the app went to the background"); } } else if (!sess && !runner && !Cam.starting && !mem && !mth){ settle(); render(); } });
 { const n = settle(); route(); if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); if (n) toast(n + " streak freeze" + (n > 1 ? "s" : "") + " used. Your streak is safe."); }
 initCloud();
 </script>
