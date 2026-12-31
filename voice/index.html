@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Voice</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Voice">
+<meta name="theme-color" content="#eef0ec">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Layout: one column for a phone; a bottom tab bar; exercises run in a full-screen overlay */
+:root {
+  --bg: #eef0ec; --surface: #ffffff; --ink: #16191a; --muted: #5d6561; --line: #d5dad6;
+  --accent: #2c6a4c; --accent-ink: #f4faf5; --accent-soft: rgba(44, 106, 76, .14);
+  --bad: #b23a2a; --warn: #9a6a00;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0e0f; --surface: #17191a; --ink: #eef1ef; --muted: #99a19d; --line: #353938;
+    --accent: #6cc196; --accent-ink: #0e1a13; --accent-soft: rgba(108, 193, 150, .16);
+    --bad: #ff8a77; --warn: #e2b34c; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--font); overscroll-behavior: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+h2 { font-size: 20px; font-weight: 700; }
+h3 { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+.num { font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+
+.app { height: 100%; display: flex; flex-direction: column; max-width: 640px; margin: 0 auto; }
+.view {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; align-content: start; gap: 16px;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
+}
+.tabs {
+  display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.tabs button { padding: 12px 2px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.tabs button[aria-current="page"] { color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
+
+.card { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; }
+.card.done { border-color: var(--accent); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.row.between { justify-content: space-between; flex-wrap: nowrap; }
+.btn { padding: 13px 16px; border-radius: 12px; font-weight: 600; border: 1.5px solid var(--line); background: var(--surface); min-height: 48px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.wide { width: 100%; }
+.btn.danger { color: var(--bad); border-color: var(--bad); }
+.btn:disabled { opacity: .45; }
+.btn:active { transform: scale(.98); }
+.pill { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.pill.off { background: transparent; border: 1.5px solid var(--line); color: var(--muted); }
+.step { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; text-align: left; width: 100%; }
+.step b { font-size: 17px; }
+.step small { grid-column: 1; color: var(--muted); font-size: 14px; }
+.step .st { grid-row: 1 / span 2; grid-column: 2; }
+ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.seg { display: inline-grid; grid-auto-flow: column; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { padding: 8px 14px; font-weight: 600; font-size: 14px; color: var(--muted); min-height: 40px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.kpi { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; }
+.kpi b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi span { font-size: 12px; color: var(--muted); }
+.grid56 { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+.grid56 i { aspect-ratio: 1; border-radius: 3px; border: 1.5px solid var(--line); }
+.grid56 i.full { background: var(--accent); border-color: var(--accent); }
+.grid56 i.part { background: var(--accent-soft); border-color: var(--accent); }
+.grid56 i.now { outline: 2px solid var(--ink); outline-offset: 1px; }
+canvas { display: block; width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+textarea { width: 100%; min-height: 130px; font: inherit; color: inherit; background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; }
+.passage { background: var(--bg); border-radius: 10px; padding: 12px; font-size: 17px; line-height: 1.6; }
+.passage mark { background: transparent; color: var(--bad); text-decoration: underline; text-decoration-thickness: 2px; font-weight: 600; }
+audio { width: 100%; height: 40px; }
+.rec { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rec:last-child { border-bottom: 0; }
+
+/* Exercise overlay */
+.run {
+  position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; gap: 14px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.run > * { width: 100%; max-width: 608px; margin-inline: auto; }
+.run .body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 14px; }
+.clock { font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.02em; }
+.cue { font-size: 19px; font-weight: 600; }
+.viz { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; }
+.meter { position: relative; height: 34px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.meter .zone { position: absolute; top: 0; bottom: 0; background: var(--accent-soft); border-inline: 2px solid var(--accent); }
+.meter .lvl { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; background: var(--ink); border-radius: 0 4px 4px 0; transition: width .08s linear; }
+.meter .lvl.in { background: var(--accent); }
+.reps { display: flex; gap: 8px; flex-wrap: wrap; }
+.reps span { min-width: 56px; text-align: center; padding: 8px 6px; border-radius: 10px; border: 1.5px solid var(--line); font-weight: 600; font-variant-numeric: tabular-nums; }
+.reps span.got { border-color: var(--accent); color: var(--accent); }
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: baseline; }
+.verdict b.ok { color: var(--accent); }
+.verdict b.no { color: var(--warn); }
+.toast {
+  position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30;
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; max-width: 90vw; text-align: center;
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="view" id="view"></main>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <button data-tab="today">Today</button>
+    <button data-tab="drills">Drills</button>
+    <button data-tab="weekly">Weekly</button>
+    <button data-tab="progress">Progress</button>
+    <button data-tab="guide">Guide</button>
+  </nav>
+</div>
+<div id="runHost"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+/* ---------- Content ---------- */
+const TEXT = {
+  en: {
+    name: 'English',
+    passage: 'The harbour wakes before the town does. By six the first boats have already slipped past the breakwater, and the gulls have started their loud debate above the fish market. A baker props his door open with a wooden crate and the smell of warm bread drifts down the lane. Nobody hurries. The tide table is pinned beside the cafe window, and people check it the way others check the news. By eight the ferry sounds its horn twice, the bridge lifts, and the day is properly under way. Visitors expect noise and crowds, but what they remember is the steady rhythm of the place: ropes, engines, footsteps on wet stone, and a voice calling the catch across the water.',
+    focus: ['Final consonants: keep "bad" and "bat", "leave" and "leaf" apart', 'th and v/w: "three" vs "free", "vest" vs "west"', 'Stress: lean on the key word, let the small words shrink'],
+    pairs: ['bad / bat', 'leave / leaf', 'three / free', 'vest / west', 'bed / bet', 'thin / fin'],
+    twister: 'Red lorry, yellow lorry',
+    shadow: [['BBC Radio 4', 'https://www.bbc.co.uk/sounds/play/live:bbc_radio_fourfm']],
+    sentences: ['We will ship on Friday.', 'I recommend the second option.', 'The numbers do not support that.', 'We need a decision today.', 'That is not what we agreed.', 'I will take that on.', 'Here is what I propose.', 'Let me be clear about the next step.'],
+  },
+  de: {
+    name: 'Deutsch',
+    passage: 'Der Hafen wacht früher auf als die Stadt. Um sechs Uhr sind die ersten Boote schon an der Mole vorbei, und die Möwen streiten laut über dem Fischmarkt. Ein Bäcker stellt eine Holzkiste in die Tür, und der Duft von warmem Brot zieht durch die Gasse. Niemand hat es eilig. Die Gezeitentafel hängt neben dem Fenster des Cafés, und die Leute lesen sie wie andere die Zeitung. Um acht Uhr gibt die Fähre zweimal Signal, die Brücke hebt sich, und der Tag hat richtig begonnen. Besucher erwarten Lärm und Gedränge, aber sie erinnern sich an den ruhigen Takt des Ortes: Taue, Motoren, Schritte auf nassem Stein und eine Stimme, die den Fang über das Wasser ruft.',
+    focus: ['Endungen: -en, -em und -er nicht verschlucken, vor allem bei Namen und Zahlen', 'Vokallänge: "Staat" und "Stadt", "Beet" und "Bett"', 'Sauberer Wortanfang: kleiner Absatz vor Vokalen, wie in "ver-antworten"'],
+    pairs: ['Staat / Stadt', 'Beet / Bett', 'Miete / Mitte', 'einem / einen', 'ver-antworten', 'be-enden'],
+    twister: 'Fischers Fritze fischt frische Fische',
+    shadow: [['Tagesschau', 'https://www.tagesschau.de/multimedia/livestreams'], ['Deutschlandfunk', 'https://www.deutschlandfunk.de/live']],
+    sentences: ['Wir liefern am Freitag.', 'Ich empfehle die zweite Variante.', 'Die Zahlen stützen das nicht.', 'Wir brauchen heute eine Entscheidung.', 'Das haben wir so nicht vereinbart.', 'Das übernehme ich.', 'Mein Vorschlag ist folgender.', 'Ich fasse den nächsten Schritt zusammen.'],
+  },
+};
+const PLAN_DAYS = 56;
+const STEPS = [
+  { id: 'straw', name: 'Straw glides', sub: 'Hum through a straw, low to high and back', mins: 2.5 },
+  { id: 'clarity', name: 'Clarity', sub: 'Loosen, over-articulate, shadow, speak freely', mins: 10 },
+  { id: 'sustain', name: 'Sustained notes', sub: 'Hold a steady "ooo", 5 times', mins: 2 },
+  { id: 'project', name: 'Projection', sub: 'Read aloud across the room', mins: 5 },
+];
+
+/* ---------- Storage ---------- */
+const KEY = 'voice:v1';
+let DB = { start: null, days: {}, base: null, lang: {}, drills: [], dict: [], seenIntro: false };
+try { Object.assign(DB, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
+const idb = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const r = indexedDB.open('voice', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('clips', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const tx = (mode, fn) => open().then(db => new Promise((res, rej) => {
+    const t = db.transaction('clips', mode), rq = fn(t.objectStore('clips'));
+    t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error);
+  }));
+  return { put: v => tx('readwrite', s => s.put(v)), all: () => tx('readonly', s => s.getAll()), del: id => tx('readwrite', s => s.delete(id)) };
+})();
+
+/* ---------- Helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const today = () => ymd(new Date());
+const asDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const shift = (s, k) => { const d = asDate(s); d.setDate(d.getDate() + k); return ymd(d); };
+const daysBetween = (a, b) => Math.round((asDate(b) - asDate(a)) / 864e5);
+const niceDate = s => asDate(s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const clock = sec => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+const median = a => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+const semis = (a, b) => 12 * Math.log2(a / b);
+let toastT = null;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+const day = (d = today()) => DB.days[d] || (DB.days[d] = {});
+const isFull = d => { const x = DB.days[d]; return !!x && STEPS.every(s => x[s.id]); };
+const isPart = d => { const x = DB.days[d]; return !!x && STEPS.some(s => x[s.id]); };
+function dayNo() { if (!DB.start) return 1; return daysBetween(DB.start, today()) + 1; }
+// Languages alternate by programme day; a manual choice for a day wins.
+function langFor(d = today()) { return DB.lang[d] || ((DB.start ? daysBetween(DB.start, d) : 0) % 2 === 0 ? 'en' : 'de'); }
+function streak() {
+  let d = today(), k = 0;
+  if (!isFull(d)) d = shift(d, -1);
+  while (isFull(d)) { k++; d = shift(d, -1); }
+  return k;
+}
+
+/* ---------- Microphone: level and pitch ---------- */
+const Mic = {
+  ctx: null, stream: null, an: null, buf: null, noise: -60, ok: false,
+  async on() {
+    if (this.ok) return true;
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state !== 'running') await this.ctx.resume();
+      const src = this.ctx.createMediaStreamSource(this.stream);
+      this.an = this.ctx.createAnalyser(); this.an.fftSize = 2048;
+      src.connect(this.an);
+      this.buf = new Float32Array(this.an.fftSize);
+      this.noise = -60; this.ok = true;
+    } catch (e) { this.ok = false; }
+    return this.ok;
+  },
+  off() {
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    this.stream = null; this.an = null; this.ok = false;
+  },
+  // One reading: level in dB (relative to full scale), pitch in Hz (0 = no clear pitch), voiced flag.
+  read() {
+    if (!this.ok) return { db: -100, hz: 0, voiced: false };
+    this.an.getFloatTimeDomainData(this.buf);
+    let sum = 0;
+    for (let i = 0; i < this.buf.length; i++) sum += this.buf[i] * this.buf[i];
+    const db = Math.max(-100, 10 * Math.log10(sum / this.buf.length + 1e-12));
+    // Background level: follows quiet moments down at once, creeps up slowly, and holds still while you are clearly speaking.
+    this.noise = Math.max(-85, db < this.noise ? db : db < this.noise + 20 ? this.noise + 0.02 : this.noise);
+    const loud = db > Math.max(this.noise + 10, -55);
+    const hz = loud ? pitchOf(this.buf, this.ctx.sampleRate) : 0;
+    return { db, hz, voiced: loud && hz > 0 };
+  },
+};
+// YIN pitch detection, 60 to 600 Hz.
+function pitchOf(buf, rate) {
+  const N = buf.length, half = N >> 1, tMin = Math.floor(rate / 600), tMax = Math.min(half - 1, Math.floor(rate / 60));
+  const d = new Float32Array(tMax + 1);
+  let run = 0, best = -1;
+  for (let t = 1; t <= tMax; t++) {
+    let s = 0;
+    for (let i = 0; i < half; i++) { const x = buf[i] - buf[i + t]; s += x * x; }
+    run += s; d[t] = run ? s * t / run : 1;
+  }
+  for (let t = tMin; t <= tMax; t++) {
+    if (d[t] < 0.15) { while (t + 1 <= tMax && d[t + 1] < d[t]) t++; best = t; break; }
+  }
+  if (best < 0) return 0;
+  const a = d[best - 1] ?? d[best], b = d[best], c = d[best + 1] ?? d[best], den = a - 2 * b + c;
+  return rate / (best + (den ? (a - c) / (2 * den) : 0));
+}
+function beep(freq = 880, ms = 140) {
+  try {
+    const c = Mic.ctx || (Mic.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = freq; g.gain.value = 0.08; o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + ms / 1000);
+  } catch (e) {}
+}
+let wake = null;
+async function keepAwake(on) {
+  try {
+    if (on && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
+    else if (wake) { await wake.release(); wake = null; }
+  } catch (e) {}
+}
+function fitCanvas(cv, h) {
+  const r = window.devicePixelRatio || 1, w = cv.clientWidth || 300;
+  cv.style.height = h + 'px'; cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+  const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
+  return { g, w, h };
+}
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// Pitch trace: last `span` seconds of pitch on a semitone scale.
+function drawTrace(cv, pts, span = 10) {
+  const { g, w, h } = fitCanvas(cv, 150);
+  g.clearRect(0, 0, w, h);
+  const hz = pts.filter(p => p.hz).map(p => p.hz);
+  const lo = hz.length ? Math.min(...hz) * 0.9 : 80, hi = hz.length ? Math.max(...hz) * 1.1 : 300;
+  const now = pts.length ? pts[pts.length - 1].t : 0;
+  g.strokeStyle = css('--accent'); g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath();
+  let pen = false;
+  for (const p of pts) {
+    if (now - p.t > span) continue;
+    if (!p.hz) { pen = false; continue; }
+    const x = w - (now - p.t) / span * w, y = h - 10 - Math.log(p.hz / lo) / Math.log(hi / lo) * (h - 20);
+    pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true;
+  }
+  g.stroke();
+}
+
+/* ---------- Exercise runner ---------- */
+// Shows a full-screen exercise. `setup(ui)` builds it and returns { tick(dt, m), result() }.
+// Resolves with the result when finished, or null when the user leaves early.
+let running = null;
+function run(title, setup) {
+  return new Promise(async resolve => {
+    const host = $('#runHost');
+    host.innerHTML = `<div class="run" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="row between"><h2>${esc(title)}</h2><button class="btn" id="rExit">Exit</button></div>
+      <div class="body" id="rBody"></div>
+      <div class="row" id="rFoot"></div></div>`;
+    const body = $('#rBody'), foot = $('#rFoot');
+    await Mic.on();
+    keepAwake(true);
+    let raf = 0, last = performance.now(), ended = false;
+    const end = val => {
+      if (ended) return; ended = true;
+      cancelAnimationFrame(raf); running = null; host.innerHTML = ''; keepAwake(false);
+      resolve(val);
+    };
+    const ex = setup({ body, foot, end, mic: Mic.ok });
+    const loop = now => {
+      if (ended) return;
+      const dt = Math.min(0.25, (now - last) / 1000); last = now;
+      ex.tick && ex.tick(dt, Mic.read());
+      raf = requestAnimationFrame(loop);
+    };
+    running = { end };
+    $('#rExit').onclick = () => end(null);
+    raf = requestAnimationFrame(loop);
+  });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && running) { /* timers pause on their own: no frames while hidden */ } });
+const micNote = mic => mic ? '' : '<p class="small muted">Microphone is off, so this runs as a plain timer. Allow the microphone in Settings to see your pitch and level.</p>';
+
+function straw(seconds, title = 'Straw glides') {
+  return run(title, ui => {
+    ui.body.innerHTML = `<div class="clock num" id="c">${clock(seconds)}</div>
+      <p class="cue">Hum through the straw. Glide slowly from low to high and back down.</p>
+      <div class="viz"><canvas id="cv"></canvas></div>
+      <p class="small muted" id="rng">${ui.mic ? 'Your pitch appears as a line. Aim for smooth hills, no breaks.' : ''}</p>${micNote(ui.mic)}`;
+    ui.foot.innerHTML = '<button class="btn primary wide" id="fin">Finish</button>';
+    const pts = []; let t = 0, lo = Infinity, hi = 0;
+    const done = () => ui.end(t >= seconds * 0.5 ? { sec: Math.round(t), range: hi > lo ? Math.round(semis(hi, lo)) : 0 } : (toast('Under half done, not counted'), null));
+    $('#fin').onclick = done;
+    return {
+      tick(dt, m) {
+        t += dt;
+        $('#c').textContent = clock(seconds - t);
+        if (ui.mic) {
+          pts.push({ t, hz: m.voiced ? m.hz : 0 });
+          if (pts.length > 900) pts.shift();
+          if (m.voiced) { lo = Math.min(lo, m.hz); hi = Math.max(hi, m.hz); }
+          drawTrace($('#cv'), pts);
+          if (hi > lo) $('#rng').textContent = `Range so far: ${Math.round(semis(hi, lo))} semitones`;
+        }
+        if (t >= seconds) { beep(); done(); }
+      },
+    };
+  });
+}
+
+function sustain() {
+  return run('Sustained notes', ui => {
+    const REPS = 5, reps = [];
+    ui.body.innerHTML = `<div class="clock num" id="c">0.0</div>
+      <p class="cue" id="cue">Breathe in, then hold a comfortable "ooo".</p>
+      <div class="reps" id="reps">${'<span>-</span>'.repeat(REPS)}</div>
+      <p class="small muted" id="note">${ui.mic ? 'The clock starts when it hears you and stops when you stop. Stop while the note is still steady.' : 'Tap Start, hold the note, then tap Stop.'}</p>`;
+    ui.foot.innerHTML = ui.mic ? '<button class="btn wide" id="fin">Finish</button>' : '<button class="btn primary wide" id="tap">Start</button>';
+    let on = false, dur = 0, gap = 0, lead = 0, hzs = [];
+    const paint = () => { $('#reps').innerHTML = Array.from({ length: REPS }, (_, i) => reps[i] ? `<span class="got">${reps[i].s.toFixed(1)}s</span>` : '<span>-</span>').join(''); };
+    const finish = () => ui.end(reps.length >= 3 ? { reps: reps.map(r => r.s), best: Math.max(...reps.map(r => r.s)), steady: reps.filter(r => r.ok).length } : (toast('Fewer than 3 notes, not counted'), null));
+    const close = () => {
+      on = false;
+      if (dur < 1.5) { $('#cue').textContent = 'Too short to count. Breathe in and try again.'; return; }
+      const mid = median(hzs), sd = hzs.length ? Math.sqrt(mean(hzs.map(h => (1200 * Math.log2(h / mid)) ** 2))) : 0;
+      reps.push({ s: Math.round(dur * 10) / 10, ok: !hzs.length || sd < 40 });
+      paint(); beep(660, 90);
+      if (reps.length >= REPS) return finish();
+      $('#cue').textContent = (hzs.length ? (sd < 40 ? 'Steady. ' : 'A little wobble. ') : '') + 'Rest, breathe in, and go again.';
+    };
+    const open = () => { on = true; dur = 0; gap = 0; hzs = []; $('#cue').textContent = 'Hold it steady.'; };
+    if (ui.mic) $('#fin').onclick = finish;
+    else $('#tap').onclick = e => { on ? close() : open(); e.currentTarget.textContent = on ? 'Stop' : 'Start'; };
+    return {
+      tick(dt, m) {
+        if (ui.mic) {
+          if (!on) { lead = m.voiced ? lead + dt : 0; if (lead > 0.25) { open(); dur = lead; lead = 0; } }
+          else if (m.voiced) { gap = 0; dur += dt; if (dur > 0.4) hzs.push(m.hz); }
+          else { gap += dt; if (gap > 0.5) close(); else dur += dt; }
+        } else if (on) dur += dt;
+        if (on) $('#c').textContent = dur.toFixed(1);
+      },
+    };
+  });
+}
+
+// Level meter shared by projection and free speaking. rel = dB above the calibrated talking level.
+const meterHTML = '<div class="meter" id="mt"><div class="zone" style="left:46.7%;width:33.3%"></div><div class="lvl" id="lv"></div></div>';
+function setMeter(rel) {
+  const lv = $('#lv'); if (!lv) return;
+  lv.style.width = Math.max(0, Math.min(100, (rel + 10) / 30 * 100)) + '%';
+  lv.classList.toggle('in', rel >= 4 && rel <= 14);
+}
+function calibrate() {
+  return run('Set your talking level', ui => {
+    ui.body.innerHTML = `<p class="cue">Count from one to ten at your normal conversation volume, phone at arm's length.</p>
+      <div class="clock num" id="c">0:05</div><p class="small muted">The app uses this as the reference for "louder than talking". You can redo it under Guide.</p>`;
+    ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start</button>';
+    let t = -1; const dbs = [];
+    $('#go').onclick = e => { t = 0; e.currentTarget.disabled = true; };
+    return {
+      tick(dt, m) {
+        if (t < 0) return;
+        t += dt; $('#c').textContent = clock(5 - t);
+        if (m.db > Mic.noise + 8) dbs.push(m.db);
+        if (t >= 5) {
+          if (dbs.length < 20) { toast('Did not hear enough speech. Try again.'); return ui.end(null); }
+          DB.base = Math.round(median(dbs) * 10) / 10; save(); beep(); ui.end(DB.base);
+        }
+      },
+    };
+  });
+}
+async function project(seconds = 300) {
+  if (!(await Mic.on())) { /* runs as a timer */ } else if (DB.base == null) { if ((await calibrate()) == null) return null; }
+  const L = TEXT[langFor()];
+  return run('Projection', ui => {
+    ui.body.innerHTML = `<div class="row between"><div class="clock num" id="c">${clock(seconds)}</div><span class="pill off" id="pct"></span></div>
+      <p class="cue">Read aloud to a point across the room. Push from your breath, not your throat.</p>
+      ${ui.mic ? meterHTML + '<p class="small muted" id="hint">Keep the bar inside the green zone.</p>' : micNote(false)}
+      <div class="passage">${esc(L.passage)}</div><p class="small muted">Or read anything else you have to hand.</p>`;
+    ui.foot.innerHTML = '<button class="btn primary wide" id="fin">Finish</button>';
+    let t = 0, talk = 0, inZone = 0; const rels = [];
+    const done = () => ui.end(t >= seconds * 0.5 ? { sec: Math.round(t), inZone: talk ? Math.round(inZone / talk * 100) : null, avg: rels.length ? Math.round(mean(rels) * 10) / 10 : null } : (toast('Under half done, not counted'), null));
+    $('#fin').onclick = done;
+    return {
+      tick(dt, m) {
+        t += dt; $('#c').textContent = clock(seconds - t);
+        if (ui.mic) {
+          const rel = m.db - DB.base; setMeter(rel);
+          if (m.db > Mic.noise + 8 && rel > -8) {
+            talk += dt; rels.push(rel);
+            if (rel >= 4 && rel <= 14) inZone += dt;
+            $('#hint').textContent = rel > 14 ? 'Ease off, that is louder than you need.' : rel < 4 ? 'More breath behind it.' : 'Good. Hold that level.';
+          }
+          if (talk > 3) $('#pct').textContent = Math.round(inZone / talk * 100) + '% in zone';
+        }
+        if (t >= seconds) { beep(); done(); }
+      },
+    };
+  });
+}
+
+// Clarity block: four timed steps in the day's language.
+function clarity() {
+  const lang = langFor(), L = TEXT[lang];
+  const parts = [
+    { name: 'Loosen up', sec: 60, html: '<p class="cue">Lip trills, big chewing movements, tongue circles.</p><ul class="plain"><li>Lip trills: blow air so your lips flutter, with a hum</li><li>Chew as if on a large piece of toffee</li><li>Circle your tongue slowly around your teeth, both ways</li></ul>' },
+    { name: 'Over-articulate', sec: 180, html: `<p class="cue">Read with exaggerated mouth movements and hit every final consonant. Then read it again normally and keep some of that crispness.</p><div class="passage">${esc(L.passage)}</div><h3>Work on</h3><ul class="plain">${L.focus.map(f => `<li>${esc(f)}</li>`).join('')}</ul><p><b>Pairs:</b> ${L.pairs.map(esc).join(', ')}</p><p><b>Drill:</b> ${esc(L.twister)}. Slowly first, speed up only while it stays clean.</p>` },
+    { name: 'Shadow', sec: 240, html: `<p class="cue">Play a clear speaker and talk along half a second behind, copying rhythm and pauses.</p><p>${L.shadow.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' &middot; ')}</p><p class="small muted">These open in the browser and need a connection. Use headphones so you can hear both voices. Offline, shadow any saved podcast or audiobook.</p>` },
+    { name: 'Speak freely', sec: 120, html: '<p class="cue">Explain something you really have to say, such as your 60-second introduction. One point per sentence, then pause.</p><p class="small muted" id="recNote"></p>', record: true },
+  ];
+  return run(`Clarity: ${L.name}`, ui => {
+    let i = -1, t = 0, rec = null, done = 0;
+    ui.foot.innerHTML = '<button class="btn" id="skip">Skip step</button><button class="btn primary" id="next" style="flex:1">Next</button>';
+    const finish = () => { if (rec) rec.stop(false); ui.end(done >= 3 ? { lang, steps: done } : (toast('Fewer than 3 steps, not counted'), null)); };
+    const go = () => {
+      if (rec) { rec.stop(true); rec = null; }
+      i++; t = 0;
+      if (i >= parts.length) return finish();
+      const p = parts[i];
+      ui.body.innerHTML = `<h3>Step ${i + 1} of ${parts.length}: ${esc(p.name)}</h3><div class="clock num" id="c">${clock(p.sec)}</div>${p.html}`;
+      ui.body.scrollTop = 0;
+      $('#next').textContent = i === parts.length - 1 ? 'Finish' : 'Next';
+      if (p.record) {
+        rec = recorder('free', lang);
+        $('#recNote').textContent = rec ? 'Recording. It is saved under Weekly so you can listen back.' : 'Recording is not available, so this step runs as a timer.';
+      }
+    };
+    $('#skip').onclick = go;
+    $('#next').onclick = () => { done++; go(); };
+    go();
+    return {
+      tick(dt, m) {
+        if (i >= parts.length) return;
+        t += dt; if (rec) rec.feed(dt, m);
+        const c = $('#c'); if (c) c.textContent = clock(parts[i].sec - t);
+        if (t >= parts[i].sec) { beep(); done++; go(); }
+      },
+    };
+  });
+}
+
+/* ---------- Recording ---------- */
+// Records the open microphone stream and collects simple figures while it runs. stop(true) saves the clip.
+function recorder(kind, lang) {
+  if (!Mic.ok || !window.MediaRecorder) return null;
+  let mr; const chunks = [], hzs = [], dbs = []; let sec = 0, talk = 0, pauses = 0, quiet = 0;
+  try { mr = new MediaRecorder(Mic.stream); } catch (e) { return null; }
+  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  mr.start();
+  return {
+    feed(dt, m) {
+      sec += dt;
+      if (m.db > Mic.noise + 8) { talk += dt; dbs.push(m.db); if (quiet > 0.6) pauses++; quiet = 0; if (m.voiced) hzs.push(m.hz); }
+      else quiet += dt;
+    },
+    stop(keep) {
+      return new Promise(res => {
+        mr.onstop = async () => {
+          if (!keep || sec < 5) return res(null);
+          const clip = { id: Date.now(), date: today(), kind, lang, sec: Math.round(sec), hz: Math.round(median(hzs)), talk: Math.round(talk / sec * 100), pauses,
+            rel: DB.base != null && dbs.length ? Math.round((mean(dbs) - DB.base) * 10) / 10 : null, blob: new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }) };
+          try { await idb.put(clip); } catch (e) {}
+          res(clip);
+        };
+        try { mr.stop(); } catch (e) { res(null); }
+      });
+    },
+  };
+}
+function weeklyClip() {
+  return run('Weekly recording', ui => {
+    const SEC = 60;
+    ui.body.innerHTML = `<div class="clock num" id="c">${clock(SEC)}</div><p class="cue">Talk for one minute: your week, or your introduction. Same distance from the phone each time.</p>${micNote(ui.mic)}`;
+    ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start recording</button>';
+    let rec = null, t = -1;
+    $('#go').onclick = e => {
+      rec = recorder('weekly', langFor());
+      if (!rec) { toast('Recording needs the microphone'); return; }
+      t = 0; e.currentTarget.textContent = 'Stop and save'; e.currentTarget.onclick = fin;
+    };
+    const fin = async () => { const r = rec; rec = null; t = -1; const clip = await r.stop(true); ui.end(clip || (toast('Too short, not saved'), null)); };
+    return { tick(dt, m) { if (t < 0 || !rec) return; t += dt; rec.feed(dt, m); $('#c').textContent = clock(SEC - t); if (t >= SEC) { beep(); fin(); } } };
+  });
+}
+
+/* ---------- Drill: finish the sentence strongly ---------- */
+function sentenceDrill() {
+  const L = TEXT[langFor()], text = L.sentences[Math.floor(Math.random() * L.sentences.length)];
+  return run('Sentence finish', ui => {
+    ui.body.innerHTML = `<p class="muted">Breathe in, start at full volume, and let your pitch fall at the end.</p>
+      <div class="passage" style="font-size:22px;font-weight:600">${esc(text)}</div>
+      <div class="viz"><canvas id="cv"></canvas></div><div id="out" class="verdict"></div>${micNote(ui.mic)}`;
+    ui.foot.innerHTML = '<button class="btn primary wide" id="go">Say it</button>';
+    let on = false, t = 0, quiet = 0, fr = [];
+    const start = () => { on = true; t = 0; quiet = 0; fr = []; $('#out').innerHTML = ''; $('#go').textContent = 'Listening...'; $('#go').disabled = true; };
+    $('#go').onclick = () => ui.mic ? start() : toast('This drill needs the microphone');
+    const judge = () => {
+      on = false; $('#go').disabled = false; $('#go').textContent = 'Again';
+      const v = fr.filter(f => f.hz);
+      if (v.length < 12) { $('#out').innerHTML = '<b class="no">Not heard</b><span>Say the whole sentence a little louder.</span>'; return; }
+      const cut = a => ({ head: a.slice(0, Math.ceil(a.length * 0.5)), tail: a.slice(Math.floor(a.length * 0.75)) });
+      const p = cut(v.map(f => f.hz)), l = cut(v.map(f => f.db));
+      const fall = semis(median(p.tail), median(p.head)), hold = mean(l.tail) - mean(l.head);
+      const first = mean(v.slice(0, Math.max(3, Math.floor(v.length * 0.15))).map(f => f.db)) - mean(v.map(f => f.db));
+      const res = { d: today(), fall: Math.round(fall * 10) / 10, hold: Math.round(hold * 10) / 10, start: Math.round(first * 10) / 10 };
+      DB.drills.push(res); if (DB.drills.length > 200) DB.drills.shift(); save();
+      const line = (ok, label, msg) => `<b class="${ok ? 'ok' : 'no'}">${label}</b><span>${msg}</span>`;
+      $('#out').innerHTML =
+        line(first > -3, 'Start', first > -3 ? 'Full volume from the first word.' : 'You crept in. Breathe first, then start at full volume.') +
+        line(fall <= -1, 'Pitch', fall <= -1 ? `Fell by ${Math.abs(res.fall)} semitones at the end.` : fall > 1 ? 'Rose at the end, which sounds like a question.' : 'Stayed flat. Let it drop on the last word.') +
+        line(hold > -5, 'Volume', hold > -5 ? 'Held to the end.' : `Faded by ${Math.abs(Math.round(hold))} dB. Finish the sentence at the same volume.`);
+    };
+    return {
+      tick(dt, m) {
+        if (!on) return;
+        t += dt; fr.push({ t, hz: m.voiced ? m.hz : 0, db: m.db });
+        const any = fr.some(f => f.hz);
+        quiet = m.voiced ? 0 : quiet + dt;
+        drawTrace($('#cv'), fr, 6);
+        if ((any && quiet > 0.9) || t > 8) judge();
+      },
+    };
+  });
+}
+
+/* ---------- Weekly dictation test ---------- */
+const words = s => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+// Word-level comparison: returns the original words flagged where the dictation missed or changed them.
+function compare(orig, got) {
+  const a = words(orig), b = words(got), n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const miss = new Array(n).fill(true); let i = 0, j = 0;
+  while (i < n && j < m) { if (a[i] === b[j]) { miss[i] = false; i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++; }
+  const same = dp[0][0];
+  return { errors: Math.max(n, m) - same, total: n, missed: a.filter((_, k) => miss[k]), flags: miss };
+}
+function markPassage(text, flags) {
+  let k = 0;
+  return text.split(/(\s+)/).map(tok => { if (!words(tok).length) return esc(tok); const f = flags[k++]; return f ? `<mark>${esc(tok)}</mark>` : esc(tok); }).join('');
+}
+
+/* ---------- Views ---------- */
+let tab = 'today', wkLang = null;
+const view = $('#view');
+function show(t) {
+  tab = t || tab;
+  for (const b of document.querySelectorAll('#tabs button')) b.toggleAttribute('aria-current', false), b.dataset.tab === tab && b.setAttribute('aria-current', 'page');
+  ({ today: vToday, drills: vDrills, weekly: vWeekly, progress: vProgress, guide: vGuide })[tab]();
+  view.scrollTop = 0;
+}
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); };
+const EX = { straw: () => straw(150), clarity, sustain, project: () => project(300) };
+function resultText(id, r) {
+  if (!r) return '';
+  if (id === 'straw') return r.range ? `${r.range} semitone range` : 'Done';
+  if (id === 'clarity') return TEXT[r.lang].name;
+  if (id === 'sustain') return `Best ${r.best.toFixed(1)}s`;
+  if (id === 'project') return r.inZone != null ? `${r.inZone}% in zone` : 'Done';
+}
+async function doStep(id) {
+  if (!DB.start) { DB.start = today(); save(); }
+  const r = await EX[id]();
+  if (r) { day()[id] = r; save(); }
+  return r;
+}
+async function doRoutine() {
+  for (const s of STEPS) {
+    if (day()[s.id]) continue;
+    const r = await doStep(s.id);
+    if (!r) break;
+  }
+  Mic.off(); show('today');
+  if (isFull(today())) toast('Routine complete');
+}
+function vToday() {
+  const d = day(), n = dayNo(), lang = langFor(), k = streak(), full = isFull(today());
+  const left = STEPS.filter(s => !d[s.id]).reduce((s, x) => s + x.mins, 0);
+  view.innerHTML = `
+    <div><h3>${niceDate(today())}</h3><h1>Voice</h1>
+      <p class="muted">${DB.start ? (n <= PLAN_DAYS ? `Day ${n} of ${PLAN_DAYS}` : `Day ${n}, past the 8 weeks`) : 'An 8-week routine, about 20 minutes a day'}${k ? ` &middot; ${k} day streak` : ''}</p></div>
+    <button class="btn primary wide" id="routine" ${full ? 'disabled' : ''}>${full ? 'Done for today' : isPart(today()) ? `Continue, about ${Math.ceil(left)} min left` : 'Start today\'s routine'}</button>
+    ${STEPS.map(s => `<div class="card ${d[s.id] ? 'done' : ''}"><button class="step" data-step="${s.id}">
+        <b>${s.name}${s.id === 'clarity' ? ': ' + TEXT[d.clarity ? d.clarity.lang : lang].name : ''}</b><small>${s.sub} &middot; ${s.mins} min</small>
+        <span class="st pill ${d[s.id] ? '' : 'off'}">${d[s.id] ? esc(resultText(s.id, d[s.id])) : 'Start'}</span></button>
+        ${s.id === 'clarity' && !d.clarity ? `<div class="row between"><span class="small muted">Languages alternate daily</span><div class="seg" id="lang"><button data-l="en" aria-pressed="${lang === 'en'}">English</button><button data-l="de" aria-pressed="${lang === 'de'}">Deutsch</button></div></div>` : ''}
+      </div>`).join('')}
+    <div class="card"><div class="row between"><div><b>Quick warm-up</b><p class="small muted">2 minutes of straw humming before your first call</p></div><button class="btn" id="warm">Start</button></div></div>`;
+  $("#routine").onclick = doRoutine;
+  $('#warm').onclick = async () => { const r = await straw(120, 'Quick warm-up'); Mic.off(); if (r) { day().warm = (day().warm || 0) + 1; save(); toast('Warm-up logged'); } };
+  view.querySelectorAll('[data-step]').forEach(b => b.onclick = async () => { await doStep(b.dataset.step); Mic.off(); show('today'); });
+  const lg = $('#lang'); if (lg) lg.onclick = e => { const b = e.target.closest('button'); if (b) { DB.lang[today()] = b.dataset.l; save(); show(); } };
+}
+function vDrills() {
+  const lang = langFor(), L = TEXT[lang], last = DB.drills.slice(-10);
+  const falls = last.filter(x => x.fall <= -1).length, holds = last.filter(x => x.hold > -5).length;
+  view.innerHTML = `
+    <h1>Drills</h1>
+    <div class="card"><h2>Sentence finish</h2><p class="muted">Say one sentence. The app checks that you start at full volume, hold the volume to the end, and let the pitch fall.</p>
+      <button class="btn primary wide" id="sd">Start</button>
+      ${last.length ? `<p class="small muted">Last ${last.length}: pitch fell in ${falls}, volume held in ${holds}.</p>` : ''}</div>
+    <div class="card"><h2>To sound more authoritative</h2><ul class="plain">
+      <li>Breathe in before you speak, and start at full volume</li><li>Finish sentences at the same volume, with your pitch falling</li>
+      <li>Slow down, and pause instead of saying "um"</li><li>Do not force your voice lower: that strains it</li>
+      <li>One point per sentence, then pause</li><li>Say figures and names more slowly than feels natural</li></ul></div>
+    <div class="card"><div class="row between"><h2>Clarity: ${L.name}</h2><div class="seg" id="lang"><button data-l="en" aria-pressed="${lang === 'en'}">English</button><button data-l="de" aria-pressed="${lang === 'de'}">Deutsch</button></div></div>
+      <ul class="plain">${L.focus.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
+      <p><b>Pairs:</b> ${L.pairs.map(esc).join(', ')}</p><p><b>Drill:</b> ${esc(L.twister)}</p></div>
+    <div class="card"><h2>Single exercises</h2><div class="row">
+      <button class="btn" data-x="straw">Straw</button><button class="btn" data-x="sustain">Sustained</button><button class="btn" data-x="project">Projection</button><button class="btn" data-x="clarity">Clarity</button></div>
+      <p class="small muted">Extra practice. These also count towards today if not done yet.</p></div>`;
+  $('#sd').onclick = async () => { await sentenceDrill(); Mic.off(); show(); };
+  $('#lang').onclick = e => { const b = e.target.closest('button'); if (b) { DB.lang[today()] = b.dataset.l; save(); show(); } };
+  view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { const r = await EX[b.dataset.x](); Mic.off(); if (r && !day()[b.dataset.x]) { if (!DB.start) DB.start = today(); day()[b.dataset.x] = r; save(); } show(); });
+}
+async function vWeekly() {
+  const lang = wkLang || langFor(), L = TEXT[lang];
+  let clips = []; try { clips = (await idb.all()).sort((a, b) => b.id - a.id); } catch (e) {}
+  if (tab !== 'weekly') return;
+  const lastW = clips.find(c => c.kind === 'weekly'), due = !lastW || daysBetween(lastW.date, today()) >= 7;
+  const tests = DB.dict.filter(x => x.lang === lang).slice(-6).reverse();
+  view.innerHTML = `
+    <h1>Weekly</h1>
+    <div class="card ${due ? '' : 'done'}"><div class="row between"><h2>One-minute recording</h2><span class="pill ${due ? 'off' : ''}">${lastW ? (due ? 'Due' : 'Done this week') : 'First one'}</span></div>
+      <p class="muted">Record one minute each week and listen back against the earlier ones.</p>
+      <button class="btn primary wide" id="rec">Record one minute</button></div>
+    <div class="card"><div class="row between"><h2>Dictation test</h2><div class="seg" id="lang"><button data-l="en" aria-pressed="${lang === 'en'}">English</button><button data-l="de" aria-pressed="${lang === 'de'}">Deutsch</button></div></div>
+      <p class="muted">Tap the box, then the microphone key on your keyboard (keyboard set to ${L.name}), and read this paragraph aloud. Then tap Count errors.</p>
+      <div class="passage" id="pas">${esc(L.passage)}</div>
+      <textarea id="dic" placeholder="Dictate here" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <button class="btn primary wide" id="cnt">Count errors</button><div id="dres"></div>
+      ${tests.length ? `<table><tr><th>Date</th><th class="r">Errors</th><th>Words missed most</th></tr>${tests.map(x => `<tr><td>${niceDate(x.d)}</td><td class="r">${x.errors} of ${x.total}</td><td>${esc(x.missed.slice(0, 4).join(', '))}</td></tr>`).join('')}</table>` : ''}</div>
+    <div class="card"><h2>Recordings</h2>${clips.length ? '' : '<p class="muted">Nothing recorded yet. Weekly recordings and the "Speak freely" step are kept here, on this phone only.</p>'}
+      <div id="clips">${clips.map(c => `<div class="rec" data-id="${c.id}"><div class="row between"><b>${niceDate(c.date)} &middot; ${c.kind === 'weekly' ? 'Weekly' : 'Speak freely'}${c.lang ? ' &middot; ' + TEXT[c.lang].name : ''}</b><button class="btn small" data-del="${c.id}" style="min-height:36px;padding:6px 10px">Delete</button></div>
+        <audio controls preload="none" data-clip="${c.id}"></audio>
+        <span class="small muted num">${c.sec}s${c.hz ? ` &middot; pitch ${c.hz} Hz` : ''} &middot; speaking ${c.talk}% of the time &middot; ${c.pauses} pauses${c.rel != null ? ` &middot; ${c.rel >= 0 ? '+' : ''}${c.rel} dB vs talking level` : ''}</span></div>`).join('')}</div></div>`;
+  $('#rec').onclick = async () => { const c = await weeklyClip(); Mic.off(); if (c) toast('Saved'); show(); };
+  $('#lang').onclick = e => { const b = e.target.closest('button'); if (b) { wkLang = b.dataset.l; show(); } };
+  $('#cnt').onclick = () => {
+    const got = $('#dic').value.trim();
+    if (words(got).length < 10) { toast('Dictate the paragraph first'); return; }
+    const r = compare(L.passage, got);
+    DB.dict.push({ d: today(), lang, errors: r.errors, total: r.total, missed: r.missed }); save();
+    $('#pas').innerHTML = markPassage(L.passage, r.flags);
+    $('#dres').innerHTML = `<p><b>${r.errors} errors in ${r.total} words.</b> ${r.missed.length ? 'Underlined words were not recognised. Pick your two most common mistakes and work only on those this week.' : 'Every word was recognised.'}</p>`;
+  };
+  for (const a of view.querySelectorAll('audio')) { const c = clips.find(x => x.id === +a.dataset.clip); if (c && c.blob) a.src = URL.createObjectURL(c.blob); }
+  $('#clips').onclick = async e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    if (b.dataset.armed) { await idb.del(+b.dataset.del); show(); }
+    else { b.dataset.armed = 1; b.textContent = 'Confirm delete'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; b.classList.remove('danger'); } }, 3000); }
+  };
+}
+function vProgress() {
+  const start = DB.start || today(), n = dayNo();
+  const dates = Object.keys(DB.days).sort(), fullDays = dates.filter(isFull).length;
+  const sus = dates.filter(d => DB.days[d].sustain).map(d => ({ d, v: DB.days[d].sustain.best }));
+  const pro = dates.filter(d => DB.days[d].project && DB.days[d].project.inZone != null).map(d => ({ d, v: DB.days[d].project.inZone }));
+  view.innerHTML = `
+    <h1>Progress</h1>
+    <div class="kpis"><div class="kpi"><b>${streak()}</b><span>day streak</span></div><div class="kpi"><b>${fullDays}</b><span>full days</span></div><div class="kpi"><b>${sus.length ? Math.max(...sus.map(x => x.v)).toFixed(1) + 's' : '-'}</b><span>longest note</span></div></div>
+    <div class="card"><h2>8 weeks</h2><div class="grid56">${Array.from({ length: PLAN_DAYS }, (_, i) => { const d = shift(start, i); return `<i class="${isFull(d) ? 'full' : isPart(d) ? 'part' : ''}${d === today() ? ' now' : ''}" title="${d}"></i>`; }).join('')}</div>
+      <p class="small muted">Filled: full routine. Tinted: part of it. Give it 6 to 8 weeks${n > PLAN_DAYS ? '. You are past the 8 weeks, so compare your first and latest weekly recordings' : ''}.</p></div>
+    <div class="card"><h2>Longest sustained note</h2>${sus.length > 1 ? '<canvas id="ch1"></canvas>' : '<p class="muted">Shows after two days of sustained notes.</p>'}</div>
+    <div class="card"><h2>Projection, time in zone</h2>${pro.length > 1 ? '<canvas id="ch2"></canvas>' : '<p class="muted">Shows after two days of projection with the microphone on.</p>'}</div>
+    <div class="card"><h2>Recent days</h2>${dates.length ? `<table><tr><th>Day</th><th class="r">Straw</th><th class="r">Note</th><th class="r">Zone</th><th>Clarity</th></tr>${dates.slice(-10).reverse().map(d => { const x = DB.days[d]; return `<tr><td>${niceDate(d)}</td><td class="r">${x.straw ? (x.straw.range || 'ok') : '-'}</td><td class="r">${x.sustain ? x.sustain.best.toFixed(1) : '-'}</td><td class="r">${x.project ? (x.project.inZone != null ? x.project.inZone + '%' : 'ok') : '-'}</td><td>${x.clarity ? x.clarity.lang.toUpperCase() : '-'}</td></tr>`; }).join('')}</table><p class="small muted">Straw: range in semitones. Note: longest hold in seconds.</p>` : '<p class="muted">Nothing logged yet.</p>'}</div>`;
+  if (sus.length > 1) lineChart($('#ch1'), sus, 's');
+  if (pro.length > 1) lineChart($('#ch2'), pro, '%');
+}
+function lineChart(cv, pts, unit) {
+  const { g, w, h } = fitCanvas(cv, 150), vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs), pad = 26, span = hi - lo || 1;
+  const x = i => pad + i / (pts.length - 1) * (w - pad * 2), y = v => h - 24 - (v - lo) / span * (h - 48);
+  g.strokeStyle = css('--line'); g.lineWidth = 1; g.beginPath(); g.moveTo(pad, h - 24); g.lineTo(w - pad, h - 24); g.stroke();
+  g.strokeStyle = css('--accent'); g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(x(i), y(p.v)) : g.moveTo(x(i), y(p.v))); g.stroke();
+  g.fillStyle = css('--accent'); pts.forEach((p, i) => { g.beginPath(); g.arc(x(i), y(p.v), 3, 0, 7); g.fill(); });
+  g.fillStyle = css('--ink'); g.font = '600 12px system-ui'; g.textAlign = 'left'; g.fillText(vs[0] + unit, pad, y(vs[0]) - 8);
+  g.textAlign = 'right'; g.fillText(vs[vs.length - 1] + unit, w - pad, y(vs[vs.length - 1]) - 8);
+  g.fillStyle = css('--muted'); g.font = '12px system-ui'; g.textAlign = 'left'; g.fillText(niceDate(pts[0].d), pad, h - 6);
+  g.textAlign = 'right'; g.fillText(niceDate(pts[pts.length - 1].d), w - pad, h - 6);
+}
+function vGuide() {
+  view.innerHTML = `
+    <h1>Guide</h1>
+    <div class="card"><h2>Get it checked first</h2><p>Voice problems that keep coming back are worth a GP visit. Ask about an ENT referral and a voice-specialist speech therapist. Mention reflux, a blocked nose, and any steroid spray or inhaler.</p>
+      <p><b>Go urgently</b> if you have trouble breathing or swallowing, or cough up blood.</p>
+      <p class="small muted">This app measures pitch and loudness from the microphone. It cannot examine your vocal cords and is not a diagnosis. Stop an exercise if it hurts or your voice gets worse.</p></div>
+    <div class="card"><h2>For your triggers</h2><ul class="plain">
+      <li><b>Flights:</b> sip water regularly and go easy on alcohol</li>
+      <li><b>Exercise:</b> breathe through your nose when you can, then drink and hum gently afterwards</li>
+      <li><b>Quiet days:</b> 2 minutes of straw humming before your first call (Quick warm-up on Today)</li>
+      <li><b>When it is hoarse:</b> rest it, and avoid both whispering and loud talking</li></ul></div>
+    <div class="card"><h2>The routine</h2><ul class="plain">
+      <li><b>Straw:</b> hum through a drinking straw, gliding from low to high and back</li>
+      <li><b>Clarity:</b> slow down and finish your words. English and German on alternate days</li>
+      <li><b>Sustained notes:</b> hold a comfortable "ooo" as long as it stays steady, 5 times</li>
+      <li><b>Projection:</b> read aloud to a point across the room, pushing from your breath</li></ul>
+      <p class="small muted">Sticking with it matters more than any single session. Give it 6 to 8 weeks.</p></div>
+    <div class="card"><h2>Microphone</h2><p class="muted">Sound is analysed on this phone and never sent anywhere. Recordings stay on this phone. Keep the phone at the same distance each time, about arm's length, so levels compare.</p>
+      <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button></div></div>
+    <div class="card"><h2>Reminder</h2><p class="muted">The app cannot send reminders. Set a daily alarm in your phone's Clock or Reminders app for a time you are usually alone.</p></div>`;
+  $('#cal').onclick = async () => { if (!(await Mic.on())) return toast('Allow the microphone first'); const r = await calibrate(); Mic.off(); if (r != null) toast('Talking level set'); show(); };
+}
+
+show('today');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
