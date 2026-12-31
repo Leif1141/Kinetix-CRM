@@ -1061,7 +1061,7 @@ async function vWeekly() {
       <button class="btn primary wide" id="cnt">Count errors</button><div id="dres"></div>
       ${tests.length ? `<table><tr><th>Date</th><th class="r">Errors</th><th>Words missed</th></tr>${tests.map(x => `<tr><td>${niceDate(x.d)}</td><td class="r">${x.errors} of ${x.total}</td><td>${esc(x.missed.slice(0, 4).join(', '))}</td></tr>`).join('')}</table>` : ''}</div>
     <div class="card"><h2>Filler words</h2>
-      <p class="muted">Dictate a minute of free speech with the keyboard microphone (${L.name}), then tap Count fillers. Dictation usually leaves out "um" and "äh" by itself, so those are counted by sound in your recordings instead.</p>
+      <p class="muted">Dictate a minute of free speech with the keyboard microphone (${L.name}), then tap Count fillers. Talk as you normally would and do not correct the text. Every "um", "äh", "like" and similar word that dictation writes down is counted.</p>
       <textarea id="ftx" placeholder="Dictate here" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
       <button class="btn primary wide" id="fcnt">Count fillers</button><div id="fres"></div>
       ${fills.length ? `<table><tr><th>Date</th><th class="r">Per 100 words</th><th>Most used</th></tr>${fills.map(x => `<tr><td>${niceDate(x.d)}</td><td class="r">${x.per}</td><td>${esc(x.top.join(', '))}</td></tr>`).join('')}</table>` : ''}</div>
