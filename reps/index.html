@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily reps</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Reps">
+<meta name="theme-color" content="#F1F3EE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: a training log that plays like a game. Chalk ground, chunky pressable buttons, one colour per skill, a score ring as the hero of every result. */
+  --ground:#F1F3EE; --card:#FFFFFF; --ink:#14181B; --mute:#5C666B; --line:#D6DAD3; --shade:#C4C9C0;
+  --on:#0A7468; --on-soft:#DDEFEA; --mark:#FFD94D; --off:#B3372B; --xp:#E8A100;
+  --eyes:#0A7468; --posture:#2456C8; --hands:#D2570F; --loose:#7A45C2; --memory:#C2327A;
+  --display:"Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
+  --body:"Onest", "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --ground:#0F1213; --card:#181C1E; --ink:#ECEFEA; --mute:#98A3A6; --line:#2B3235; --shade:#050607;
+  --on:#45C9B6; --on-soft:#12302C; --off:#FF8274; --xp:#FFC83D;
+  --eyes:#45C9B6; --posture:#7FA6FF; --hands:#FF9A5C; --loose:#B994F5; --memory:#F47DB6; color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --ground:#0F1213; --card:#181C1E; --ink:#ECEFEA; --mute:#98A3A6; --line:#2B3235; --shade:#050607;
+  --on:#45C9B6; --on-soft:#12302C; --off:#FF8274; --xp:#FFC83D;
+  --eyes:#45C9B6; --posture:#7FA6FF; --hands:#FF9A5C; --loose:#B994F5; --memory:#F47DB6; color-scheme:dark; }
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px 90px}
+header{padding-top:calc(14px + env(safe-area-inset-top))!important}
+header{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:14px 0 10px;border-bottom:2px solid var(--ink)}
+.brand{font-family:var(--display);font-weight:800;font-size:30px;line-height:1;text-transform:uppercase;letter-spacing:.02em;text-decoration:none;color:inherit}
+.chips{display:flex;gap:8px;margin-left:auto;align-items:center}
+.chip{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;padding:4px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip svg{width:16px;height:16px}
+.chip .bar{width:54px;height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+.chip .bar i{display:block;height:100%;background:var(--xp)}
+nav{display:flex;gap:2px;flex-wrap:wrap;width:100%}
+nav a{text-decoration:none;color:var(--mute);padding:6px 11px;border-radius:8px;font-weight:600;font-size:15px}
+nav a[aria-current="page"]{background:var(--ink);color:var(--ground)}
+h1,h2,h3{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.01em;margin:0;line-height:1;text-wrap:balance}
+h1{font-size:clamp(40px,6.5vw,68px)} h2{font-size:34px} h3{font-size:22px}
+p{margin:0}
+.lede{max-width:62ch;color:var(--mute)}
+.tag{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.btn{border:2px solid var(--ink);background:var(--ink);color:var(--ground);padding:10px 18px;border-radius:12px;font-weight:700;box-shadow:0 4px 0 var(--shade);text-decoration:none;display:inline-block;transition:transform .05s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shade)}
+.btn.go{background:var(--mc,var(--on));border-color:var(--mc,var(--on));color:#fff;font-size:18px;padding:13px 24px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.go{color:#0F1213}} :root[data-theme="dark"] .btn.go{color:#0F1213}
+.btn.alt{background:var(--card);color:var(--ink);border-color:var(--line)}
+.btn.sm{padding:5px 12px;font-size:14px;border-width:1px;box-shadow:0 2px 0 var(--shade);border-radius:9px}
+.btn:disabled{opacity:.4;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:20px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.head{padding:24px 0 0}
+.head .lede{margin-top:8px}
+.note{font-size:14px;color:var(--mute)}
+.warn{font-size:14px;color:var(--off)}
+ul.plain{margin:0;padding-left:18px} ul.plain li{margin:5px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.cur td{background:var(--on-soft)}
+details.card{padding:0}
+details.card summary{padding:14px 18px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px}
+details.card summary::after{content:"+";font-family:var(--display);font-size:22px;line-height:1;color:var(--mute)}
+details.card[open] summary::after{content:"\2212"}
+details.card .in{padding:0 18px 16px}
+
+/* today */
+.hero{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;padding:26px 0 6px}
+.ringbox{position:relative;width:150px;height:150px;flex:none}
+.ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringbox circle{fill:none;stroke-width:12;stroke-linecap:round}
+.ringbox .bg{stroke:var(--line)}
+.ringbox .fg{stroke:var(--mc,var(--on));transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.ringbox .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;line-height:1}
+.ringbox .mid b{font-family:var(--display);font-weight:800;font-size:52px;font-variant-numeric:tabular-nums;display:block}
+.ringbox .mid span{font-size:12px;color:var(--mute);font-weight:600}
+.ringbox.sm{width:74px;height:74px}.ringbox.sm circle{stroke-width:14}.ringbox.sm .mid b{font-size:24px}
+.path{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+.node{display:grid;grid-template-columns:64px 1fr auto;gap:16px;align-items:center;padding:14px 18px;background:var(--card);border:2px solid var(--line);border-radius:18px;text-decoration:none;color:inherit;box-shadow:0 4px 0 var(--shade);transition:transform .05s}
+.node:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shade)}
+.node .dot{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:30px;border:4px solid var(--mc);color:var(--mc)}
+.node.done .dot{background:var(--mc);color:var(--card)}
+.node.next{border-color:var(--mc)}
+.node b{font-family:var(--display);font-size:26px;text-transform:uppercase;font-weight:800;line-height:1}
+.node .sub{color:var(--mute);font-size:14px;display:block;margin-top:2px}
+.node .r{text-align:right;line-height:1.1}
+.stars{color:var(--line);letter-spacing:2px;font-size:20px;white-space:nowrap}
+.stars i{font-style:normal;color:var(--xp)}
+.pill{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap;display:inline-block}
+.pill.now{background:var(--mark);border-color:var(--mark);color:#14181B}
+.pill.xp{background:var(--xp);border-color:var(--xp);color:#14181B}
+.pill.pb{background:var(--ink);border-color:var(--ink);color:var(--ground)}
+.pill.up{border-color:var(--on);color:var(--on)} .pill.dn{border-color:var(--off);color:var(--off)}
+.mission{border-left:8px solid var(--mark)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.badge{border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center;opacity:.45;font-size:13px;color:var(--mute);line-height:1.3}
+.badge b{display:block;font-family:var(--display);font-size:19px;text-transform:uppercase;color:var(--ink);line-height:1.05;margin-bottom:3px}
+.badge.got{opacity:1;border-color:var(--xp);background:color-mix(in srgb,var(--xp) 12%,var(--card))}
+.heat{display:grid;grid-template-columns:repeat(14,1fr);gap:4px}
+.heat i{aspect-ratio:1;border-radius:4px;background:var(--line)}
+.heat i[data-n="1"],.heat i[data-n="2"]{background:color-mix(in srgb,var(--on) 40%,var(--line))}
+.heat i[data-n="3"],.heat i[data-n="4"]{background:color-mix(in srgb,var(--on) 70%,var(--line))}
+.heat i[data-n="5"]{background:var(--on)}
+
+/* stage */
+.stage{position:relative;background:#0b0d0e;border-radius:16px;overflow:hidden;aspect-ratio:4/3;color:#fff;display:grid;place-items:center}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.stage .idle{position:relative;text-align:center;padding:24px;max-width:42ch;color:#c9d0d2}
+.stage .ring{position:absolute;inset:0;border:10px solid transparent;border-radius:16px;pointer-events:none;transition:border-color .15s}
+.stage.good .ring{border-color:#45C9B6}
+.stage.bad .ring{border-color:#FF8274}
+.hud{position:absolute;left:16px;right:16px;bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.hud .state{font-family:var(--display);font-weight:800;font-size:44px;line-height:1;text-transform:uppercase}
+.hud .clock{font-family:var(--display);font-weight:600;font-size:30px;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.hud .clock small{display:block;font-family:var(--body);font-size:13px;font-weight:600;opacity:.9}
+.prog{position:absolute;left:0;bottom:0;height:8px;background:#FFD94D;width:0;transition:width .3s linear}
+.prompt{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(92%,520px);background:rgba(11,13,14,.74);border-radius:12px;padding:10px 14px;text-align:center;font-size:17px;font-weight:600}
+.prompt small{display:block;font-size:12px;opacity:.75;font-weight:400}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:12px}
+.num{border-top:3px solid var(--mc,var(--ink));padding-top:6px}
+.num b{font-family:var(--display);font-weight:800;font-size:38px;line-height:1;display:block;font-variant-numeric:tabular-nums}
+.num span{font-size:13px;color:var(--mute);line-height:1.25;display:block}
+.res-top{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.res-top>.stack{flex:1;min-width:200px}
+.res-top .ringbox{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.tl{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--line);cursor:pointer}
+.tl i{display:block;height:100%}
+.tl .o,.key .o{background:var(--on)} .tl .d,.key .d{background:var(--off)} .tl .s,.key .s{background:var(--xp)} .tl .n,.key .n{background:var(--line)}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+#replay{width:100%;border-radius:10px;transform:scaleX(-1);background:#000}
+.fix{border-left:6px solid var(--mark);padding:2px 0 2px 12px;font-weight:600}
+.chart{width:100%;height:auto;display:block}
+.chart .ln{fill:none;stroke:var(--mc,var(--on));stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.chart .ar{fill:var(--mc,var(--on));opacity:.12}
+.chart .pt{fill:var(--mc,var(--on))}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart text{font-size:10px;fill:var(--mute);font-family:var(--body)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:20px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.gauge{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.gauge .t{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.gauge .t i{display:block;height:100%;background:var(--loose);width:0}
+label.sl{display:grid;grid-template-columns:110px 1fr 28px;gap:10px;align-items:center;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--on)}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px}
+.pacer{aspect-ratio:4/3;border-radius:16px;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;position:relative;overflow:hidden}
+.orb{width:34%;aspect-ratio:1;border-radius:50%;background:var(--loose);opacity:.9;transform:scale(.5);transition:transform linear}
+.pacer .lab{position:absolute;top:10%;left:0;right:0;font-family:var(--display);font-weight:800;font-size:38px;text-transform:uppercase;text-align:center;line-height:1.05;padding:0 16px}
+.pacer .cl{position:absolute;bottom:14px;right:16px;font-family:var(--display);font-size:26px;font-variant-numeric:tabular-nums;color:var(--mute)}
+.pacer .prog{background:var(--mc,var(--on))}
+.word{font-family:var(--display);font-weight:800;font-size:clamp(48px,9vw,96px);text-transform:uppercase;line-height:1}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--ink);color:var(--ground);padding:10px 18px;border-radius:999px;font-weight:700;transition:transform .3s;z-index:20;pointer-events:none;white-space:nowrap}
+#toast.on{transform:translate(-50%,0)}
+.fx{position:fixed;width:10px;height:10px;border-radius:2px;pointer-events:none;z-index:30;animation:fly var(--t,1s) ease-out forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(520deg);opacity:0}}
+.focus{overflow:hidden}
+.focus #stageWrap{position:fixed;inset:0;z-index:15;background:var(--ground);padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:0}
+.focus #stageWrap .stage,.focus #stageWrap .pacer{aspect-ratio:auto;flex:1;min-height:0;width:100%;max-width:1100px;margin:0 auto}
+.focus #stageWrap>.row{max-width:1100px;margin-inline:auto;width:100%}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:14px;max-width:520px}
+.week div{text-align:center;font-size:12px;font-weight:700;color:var(--mute)}
+.week i{display:grid;place-items:center;aspect-ratio:1;max-width:44px;margin:0 auto 3px;border-radius:50%;border:2px solid var(--line);font-style:normal;font-size:16px;color:transparent}
+.week .f i{background:#F26B1D;border-color:#F26B1D;color:#fff}
+.week .z i{background:var(--posture);border-color:var(--posture);color:#fff}
+.week .t i{border-color:var(--ink)}
+.chip.ice{border-color:var(--posture);color:var(--posture)}
+@media (max-width:820px){.two{grid-template-columns:1fr}nav{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);gap:0;padding-bottom:env(safe-area-inset-bottom)}nav a{padding:13px 0 11px;text-align:center;font-size:12px;border-radius:0}nav a[aria-current="page"]{background:transparent;color:var(--ink);box-shadow:inset 0 3px 0 var(--ink)}.wrap{padding-bottom:110px}#toast{bottom:76px}.chips .chip:last-child{display:none}.hero{grid-template-columns:1fr;gap:14px}.node{grid-template-columns:52px 1fr;}.node .dot{width:52px;height:52px;font-size:24px}.node .r{grid-column:2;text-align:left}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#today">Daily reps</a>
+    <div class="chips" id="chips"></div>
+    <nav id="nav"><a href="#today">Today</a><a href="#eyes">Eyes</a><a href="#posture">Posture</a><a href="#hands">Hands</a><a href="#loose">Loose</a><a href="#memory">Memory</a><a href="#progress">Progress</a></nav>
+  </header>
+  <main id="main"></main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ============ helpers and saved state ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dstr = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0,10); };
+const today = () => dstr(Date.now());
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); };
+const mean = a => a.length ? a.reduce((x,y) => x + y, 0) / a.length : 0;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEY = "reps.v1";
+let S = {t:0, days:{}, rung:1, ladder:[], mem:{n:8}, post:null, sens:1, xp:0, hist:null, cal:null, bestStreak:0, sound:true, freezes:0, frozen:{}};
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e){}
+let cloudRef = null, cloudOk = false, pushTimer = 0;
+function migrate(){
+  if (S.hist) return;
+  S.hist = {};
+  const put = (k, d, s, m) => (S.hist[k] = S.hist[k] || []).push(Object.assign({d, s:Math.round(s)}, m));
+  Object.keys(S.days).sort().forEach(k => { const d = S.days[k];
+    if (d.eyes && d.eyes.pct != null) put("eyes", k, d.eyes.pct, {downs:d.eyes.downs, best:d.eyes.best});
+    if (d.posture && d.posture.pct != null) put("posture", k, d.posture.pct, {});
+    if (d.hands && d.hands.spm != null) put("hands", k, .5 * d.hands.vis + .5 * clamp(d.hands.spm / 15, 0, 1) * 100, {vis:d.hands.vis, spm:d.hands.spm});
+    if (d.memory && d.memory.score != null) put("memory", k, 100 * d.memory.score / d.memory.n, {n:d.memory.n, right:d.memory.score});
+  });
+  S.xp = S.xp || Object.keys(S.days).reduce((a,k) => a + 15 * Object.keys(S.days[k]).length, 0);
+}
+migrate();
+function save(){
+  S.t = Date.now();
+  const keys = Object.keys(S.days).sort(); while (keys.length > 200) delete S.days[keys.shift()];
+  S.ladder = S.ladder.slice(-300);
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  if (typeof syncSoon === "function") syncSoon();
+  if (cloudOk){ clearTimeout(pushTimer); pushTimer = setTimeout(() => cloudRef.set(JSON.parse(JSON.stringify(S))).catch(()=>{}), 1500); }
+}
+async function initCloud(){
+  try{
+    if (!window.claude?.use) return;
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    cloudRef = db.doc("data/users/" + id + "/reps");
+    const snap = await cloudRef.get();
+    if (snap.metadata && snap.metadata.fromCache) return;
+    cloudOk = true;
+    if (snap.exists){ const d = snap.data(); if ((d.t||0) > (S.t||0)){ S = Object.assign(S, JSON.parse(JSON.stringify(d))); migrate(); settle(); try{localStorage.setItem(KEY, JSON.stringify(S))}catch(e){} if (!sess && !runner) render(); } else if ((S.t||0) > (d.t||0)) save(); }
+    else if (S.t) save();
+  }catch(e){}
+}
+const day = () => S.days[today()] || (S.days[today()] = {});
+const isPart = k => Object.keys(S.days[k] || {}).length > 0;
+/* Any one drill keeps the streak. A freeze covers a missed day: one is earned per 7 streak days, two at most. Same rules as the voice app. */
+function streak(){ let n = 0, d = new Date(); if (!isPart(dstr(d))) d.setDate(d.getDate()-1); while (isPart(dstr(d)) || S.frozen[dstr(d)]){ if (isPart(dstr(d))) n++; d.setDate(d.getDate()-1); } return n; }
+function settle(){
+  const first = Object.keys(S.days).filter(isPart).sort()[0]; if (!first) return 0;
+  const miss = [], d = new Date(); d.setDate(d.getDate()-1);
+  while (dstr(d) >= first && !isPart(dstr(d)) && !S.frozen[dstr(d)]){ miss.push(dstr(d)); if (miss.length > (S.freezes || 0)) return 0; d.setDate(d.getDate()-1); }
+  if (dstr(d) < first || !miss.length) return 0;
+  miss.forEach(k => { S.frozen[k] = 1; S.freezes--; }); save(); return miss.length;
+}
+function litToday(){ if (S.litDay === today() || !isPart(today())) return false; S.litDay = today(); const k = streak(); S.bestStreak = Math.max(S.bestStreak || 0, k); if (k && k % 7 === 0 && (S.freezes || 0) < 2){ S.freezes = (S.freezes || 0) + 1; return true; } return false; }
+function firstDay(){ const k = Object.keys(S.days).sort()[0]; return k || today(); }
+const week = () => Math.min(8, Math.floor((new Date(today()) - new Date(firstDay())) / 6048e5) + 1);
+
+/* ============ game layer: xp, levels, stars, badges ============ */
+const MODK = ["eyes","posture","hands","loose","memory"];
+const MOD = {
+  eyes:{t:"Hold the lens", sub:"60 seconds of talking with your eyes up", unit:"% on the lens"},
+  posture:{t:"Posture", sub:"The routine that changes how you sit, plus a camera check", unit:"% tall"},
+  hands:{t:"Talk with your hands", sub:"60 seconds, one prompt, hands in the frame", unit:"gesture score"},
+  loose:{t:"Let go", sub:"Two minutes of exhale-led breathing or a release sequence", unit:"done"},
+  memory:{t:"Memory palace", sub:"One list along a route you know", unit:"% in order"}
+};
+function doneOn(d, m){ const x = d && d[m]; if (!x) return false; return !!(x.done || (m === "eyes" && x.pct != null) || (m === "posture" && (x.routine || x.pct != null)) || (m === "hands" && x.spm != null) || (m === "loose" && (x.breath || x.pmr || x.face != null)) || (m === "memory" && x.score != null)); }
+const doneToday = m => doneOn(S.days[today()], m);
+function level(xp){ let n = 1, need = 60; while (xp >= need){ xp -= need; n++; need = 60 + (n - 1) * 30; } return {n, into:xp, need}; }
+const starsOf = s => s >= 90 ? 3 : s >= 75 ? 2 : s >= 50 ? 1 : 0;
+const starsHTML = s => `<span class="stars" aria-label="${starsOf(s)} of 3 stars">${[0,1,2].map(i => i < starsOf(s) ? "<i>&#9733;</i>" : "&#9733;").join("")}</span>`;
+const hist = k => (S.hist && S.hist[k]) || [];
+const bestOf = k => hist(k).reduce((a,x) => Math.max(a, x.s), 0);
+const BADGES = [
+  ["first","First rep","Finish any drill", () => S.xp > 0],
+  ["full","Full house","All five in one day", () => Object.values(S.days).some(d => MODK.every(m => doneOn(d, m)))],
+  ["s3","Three in a row","3 day streak", () => Math.max(S.bestStreak||0, streak()) >= 3],
+  ["s7","One week","7 day streak", () => Math.max(S.bestStreak||0, streak()) >= 7],
+  ["s30","The habit","30 day streak", () => Math.max(S.bestStreak||0, streak()) >= 30],
+  ["clean","Clean minute","A lens hold with no downward glance", () => hist("eyes").some(x => x.downs === 0)],
+  ["e90","Locked on","90% or more on the lens", () => bestOf("eyes") >= 90],
+  ["hold10","Ten second hold","Hold the lens 10 seconds unbroken", () => hist("eyes").some(x => x.best >= 10)],
+  ["cal","Calibrated","Run the gaze accuracy test", () => !!(S.cal && S.cal.acc != null)],
+  ["side","Side-on","Take four side-on posture measures", () => hist("side").length >= 4],
+  ["tall","Tall","90% or more in a posture check", () => bestOf("posture") >= 90],
+  ["rt10","Ten routines","Ten posture routines", () => Object.values(S.days).filter(d => d.posture && d.posture.routine).length >= 10],
+  ["h80","Speaking hands","Gesture score of 80", () => bestOf("hands") >= 80],
+  ["soft","Soft face","Face check softness of 85", () => bestOf("face") >= 85],
+  ["r3","Out in the wild","Reach ladder rung 3", () => S.rung >= 3],
+  ["r6","On every call","Reach ladder rung 6", () => S.rung >= 6],
+  ["r10","High stakes","Reach ladder rung 10", () => S.rung >= 10],
+  ["wild25","25 real reps","Log 25 real-world eye contact reps", () => S.ladder.length >= 25],
+  ["m12","Twelve stops","12 words in perfect order", () => (S.mem.best || 0) >= 12],
+  ["m20","Twenty stops","20 words in perfect order", () => (S.mem.best || 0) >= 20],
+  ["lv5","Level 5","Reach level 5", () => level(S.xp).n >= 5]
+];
+const badgeIds = () => BADGES.filter(b => { try { return b[3](); } catch(e){ return false; } }).map(b => b[0]);
+/* Records a finished drill. hk is the history series the score belongs to; leave it out for completion-only work. */
+function award(mod, score, m, hk, secs){
+  const wasLit = isPart(today()), d = day(), first = !doneToday(mod), before = badgeIds(), lv0 = level(S.xp).n;
+  let prev = null, best = null, pb = false;
+  if (hk){ const h = S.hist[hk] || (S.hist[hk] = []); if (h.length){ prev = h[h.length-1].s; best = h.reduce((a,x) => Math.max(a, x.s), 0); pb = score > best; } h.push(Object.assign({d:today(), s:score}, m)); if (h.length > 400) h.shift(); }
+  d[mod] = Object.assign(d[mod] || {}, m, {done:1, at:Date.now()});
+  if (hk) d[mod].top = Math.max(d[mod].top || 0, score);
+  d.sec = (d.sec || 0) + Math.round(secs || 0);
+  let xp = 10 + Math.round(score / 10) + (first ? 10 : 0) + (pb ? 10 : 0);
+  const full = first && MODK.every(doneToday); if (full) xp += 30;
+  S.xp += xp; const frz = litToday(wasLit); save();
+  const nb = badgeIds().filter(b => !before.includes(b)).map(id => BADGES.find(b => b[0] === id)[1]);
+  return {xp, pb, first, full, prev, best, up:level(S.xp).n > lv0 ? level(S.xp).n : 0, badges:nb, frz, lit:!wasLit ? streak() : 0};
+}
+function tone(f, d, type, when){ if (!S.sound) return; try { const a = tone.ctx || (tone.ctx = new (window.AudioContext || window.webkitAudioContext)()); a.resume(); const t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain(); o.type = type || "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d); } catch(e){} }
+const beep = () => tone(520, .18, "sine");
+const fanfare = big => (big ? [523,659,784,1047,1319] : [523,659,784]).forEach((f,i) => tone(f, .28, "triangle", i * .11));
+function confetti(n){ if (calm()) return; const cols = ["#FFD94D","#45C9B6","#FF8274","#7FA6FF","#F47DB6"]; for (let i = 0; i < n; i++){ const e = document.createElement("i"); e.className = "fx"; const a = Math.random() * 6.28, r = 140 + Math.random() * 360; e.style.cssText = `left:50%;top:38%;background:${cols[i % 5]};--dx:${Math.cos(a) * r}px;--dy:${Math.sin(a) * r + 160}px;--t:${.8 + Math.random() * .9}s`; document.body.appendChild(e); setTimeout(() => e.remove(), 1900); } }
+function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2600); }
+function celebrate(w, score){ fanfare(w.pb || w.full || w.up || score >= 90); if (w.pb || w.full || w.up || w.badges.length || score >= 90) confetti(w.full || w.up ? 110 : 60); }
+
+/* ============ content ============ */
+const PROMPTS = ["What are you working on this quarter, and why does it matter?","Explain what your company does to someone you just met.","Describe a decision you changed your mind about.","Walk through your plan for next week in three points.","Make the case for an investment you believe in.","Compare two options you are weighing right now.","Describe how a deal you know went from first contact to closing.","What is one thing most people in your field get wrong?","Tell the story of a negotiation that surprised you.","Explain a trend that is going up and one that is going down.","Describe the best manager you ever had.","What would you do with an extra free day each week?","Explain how something you know well actually works, step by step.","Give your view on a recent piece of news and what follows from it.","Describe a place you know well to someone who has never been there.","What are the three risks in your current project, largest first?"];
+const LADDER = [
+ ["Lens holds","Hold the lens drill here, daily. Head up, eyes on the lens while you talk."],
+ ["Video faces","Watch an interview. Hold the speaker's eye region 3 to 5 seconds, break sideways for 1, repeat for two minutes."],
+ ["Your own eyes","Talk to yourself in a mirror for 60 seconds. Four-second holds."],
+ ["Passers-by","Head up at the horizon when walking. One-second glance at the face plus a nod. Five a day."],
+ ["Service encounters","Cashier, barista, reception: look at the face during hello and thank you. Notice their eye colour. Three a day."],
+ ["Video calls","Lens for the first and last sentence of every turn. Face while listening."],
+ ["Familiar people, listening","While they talk, stay on their face about 70% of the time, in 3 to 5 second pieces."],
+ ["Familiar people, speaking","Finish each sentence on their eyes. Look away only to think, and sideways, never down."],
+ ["Strangers and new colleagues","A full conversation using the last two rungs. Eye contact through the handshake and the name."],
+ ["High stakes","Senior people, groups, disagreement. Hold gaze through your key point and two seconds of silence after it. In groups, one full sentence per person."]
+];
+const GESTURES = [
+ ["Count","We have three priorities: price, timing and people.","Show one, two, three on your fingers, one per word."],
+ ["Size","The risk is small, but the upside is large.","Pinch for small, open both hands wide for large."],
+ ["Contrast","On one side we have speed. On the other, certainty.","Place each idea with a different hand, left then right."],
+ ["Timeline","Last year we planned, this year we build, next year we scale.","Move one hand in three steps from your right to your left, so the viewer sees left to right."],
+ ["Trend","Costs are going down while quality goes up.","One hand falls, the other rises."],
+ ["Combine","We bring the two teams together into one.","Start with hands apart and bring them together."],
+ ["Precision","The number that matters is exactly four percent.","A small chop or pinch on the stressed word."],
+ ["Offer","So here is what I propose.","Both palms open and slightly up, toward the listener."]
+];
+const POSTURE_ROUTINE = week => { const sets = week <= 2 ? 1 : 2; return [
+ {n:"Thoracic extension", cue:"Hands behind head, lean back over the chair back, slow. 8 reps.", s:45 * sets},
+ {n:"Chin tucks", cue:"Back of head tall, draw the chin straight back, hold 5 to 10 seconds. 10 reps.", s:75},
+ {n:"Wall slides", cue:"Back, head and arms on a wall. Slide arms up and down without losing contact. 10 reps.", s:50 * sets},
+ {n:"Rows or prone Y-T-W", cue:"Band rows or lying face down: lift arms in Y, T, W. 10 to 12 reps, squeeze shoulder blades.", s:60 * sets},
+ {n:"Doorway chest stretch, left", cue:"Forearm on the door frame, step through. Hold.", s:30},
+ {n:"Doorway chest stretch, right", cue:"Other side. Hold.", s:30}]; };
+const RESET = [{n:"Stand up", cue:"Feet under hips.", s:5},{n:"Extend", cue:"Three slow backward bends over your hands.", s:10},{n:"Chin tucks", cue:"Three, tall through the crown.", s:8},{n:"Shoulder squeezes", cue:"Five squeezes, shoulders down.", s:8}];
+const PMR_SHORT = [["Hands and arms","Make fists, bend elbows, squeeze."],["Face and jaw","Scrunch the face, clench the jaw lightly."],["Shoulders and neck","Shrug shoulders to the ears."],["Belly and legs","Tighten the stomach, press legs together, toes up."]];
+const PMR_FULL = [["Right hand and forearm","Make a fist."],["Left hand and forearm","Make a fist."],["Upper arms","Bend elbows, tense biceps."],["Forehead","Raise the eyebrows high."],["Eyes and nose","Squeeze the eyes shut."],["Jaw","Clench lightly, press the tongue up."],["Neck","Press the head back gently."],["Shoulders","Shrug to the ears."],["Chest and back","Deep breath, pull shoulder blades together."],["Stomach","Tighten the abdomen."],["Thighs","Press knees together."],["Calves and feet","Point the toes up toward you."]];
+const pmrSteps = list => list.flatMap(([n,c]) => [{n:n + ": tense", cue:c, s:6},{n:n + ": release", cue:"Let go completely. Notice the difference.", s:list.length > 6 ? 20 : 25}]);
+const WORDS = "anchor apple arrow axe badge balloon banana barrel basket bell bench bicycle blanket boot bottle bridge broom bucket button cactus camera candle cannon carpet castle chain chair cheese cherry chimney clock cloud coin compass crown curtain desk diamond dolphin door dragon drum eagle engine envelope feather fence flag flute fork fountain garlic ghost giraffe glove guitar hammer harbour helmet honey horse island jacket kettle key kite knife ladder lamp lemon lighthouse lion lobster magnet mirror monkey mountain mushroom needle nest onion orange owl paddle paint pearl pencil piano pillow pirate pizza planet pumpkin rabbit radio rainbow ribbon river robot rocket rope saddle sandwich scarf scissors shark shovel skeleton snake spider spoon statue suitcase sword table telescope tent tiger tractor trumpet tunnel umbrella violin volcano wagon whale wheel window wizard zebra".split(" ");
+
+
+/* ============ camera and vision ============ */
+const Cam = {on:false, stream:null, vision:null, face:null, pose:null, video:null, err:"", sm:{}};
+async function loadVision(){
+  if (Cam.vision) return;
+  const v = await import(new URL("vision_bundle.mjs", location.href).href);
+  Cam.vision = {v, fs: await v.FilesetResolver.forVisionTasks(new URL("wasm", location.href).href)};
+}
+async function mk(kind){
+  const {v, fs} = Cam.vision;
+  const build = delegate => kind === "face"
+    ? v.FaceLandmarker.createFromOptions(fs, {baseOptions:{modelAssetPath:new URL("face_landmarker.task", location.href).href, delegate}, outputFaceBlendshapes:true, runningMode:"VIDEO", numFaces:1})
+    : v.PoseLandmarker.createFromOptions(fs, {baseOptions:{modelAssetPath:new URL("pose_landmarker_lite.task", location.href).href, delegate}, runningMode:"VIDEO", numPoses:1});
+  try { return await build("GPU"); } catch(e){ return await build("CPU"); }
+}
+let RUN = 0;
+async function camStart(needFace, needPose, run){
+  Cam.err = ""; Cam.sm = {};
+  if (!navigator.mediaDevices?.getUserMedia){ Cam.err = "This browser gives the page no camera access. The timed drills still work."; return false; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}, facingMode:"user"}, audio:false}); }
+  catch(e){ Cam.err = e && e.name === "NotFoundError" ? "No camera found." : "Camera not available. Allow the camera for this app in the browser or phone settings, then press the button again."; return false; }
+  const video = $("#vid");
+  if (run !== RUN || !video){ stream.getTracks().forEach(t => t.stop()); return false; }
+  Cam.stream = stream; Cam.video = video; video.srcObject = stream;
+  try { await video.play(); } catch(e){}
+  setHud("Loading", "");
+  try {
+    await loadVision();
+    if (needFace && !Cam.face) Cam.face = await mk("face");
+    if (needPose && !Cam.pose) Cam.pose = await mk("pose");
+  } catch(e){ if (run !== RUN) return false; camStop(); Cam.err = "The motion model could not load in this view. Use the timed drills and self-rating instead."; return false; }
+  if (run !== RUN) return false;
+  Cam.on = true; Cam.needFace = needFace; Cam.needPose = needPose; Cam.last = 0;
+  setTimeout(tick, 0);
+  return true;
+}
+function camStop(){
+  Cam.on = false;
+  if (Cam.stream){ Cam.stream.getTracks().forEach(t => t.stop()); Cam.stream = null; }
+  if (Cam.video) Cam.video.srcObject = null;
+}
+const bs = (cats, name) => { const c = cats.find(x => x.categoryName === name); return c ? c.score : 0; };
+/* Light smoothing: the raw landmark signals jitter frame to frame, which caused false state flips. */
+const smooth = (k, v, a) => (Cam.sm[k] = Cam.sm[k] == null ? v : Cam.sm[k] + (a || .45) * (v - Cam.sm[k]));
+function measure(){
+  const v = Cam.video, t = performance.now(), m = {t};
+  if (!v || v.readyState < 2 || !v.videoWidth) return m;
+  const ar = v.videoWidth / v.videoHeight;
+  if (Cam.needFace && Cam.face){
+    const r = Cam.face.detectForVideo(v, t);
+    if (r.faceLandmarks && r.faceLandmarks[0] && r.faceBlendshapes && r.faceBlendshapes[0]){
+      const L = r.faceLandmarks[0], c = r.faceBlendshapes[0].categories;
+      const eyeMid = {x:(L[33].x + L[263].x)/2, y:(L[33].y + L[263].y)/2}, eyeW = Math.hypot((L[263].x - L[33].x) * ar, L[263].y - L[33].y) || 1e-6;
+      m.face = true;
+      m.gv = smooth("gv", (bs(c,"eyeLookDownLeft") + bs(c,"eyeLookDownRight") - bs(c,"eyeLookUpLeft") - bs(c,"eyeLookUpRight")) / 2);
+      m.gh = smooth("gh", (bs(c,"eyeLookOutLeft") - bs(c,"eyeLookInLeft") + bs(c,"eyeLookInRight") - bs(c,"eyeLookOutRight")) / 2);
+      m.pitch = smooth("pitch", (L[1].y - eyeMid.y) / ((L[152].y - L[10].y) || 1e-6));
+      m.yaw = smooth("yaw", ((L[1].x - eyeMid.x) * ar) / eyeW);
+      const ey = (a, b, i) => (L[i].y - (L[a].y + L[b].y) / 2) / (Math.hypot((L[a].x - L[b].x) * ar, L[a].y - L[b].y) || 1e-6);
+      m.iv = L.length > 473 ? smooth("iv", (ey(33,133,468) + ey(362,263,473)) / 2) : 0;
+      m.jaw = bs(c,"jawOpen");
+      m.blink = (bs(c,"eyeBlinkLeft") + bs(c,"eyeBlinkRight")) / 2;
+      m.brow = (bs(c,"browDownLeft") + bs(c,"browDownRight")) / 2;
+      m.squint = (bs(c,"eyeSquintLeft") + bs(c,"eyeSquintRight")) / 2;
+      m.mouth = Math.max((bs(c,"mouthPressLeft") + bs(c,"mouthPressRight")) / 2, bs(c,"mouthPucker") * .6);
+      m.fpt = [L[33], L[263], L[1]];
+    }
+  }
+  if (Cam.needPose && Cam.pose){
+    const r = Cam.pose.detectForVideo(v, t);
+    const P = r.landmarks && r.landmarks[0];
+    if (P){ m.P = P; m.ar = ar; }
+    if (P && P[11].visibility > .5 && P[12].visibility > .5){
+      const shW = Math.hypot((P[11].x - P[12].x) * ar, P[11].y - P[12].y) || 1e-6;
+      const shY = (P[11].y + P[12].y) / 2, earY = (P[7].y + P[8].y) / 2;
+      m.pose = true; m.shW = smooth("shW", shW, .3); m.neck = smooth("neck", (shY - earY) / shW, .3); m.tilt = smooth("tilt", (P[11].y - P[12].y) / shW, .3);
+      m.shY = shY; m.nose = P[0]; m.sh = [P[11], P[12]]; m.ears = [P[7], P[8]]; m.ar = ar;
+      m.wr = [P[15], P[16]].map(w => ({x:w.x, y:w.y, ok: w.visibility > .55 && w.y < .99 && w.x > 0 && w.x < 1}));
+    }
+  }
+  return m;
+}
+function tick(){
+  if (!Cam.on) return;
+  let m; try { m = measure(); Cam.bad = 0; } catch(e){ m = {t:performance.now()}; if ((Cam.bad = (Cam.bad || 0) + 1) > 40){ Cam.face = Cam.pose = null; Cam.bad = 0; } }
+  const dt = Cam.last ? Math.min(.25, (m.t - Cam.last) / 1000) : 0; Cam.last = m.t;
+  if (sess) try { sess.step(m, dt); } catch(e){}
+  draw(m);
+  setTimeout(tick, 50);
+}
+function draw(m){
+  const cv = $("#ovl"), v = Cam.video; if (!cv || !v) return;
+  if (cv.width !== v.videoWidth){ cv.width = v.videoWidth || 640; cv.height = v.videoHeight || 480; }
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height; g.clearRect(0,0,W,H);
+  g.lineWidth = 3; g.strokeStyle = "rgba(69,201,182,.9)"; g.fillStyle = "rgba(255,217,77,.95)";
+  if (m.pose){
+    g.beginPath(); g.moveTo(m.sh[0].x*W, m.sh[0].y*H); g.lineTo(m.sh[1].x*W, m.sh[1].y*H); g.stroke();
+    m.ears.forEach(e => { g.beginPath(); g.arc(e.x*W, e.y*H, 5, 0, 7); g.stroke(); });
+    if (sess && sess.kind === "posture" && S.post){ const y = (m.shY - S.post.neck * m.shW) * H; g.save(); g.setLineDash([10,8]); g.strokeStyle = "rgba(255,217,77,.95)"; g.beginPath(); g.moveTo(Math.min(m.ears[0].x, m.ears[1].x)*W - 30, y); g.lineTo(Math.max(m.ears[0].x, m.ears[1].x)*W + 30, y); g.stroke(); g.restore(); }
+    if (sess && sess.kind === "hands"){ const x0 = Math.min(m.sh[0].x, m.sh[1].x), x1 = Math.max(m.sh[0].x, m.sh[1].x), pad = (x1 - x0) * .45; g.save(); g.setLineDash([10,8]); g.strokeStyle = "rgba(255,255,255,.55)"; g.strokeRect((x0 - pad)*W, m.shY*H, (x1 - x0 + 2*pad)*W, Math.min(1 - m.shY, m.shW * 1.25)*H); g.restore(); m.wr.forEach(w => { if (w.ok){ g.beginPath(); g.arc(w.x*W, w.y*H, 12, 0, 7); g.fill(); } }); }
+  }
+  if (m.line){ g.save(); g.lineWidth = 5; g.strokeStyle = "rgba(255,217,77,.95)"; g.beginPath(); g.moveTo(m.line[0].x*W, m.line[0].y*H); g.lineTo(m.line[1].x*W, m.line[1].y*H); g.stroke(); g.setLineDash([8,8]); g.strokeStyle = "rgba(255,255,255,.6)"; g.beginPath(); g.moveTo(m.line[1].x*W, m.line[1].y*H); g.lineTo(m.line[1].x*W, m.line[0].y*H); g.stroke(); g.restore(); }
+  if (m.face && sess && sess.kind !== "posture" && sess.kind !== "hands") m.fpt.slice(0,2).forEach(p => { g.beginPath(); g.arc(p.x*W, p.y*H, 4, 0, 7); g.fill(); });
+}
+function setHud(state, clock, cls, sub, frac){
+  const st = $("#hudState"), cl = $("#hudClock"), sg = $("#stage"), pg = $("#hudProg");
+  if (st) st.textContent = state;
+  if (cl) cl.innerHTML = (sub ? `<small>${esc(sub)}</small>` : "") + esc(clock);
+  if (pg && frac != null) pg.style.width = clamp(frac * 100, 0, 100) + "%";
+  if (sg){ sg.classList.toggle("good", cls === "good"); sg.classList.toggle("bad", cls === "bad"); }
+}
+const SENS = [1.35, 1, .75];
+/* How far the gaze has travelled from lens (0) toward this person's keyboard gaze (1). After calibration it blends three signals (eye blendshapes, iris position in the eye, head pitch), each weighted by how cleanly it separated lens from keyboard for this person. Before calibration it falls back to generic thresholds. */
+const GK = ["gv","iv","pitch"];
+function downScore(m, base, c){
+  if (c && c.w){ let z = 0, W = 0; GK.forEach(k => { const w = c.w[k]; if (w > 0){ z += w * (m[k] - base[k]) / c.d[k]; W += w; } }); return W ? z / W : 0; }
+  return Math.max((m.gv - base.gv) / .4, (m.pitch - base.pitch) / .11);
+}
+function gazeState(m, base, cal){
+  const k = SENS[S.sens] ?? 1;
+  if (downScore(m, base, cal || S.cal) > .5 * k) return "down";
+  const a = m.gv - base.gv, b = m.pitch - base.pitch, dh = Math.abs(m.gh - base.gh), dy = Math.abs(m.yaw - base.yaw);
+  return (dh > .22 * k || dy > .13 * k || a < -.28 * k || b < -.07 * k) ? "side" : "on";
+}
+const baseOf = arr => { const o = {}; ["gv","gh","pitch","yaw","iv"].forEach(k => o[k] = mean(arr.map(x => x[k]))); return o; };
+const sdOf = (arr, k) => { const mu = mean(arr.map(x => x[k])); return Math.sqrt(mean(arr.map(x => (x[k] - mu) ** 2))); };
+function postState(m){
+  const k = SENS[S.sens] ?? 1, p = S.post, drop = p.sNeck ? 1 - p.sNeck / p.neck : 0, thr = drop > .05 ? clamp(drop * .5, .04, .2) : .1;
+  return m.neck / p.neck < 1 - thr * k ? "slump" : m.shW / p.shW > 1 + .14 * k ? "lean" : Math.abs(m.tilt) > .09 * k ? "tilt" : "tall";
+}
+
+/* ============ replay: kept in this tab's memory only ============ */
+let rec = null, replay = null;
+function recStart(){
+  if (replay){ URL.revokeObjectURL(replay.url); replay = null; }
+  try { const mr = new MediaRecorder(Cam.stream, {videoBitsPerSecond:500000}), ch = []; const me = rec = {mr, t0:performance.now(), off:0};
+    mr.ondataavailable = e => e.data.size && ch.push(e.data);
+    mr.onstop = () => { if (!ch.length || me.drop) return; replay = {url:URL.createObjectURL(new Blob(ch, {type:mr.mimeType})), off:me.off}; const v = $("#replay"); if (v){ v.src = replay.url; $("#replayBox").hidden = false; } };
+    mr.start(1000);
+  } catch(e){ rec = null; }
+}
+function recStop(drop){ if (rec){ rec.drop = drop; try { rec.mr.stop(); } catch(e){} rec = null; } }
+
+/* ============ sessions (camera drills) ============ */
+let sess = null, runner = null, result = null;
+function endSess(res){ document.body.classList.remove("focus"); sess = null; recStop(!!res.fail); camStop(); result = res; render(); if (res.reward) celebrate(res.reward, res.score); }
+async function startDrill(kind, opt){
+  if (sess || Cam.starting) return;
+  const run = ++RUN; Cam.starting = true;
+  result = null; tone(660, .08);
+  const needFace = kind === "eyes" || kind === "face" || kind === "eyecal", needPose = !needFace;
+  renderStageLive(kind, opt); if (kind !== "face") document.body.classList.add("focus");
+  const ok = await camStart(needFace, needPose, run);
+  if (run !== RUN) return;
+  Cam.starting = false;
+  if (!ok){ document.body.classList.remove("focus"); render(); return; }
+  if (kind === "eyes" || kind === "hands") recStart();
+  if (kind === "eyes") sess = eyesSession(opt.dur);
+  else if (kind === "eyecal") sess = eyecalSession();
+  else if (kind === "face") sess = faceSession();
+  else if (kind === "calib") sess = calibSession();
+  else if (kind === "posture") sess = postureSession(opt.dur, opt.watch);
+  else if (kind === "side") sess = sideSession();
+  else if (kind === "hands") sess = handsSession(opt.dur);
+}
+function renderStageLive(kind, opt){
+  const p = (kind === "eyes" || kind === "hands") ? PROMPTS[Math.floor(Math.random() * PROMPTS.length)] : "";
+  $("#stageWrap").innerHTML = `<div class="stage" id="stage"><video id="vid" playsinline muted></video><canvas id="ovl"></canvas><div class="ring"></div>
+    ${p ? `<div class="prompt"><small>${kind === "eyes" ? "Answer aloud. Eyes on the lens." : "Answer aloud. Let your hands show what you say."}</small>${esc(p)}</div>` : ""}
+    <div class="hud"><span class="state" id="hudState">Starting</span><span class="clock" id="hudClock"></span></div><i class="prog" id="hudProg"></i></div>
+    <div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="stop">Stop</button><span class="note">Video is analysed in this browser tab. Nothing is uploaded.</span></div>`;
+  const fb = $("#faceBars"); if (fb) fb.hidden = kind !== "face";
+}
+const tlPush = (s, ch, dt) => { s.tlT = (s.tlT || 0) + dt; while (s.tlT >= .25){ s.tlT -= .25; s.tl += ch; } };
+function eyesSession(dur){
+  const s = {kind:"eyes", t:0, cal:[], base:null, on:0, down:0, side:0, noface:0, best:0, cur:0, downs:0, state:"", pend:"", pendT:0, tens:0, tn:0, tl:"", holds:[], recov:[], dcur:0, jb:[], talk:0, dTalk:0, dPause:0};
+  s.step = (m, dt) => {
+    s.t += dt;
+    if (!s.base){
+      if (m.face && m.blink < .5) s.cal.push(m);
+      setHud(m.face ? "Look at the lens" : "Face not found", "", m.face ? "" : "bad", "setting your zero");
+      if (s.t > 2.5 && s.cal.length > 8){ s.base = baseOf(s.cal); s.t = 0; if (rec) rec.off = (performance.now() - rec.t0) / 1000; tone(880, .12); }
+      else if (s.t > 8){ endSess({kind:"eyes", fail:"Your face was not detected. Check the light and sit facing the camera."}); }
+      return;
+    }
+    let st = "noface";
+    if (m.face){ s.jb.push(m.jaw); if (s.jb.length > 16) s.jb.shift(); s.speaking = Math.max(...s.jb) - Math.min(...s.jb) > .05; if (s.speaking) s.talk += dt; }
+    if (m.face){ s.bl = m.blink > .55 ? (s.bl || 0) + dt : 0; st = m.blink > .55 && s.bl < .3 ? (s.state || "on") : gazeState(m, s.base); s.tens += (m.brow + m.squint + m.mouth) / 3; s.tn++; }
+    if (st !== s.state){ if (st !== s.pend){ s.pend = st; s.pendT = 0; } s.pendT += dt; if (s.pendT > .3 || !s.state){
+        if (s.state === "on" && s.cur > .5) s.holds.push(s.cur);
+        if (s.state === "down" && st === "on") s.recov.push(s.dcur);
+        if (st === "down"){ s.downs++; s.dcur = 0; s.speaking ? s.dTalk++ : s.dPause++; }
+        s.state = st; s.cur = 0; } } else s.pend = st;
+    const cs = s.state;
+    if (cs === "on"){ s.on += dt; s.cur += dt; s.best = Math.max(s.best, s.cur); } else if (cs === "down"){ s.down += dt; s.dcur += dt; } else if (cs === "side") s.side += dt; else s.noface += dt;
+    tlPush(s, {on:"o", down:"d", side:"s", noface:"n"}[cs], dt);
+    const tot0 = Math.max(1, s.on + s.down + s.side);
+    setHud({on:"On the lens", down:"Looking down", side:"Away", noface:"Face lost"}[cs], mmss(dur - s.t), cs === "on" ? "good" : cs === "down" ? "bad" : "", Math.round(100 * s.on / tot0) + "% on lens" + (cs === "on" && s.cur > 2 ? " \u00b7 hold " + Math.floor(s.cur) + "s" : ""), s.t / dur);
+    if (s.t >= dur) s.finish();
+  };
+  s.finish = () => {
+    if (s.state === "on" && s.cur > .5) s.holds.push(s.cur);
+    const tot = Math.max(1, s.on + s.down + s.side), seen = tot / Math.max(1, tot + s.noface);
+    if (!s.base || s.t < 20 || seen < .5) return endSess({kind:"eyes", fail:s.t < 20 ? "Stopped before 20 seconds, so nothing was scored." : "Your face was out of view for more than half of the run. Nothing was scored."});
+    const r = {kind:"eyes", score:Math.round(100 * s.on / tot), pct:Math.round(100 * s.on / tot), downPct:Math.round(100 * s.down / tot), sidePct:Math.round(100 * s.side / tot), downs:s.downs, dpm:+(s.downs / (s.t / 60)).toFixed(1), best:Math.round(s.best), hold:+mean(s.holds).toFixed(1), recov:+mean(s.recov).toFixed(1), tension:s.tn ? Math.round(100 * s.tens / s.tn) : 0, tl:s.tl, secs:s.t, track:Math.round(100 * seen), talk:Math.round(100 * s.talk / s.t), dPause:s.dPause, dTalk:s.dTalk};
+    r.reward = award("eyes", r.score, {pct:r.pct, downs:r.downs, best:r.best, hold:r.hold, dpm:r.dpm}, "eyes", s.t); endSess(r);
+  };
+  return s;
+}
+/* Calibration plus a measured accuracy test: two phases teach the app this person's lens and keyboard gaze, four more check the classifier against known targets. */
+function eyecalSession(){
+  const ph = matchMedia("(max-width:820px)").matches;
+  const PH = [["on","Look at the lens",3.5],["down",ph ? "Look down at the table in front of you" : "Look down at your keyboard",3.5],["on","Back to the lens",3],["down",ph ? "Down at the table again" : "Down at the keyboard",3],["side",ph ? "Look well to the left of the phone" : "Look at the left edge of your screen",3],["on","Lens again",3]];
+  const s = {kind:"eyecal", t:0, i:0, a:PH.map(() => []), hit:[0,0,0,0,0,0], n:[0,0,0,0,0,0], base:null, cal:null};
+  s.step = (m, dt) => {
+    s.t += dt; const [want, label, d] = PH[s.i];
+    if (m.face && (want === "down" || m.blink < .5) && s.t > 1){
+      if (s.i < 2) s.a[s.i].push(m);
+      else { s.n[s.i]++; if (gazeState(m, s.base, s.cal) === want) s.hit[s.i]++; }
+    }
+    setHud(m.face ? label : "Face not found", mmss(d - s.t), m.face ? "" : "bad", s.i < 2 ? "calibrating " + (s.i + 1) + " of 2" : "testing " + (s.i - 1) + " of 4", (s.i + s.t / d) / PH.length);
+    if (s.t < d) return;
+    s.t = 0; s.i++; tone(s.i % 2 ? 520 : 780, .12);
+    if (s.i === 2){
+      if (s.a[0].length < 8 || s.a[1].length < 8) return endSess({kind:"eyecal", fail:"Your face was not detected for long enough. Check the light and face the camera."});
+      s.base = baseOf(s.a[0]); const dn = baseOf(s.a[1]); s.cal = {w:{}, d:{}};
+      GK.forEach(k => { const d = dn[k] - s.base[k], sep = Math.abs(d) / (Math.sqrt((sdOf(s.a[0], k) ** 2 + sdOf(s.a[1], k) ** 2) / 2) || 1e-6); s.cal.d[k] = d || 1e-6; s.cal.w[k] = sep > 2 ? Math.min(sep, 8) : 0; });
+      if (!GK.some(k => s.cal.w[k] > 0)) return endSess({kind:"eyecal", fail:"The camera saw no clear difference between the lens and looking down. Glasses glare, a dark room or a camera far below eye level can hide the eyes. Fix the light and try again."});
+    }
+    if (s.i >= PH.length){
+      const tot = s.n.slice(2).reduce((a,b) => a + b, 0), hit = s.hit.slice(2).reduce((a,b) => a + b, 0);
+      if (tot < 20) return endSess({kind:"eyecal", fail:"Not enough frames with your face in view to test."});
+      const pc = i => s.n[i] ? Math.round(100 * s.hit[i] / s.n[i]) : 0, first = !(S.cal && S.cal.acc != null);
+      const top = GK.slice().sort((x, y) => s.cal.w[y] - s.cal.w[x])[0];
+      const r = {kind:"eyecal", acc:Math.round(100 * hit / tot), lens:Math.round((pc(2) * s.n[2] + pc(5) * s.n[5]) / Math.max(1, s.n[2] + s.n[5])), down:pc(3), side:pc(4), top:{gv:"eye muscles", iv:"iris position", pitch:"head tilt"}[top], used:GK.filter(k => s.cal.w[k] > 0).length};
+      S.cal = {w:s.cal.w, d:s.cal.d, acc:r.acc, lens:r.lens, down:r.down, side:r.side, at:today()};
+      if (first){ S.xp += 20; r.bonus = 20; } save(); fanfare(); endSess(r);
+    }
+  };
+  return s;
+}
+function faceSession(){
+  const s = {kind:"face", t:0, b:0, q:0, mo:0, n:0};
+  s.step = (m, dt) => {
+    s.t += dt;
+    if (m.face){ s.b += m.brow; s.q += m.squint; s.mo += m.mouth; s.n++; [["gBrow",m.brow],["gEyes",m.squint],["gMouth",m.mouth]].forEach(([id,v]) => { const el = $("#" + id); if (el) el.style.width = clamp(v * 140, 0, 100) + "%"; }); }
+    const lvl = m.face ? (m.brow + m.squint + m.mouth) / 3 : 0;
+    setHud(m.face ? (lvl < .12 ? "Soft" : lvl < .25 ? "Some tension" : "Tight") : "Face not found", mmss(30 - s.t), m.face && lvl < .12 ? "good" : lvl >= .25 ? "bad" : "", "", s.t / 30);
+    if (s.t >= 30){ if (!s.n) return endSess({kind:"face", fail:"Your face was not detected."}); const r = {kind:"face", brow:Math.round(100*s.b/s.n), eyes:Math.round(100*s.q/s.n), mouth:Math.round(100*s.mo/s.n)}; r.score = clamp(Math.round(100 - 2.2 * (r.brow + r.eyes + r.mouth) / 3), 0, 100); r.reward = award("loose", r.score, {face:r.score}, "face", 30); endSess(r); }
+  };
+  return s;
+}
+function calibSession(){
+  const s = {kind:"calib", t:0, ph:0, a:[[],[]]};
+  s.step = (m, dt) => {
+    s.t += dt; if (m.pose && s.t > 2) s.a[s.ph].push(m);
+    setHud(m.pose ? (s.ph ? "Now slump as you usually do" : s.t < 2 ? "Sit tall" : "Hold tall") : "Shoulders not in view", mmss(5 - s.t), m.pose ? (s.ph ? "" : "good") : "bad", "step " + (s.ph + 1) + " of 2", (s.ph + s.t / 5) / 2);
+    if (s.t < 5) return;
+    if (s.a[s.ph].length < 8) return endSess({kind:"calib", fail:"Your shoulders were not in view. Sit back so both shoulders and your head are in the frame."});
+    if (!s.ph){ s.ph = 1; s.t = 0; tone(520, .14); return; }
+    const avg = (j, k) => mean(s.a[j].map(x => x[k]));
+    S.post = {neck:avg(0,"neck"), shW:avg(0,"shW"), sNeck:avg(1,"neck"), sShW:avg(1,"shW"), at:today()}; save(); fanfare();
+    endSess({kind:"calib", drop:Math.round(100 * (1 - S.post.sNeck / S.post.neck))});
+  };
+  return s;
+}
+/* Side-on measure: the angle of the ear-to-shoulder line from vertical. This is what a physiotherapist looks at for forward head, approximated with the shoulder joint in place of the C7 vertebra. */
+function sideSession(){
+  const s = {kind:"side", t:0, a:[], beeped:false};
+  s.step = (m, dt) => {
+    s.t += dt; let ok = false, ang = 0;
+    if (m.P){ const P = m.P, L = P[7].visibility + P[11].visibility > P[8].visibility + P[12].visibility, ear = P[L ? 7 : 8], sh = P[L ? 11 : 12], up = sh.y - ear.y;
+      if (ear.visibility > .5 && sh.visibility > .5 && up > .03){ ang = Math.atan2(Math.abs(ear.x - sh.x) * m.ar, up) * 180 / Math.PI; ok = Math.abs(P[11].x - P[12].x) * m.ar < up * 1.1; m.line = [ear, sh]; } }
+    const meas = s.t >= 7;
+    if (meas && !s.beeped){ s.beeped = true; tone(880, .15); }
+    if (meas && ok) s.a.push(ang);
+    setHud(!m.P ? "Not in view" : !ok ? "Turn side-on" : meas ? "Hold still" : "Good, look straight ahead", mmss((meas ? 12 : 7) - s.t), ok ? "good" : "bad", ok ? Math.round(ang) + "\u00b0" : meas ? "measuring" : "get in position", s.t / 12);
+    if (s.t < 12) return;
+    if (s.a.length < 15) return endSess({kind:"side", fail:"You were not side-on for long enough. Turn the chair 90 degrees so the camera sees one ear and one shoulder, sit as you normally do and look straight ahead."});
+    s.a.sort((x, y) => x - y); const v = +s.a[Math.floor(s.a.length / 2)].toFixed(1), h = S.hist.side || (S.hist.side = []), first = h.length ? h[0].s : null, prev = h.length ? h[h.length - 1].s : null;
+    h.push({d:today(), s:v}); const wasLit = isPart(today()); day().posture = Object.assign(day().posture || {}, {side:v, at:Date.now()}); S.xp += 10; litToday(wasLit); save(); fanfare();
+    endSess({kind:"side", ang:v, first, prev});
+  };
+  return s;
+}
+function postureSession(dur, watch){
+  const s = {kind:"posture", t:0, good:0, seen:0, slump:0, bad:0, alerts:0, lean:0, tilt:0, lastReset:0, tl:"", run:0, bestRun:0};
+  s.step = (m, dt) => {
+    s.t += dt; let st = "none";
+    if (m.pose){
+      st = postState(m);
+      s.seen += dt; if (st === "tall"){ s.good += dt; s.run += dt; s.bestRun = Math.max(s.bestRun, s.run); } else s.run = 0;
+      if (st === "slump") s.slump += dt; if (st === "lean") s.lean += dt; if (st === "tilt") s.tilt += dt;
+      if (st === "tall") s.bad = 0; else { s.bad += dt; if (watch && s.bad > 10){ s.alerts++; s.bad = -20; beep(); document.title = "Sit tall"; setTimeout(() => document.title = "Daily reps", 4000); } }
+    }
+    if (!watch) tlPush(s, {tall:"o", slump:"d", lean:"s", tilt:"s", none:"n"}[st], dt);
+    if (watch && s.t - s.lastReset > 1800){ s.lastReset = s.t; beep(); setTimeout(beep, 300); }
+    setHud({tall:"Tall", slump:"Head sinking", lean:"Leaning in", tilt:"Shoulders uneven", none:"Not in view"}[st], mmss(dur - s.t), st === "tall" ? "good" : st === "none" ? "" : "bad", s.seen > 2 ? Math.round(100 * s.good / s.seen) + "% tall" : "", s.t / dur);
+    if (s.t >= dur) s.finish();
+  };
+  s.finish = () => {
+    if (s.seen <= 15) return endSess({kind:"posture", fail:"Not enough time in view to score."});
+    const tot = s.seen, r = {kind:"posture", watch, mins:Math.round(s.t / 60), score:Math.round(100 * s.good / tot), pct:Math.round(100 * s.good / tot), slump:Math.round(100 * s.slump / tot), lean:Math.round(100 * s.lean / tot), tilt:Math.round(100 * s.tilt / tot), alerts:s.alerts, bestRun:Math.round(s.bestRun), tl:s.tl, secs:s.t};
+    r.reward = award("posture", r.score, watch ? {watchPct:r.pct, watchMin:r.mins} : {pct:r.pct}, watch ? "watch" : "posture", s.t); endSess(r);
+  };
+  return s;
+}
+function handsSession(dur){
+  const s = {kind:"hands", t:0, seen:0, vis:0, box:0, both:0, strokes:0, touch:0, touchT:0, prev:null, cool:0, tl:"", quiet:0, longQuiet:0};
+  s.step = (m, dt) => {
+    s.t += dt; let st = "Not in view", cls = "", ch = "n";
+    if (m.pose && dt > 0){
+      s.seen += dt; const any = m.wr.some(w => w.ok); if (any) s.vis += dt; if (m.wr.every(w => w.ok)) s.both += dt;
+      if (m.wr.some(w => w.ok && w.y > m.shY - .02 && w.y < m.shY + m.shW * 1.25)) s.box += dt;
+      s.cool -= dt; let fast = 0;
+      m.wr.forEach((w,i) => { if (w.ok && s.prev && s.prev[i].ok){ const sp = Math.hypot((w.x - s.prev[i].x) * m.ar, w.y - s.prev[i].y) / m.shW / dt; fast = Math.max(fast, sp); } });
+      if (fast > 1.1 && s.cool <= 0){ s.strokes++; s.cool = .6; s.quiet = 0; } else { s.quiet += dt; s.longQuiet = Math.max(s.longQuiet, s.quiet); }
+      const near = m.wr.some(w => w.ok && Math.hypot((w.x - m.nose.x) * m.ar, w.y - m.nose.y) / m.shW < .55);
+      if (near){ s.touchT += dt; if (s.touchT > .6 && s.touchT - dt <= .6) s.touch++; } else s.touchT = 0;
+      s.prev = m.wr; st = !any ? "Hands out of frame" : near ? "Hand at face" : fast > .5 ? "Gesturing" : "Hands in view"; cls = !any || near ? "bad" : "good";
+      ch = !any ? "n" : near ? "d" : fast > .5 ? "o" : "s";
+    }
+    tlPush(s, ch, dt);
+    setHud(st, mmss(dur - s.t), cls, s.strokes + " gestures", s.t / dur);
+    if (s.t >= dur) s.finish();
+  };
+  s.finish = () => {
+    if (s.seen <= 15) return endSess({kind:"hands", fail:"Your shoulders were not in view for long enough. Sit back from the camera."});
+    const tot = s.seen, r = {kind:"hands", vis:Math.round(100 * s.vis / tot), box:Math.round(100 * s.box / tot), both:Math.round(100 * s.both / tot), spm:Math.round(s.strokes / (s.t / 60)), touch:s.touch, quiet:Math.round(s.longQuiet), tl:s.tl, secs:s.t};
+    r.score = Math.round(.35 * r.vis + .35 * clamp(r.spm / 15, 0, 1) * 100 + .2 * r.box + (r.touch ? 0 : 10));
+    r.reward = award("hands", r.score, {vis:r.vis, spm:r.spm, box:r.box}, "hands", s.t); endSess(r);
+  };
+  return s;
+}
+
+/* ============ timed runners (routines, breathing) ============ */
+function startRoutine(id, title, steps, mod, data){
+  tone(660, .08); result = null;
+  runner = {id, title, steps, i:0, left:steps[0].s, mod, data, paused:false, all:steps.reduce((a,x) => a + x.s, 0), skipped:0}; document.body.classList.add("focus"); render();
+  runner.h = setInterval(() => { const r = runner; if (!r || r.paused) return; r.left -= .25; if (r.left <= 0){ r.i++; beep(); if (r.i >= r.steps.length){ clearInterval(r.h); runner = null; document.body.classList.remove("focus"); const done = clamp(Math.round(100 * (1 - r.skipped / r.steps.length)), 0, 100); if (done < 50){ result = null; render(); toast("More than half the steps were skipped, so this run does not count"); return; } result = {kind:"routine", title, score:done, reward:award(r.mod, done, r.data, null, r.all)}; render(); celebrate(result.reward, 0); return; } r.left = r.steps[r.i].s; render(); return; } paintRunner(); }, 250);
+}
+function paintRunner(){
+  const r = runner; if (!r) return;
+  const c = $("#rClock"); if (c) c.textContent = mmss(r.left);
+  const p = $("#rProg"); if (p) p.style.width = 100 * (1 - (r.steps.slice(r.i + 1).reduce((a,s) => a + s.s, 0) + r.left) / r.all) + "%";
+}
+function runnerHTML(){
+  const r = runner, st = r.steps[r.i], total = r.steps.slice(r.i + 1).reduce((a,s) => a + s.s, 0) + r.left;
+  return `<div class="pacer"><div style="text-align:center;padding:20px"><div class="tag">${esc(r.title)} &middot; step ${r.i+1} of ${r.steps.length}</div><div class="word" style="font-size:clamp(34px,6vw,60px);margin:10px 0">${esc(st.n)}</div><p style="max-width:40ch;margin:0 auto">${esc(st.cue)}</p></div><span class="cl" id="rClock">${mmss(r.left)}</span><i class="prog" id="rProg" style="width:${100 * (1 - total / r.all)}%"></i></div>
+  <div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="rskip">Next step</button><button class="btn alt sm" data-act="rstop">Stop</button><span class="note">${mmss(total)} left${r.steps[r.i+1] ? " &middot; next: " + esc(r.steps[r.i+1].n) : ""}</span></div>`;
+}
+const BREATH = {
+  sigh:{title:"Cyclic sighing", ph:[["Inhale through the nose",2.2,.85],["Top up",1,1],["Long exhale through the mouth",6.5,.45]]},
+  slow:{title:"Slow breathing, six a minute", ph:[["Inhale",4,1],["Exhale",6,.45]]}
+};
+function startBreath(kind, secs){
+  tone(660, .08); result = null;
+  const b = BREATH[kind]; runner = {breath:true, kind, title:b.title, total:secs, t:0, pi:-1, pt:0, steps:[{}], i:0, cycles:0}; document.body.classList.add("focus"); render();
+  const adv = () => { const r = runner; if (!r) return; r.pi = (r.pi + 1) % b.ph.length; if (r.pi === 0) r.cycles++; const [lab, d, sc] = b.ph[r.pi]; r.pt = d; const o = $("#orb"), l = $("#bLab"); if (o){ o.style.transitionDuration = d + "s"; o.style.transform = "scale(" + sc + ")"; } if (l) l.textContent = lab; };
+  setTimeout(adv, 50);
+  runner.h = setInterval(() => { const r = runner; if (!r) return; r.t += .1; r.pt -= .1; const c = $("#bClock"); if (c) c.textContent = mmss(r.total - r.t); const p = $("#rProg"); if (p) p.style.width = clamp(100 * r.t / r.total, 0, 100) + "%";
+    if (r.pt <= 0){ if (r.t >= r.total && r.pi === b.ph.length - 1){ clearInterval(r.h); const d = day().loose || {}; runner = null; document.body.classList.remove("focus"); result = {kind:"routine", title:b.title, score:100, extra:r.cycles + " breaths", reward:award("loose", 100, {breath:(d.breath || 0) + Math.round(r.total / 60)}, null, r.total)}; render(); celebrate(result.reward, 0); return; } adv(); } }, 100);
+}
+
+/* ============ shared view parts ============ */
+let view = "today", mem = null;
+const VIEWS = ["today","eyes","posture","hands","loose","memory","progress"];
+function route(){ const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : "today"; stopAll(); result = null; mem = null; render(); scrollTo({top:0}); }
+function stopAll(){ RUN++; Cam.starting = false; document.body.classList.remove("focus"); sess = null; recStop(true); camStop(); if (runner){ clearInterval(runner.h); runner = null; } }
+addEventListener("hashchange", route);
+const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F26B1D" d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2 .8-3.3 1.8-4.4.3 1.6 1 2.4 1.9 2.4C11 8 10.500 5 12 2z"/></svg>`;
+function render(){
+  document.querySelectorAll("#nav a").forEach(a => a.getAttribute("href") === "#" + view ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
+  const lv = level(S.xp);
+  $("#chips").innerHTML = `${S.freezes ? `<span class="chip ice" title="A freeze covers one missed day">${S.freezes} freeze${S.freezes > 1 ? "s" : ""}</span>` : ""}<span class="chip" title="Day streak">${FLAME}${streak()}</span><span class="chip" title="${lv.into} of ${lv.need} XP to level ${lv.n + 1}">Lv ${lv.n}<span class="bar"><i style="width:${100 * lv.into / lv.need}%"></i></span>${S.xp} XP</span><button class="chip" data-act="sound" aria-pressed="${!!S.sound}" title="Sound on or off">${S.sound ? "Sound on" : "Sound off"}</button>`;
+  document.documentElement.style.setProperty("--mc", MOD[view] ? `var(--${view})` : "var(--on)");
+  $("#main").innerHTML = ({today:todayHTML, eyes:eyesHTML, posture:postureHTML, hands:handsHTML, loose:looseHTML, memory:memoryHTML, progress:progressHTML})[view]();
+  const rp = $("#replay"); if (rp && replay){ rp.src = replay.url; $("#replayBox").hidden = false; }
+}
+const ring = (pct, big, small, cls) => `<div class="ringbox ${cls || ""}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="${326.7 * (1 - clamp(pct, 0, 100) / 100)}"/></svg><div class="mid"><div><b>${big}</b>${small ? `<span>${small}</span>` : ""}</div></div></div>`;
+const idle = (title, text, btns) => `<div class="stage"><div class="idle"><h3 style="color:#fff;margin-bottom:8px">${title}</h3><p>${text}</p></div></div><div class="row" style="margin-top:12px">${btns}</div>${Cam.err ? `<p class="warn" style="margin-top:8px">${esc(Cam.err)}</p>` : ""}`;
+const numsHTML = list => `<div class="nums">${list.map(([v,l]) => `<div class="num"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>`;
+const sensHTML = () => `<div class="row"><span class="tag">Strictness</span><div class="seg">${["Lenient","Normal","Strict"].map((l,i) => `<button data-act="sens" data-i="${i}" aria-pressed="${S.sens === i}">${l}</button>`).join("")}</div></div>`;
+const fold = (title, body, open) => `<details class="card" ${open ? "open" : ""}><summary>${title}</summary><div class="in">${body}</div></details>`;
+function tlHTML(tl, labels){
+  if (!tl) return ""; const runs = []; for (const c of tl){ const l = runs[runs.length - 1]; if (l && l[0] === c) l[1]++; else runs.push([c, 1]); }
+  return `<div><div class="tl" data-act="seek" title="The session from start to end. Click to jump the replay.">${runs.map(([c,n]) => `<i class="${c}" style="flex:${n}"></i>`).join("")}</div>
+    <div class="key" style="margin-top:6px">${Object.entries(labels).map(([c,l]) => `<span><i class="${c}"></i>${l}</span>`).join("")}<span style="margin-left:auto">${mmss(tl.length / 4)}</span></div></div>`;
+}
+const replayHTML = () => `<div id="replayBox" hidden><div class="tag" style="margin-bottom:6px">Replay &middot; stays in this tab, gone when you leave</div><video id="replay" controls muted playsinline></video></div>`;
+function chart(vals, opt){
+  opt = opt || {}; const W = 320, H = 96, n = vals.length, max = opt.max || 100, x = i => n === 1 ? W / 2 : 8 + i * (W - 34) / (n - 1), y = v => 8 + (H - 22) * (1 - clamp(v, 0, max) / max);
+  if (!n) return `<p class="note">No sessions yet.</p>`;
+  const pts = vals.map((v,i) => x(i).toFixed(1) + "," + y(v).toFixed(1));
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${n} sessions, from ${vals[0]} to ${vals[n-1]}">${[0,.5,1].map(f => `<line class="gl" x1="6" x2="${W - 24}" y1="${y(max * f)}" y2="${y(max * f)}"/><text x="${W - 20}" y="${y(max * f) + 3}">${Math.round(max * f)}</text>`).join("")}
+    ${n > 1 ? `<polygon class="ar" points="${x(0)},${y(0)} ${pts.join(" ")} ${x(n-1)},${y(0)}"/><polyline class="ln" points="${pts.join(" ")}"/>` : ""}${vals.map((v,i) => `<circle class="pt" cx="${x(i)}" cy="${y(v)}" r="${i === n - 1 ? 4.5 : 2.5}"><title>${v}</title></circle>`).join("")}</svg>`;
+}
+/* The numbers card on every skill page: latest, best, recent average and the trend line. */
+function statCard(k, title, unit){
+  const h = hist(k).slice(-30), v = h.map(x => x.s); if (!v.length) return `<div class="card stack"><div class="tag">${title}</div><p class="note">Your first run sets the baseline. Everything after is measured against it.</p></div>`;
+  const last = v[v.length - 1], a7 = Math.round(mean(v.slice(-7))), first3 = Math.round(mean(v.slice(0, 3))), last3 = Math.round(mean(v.slice(-3))), ch = last3 - first3;
+  return `<div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">${title}</div>${v.length >= 4 ? `<span class="pill ${ch >= 0 ? "up" : "dn"}">${ch >= 0 ? "+" : ""}${ch} since you started</span>` : ""}</div>
+    ${numsHTML([[last, "last " + unit],[bestOf(k), "best"],[a7, "average of last " + Math.min(7, v.length)],[hist(k).length, "sessions"]])}${chart(v)}</div>`;
+}
+const nextMod = cur => MODK.slice(MODK.indexOf(cur) + 1).concat(MODK).find(m => !doneToday(m));
+function rewardHTML(r, mod, label){
+  const w = r.reward; if (!w) return "";
+  const dl = w.prev != null && r.score != null ? r.score - w.prev : null;
+  return `<div class="res-top">${r.score != null && label ? ring(r.score, r.score, label) : ""}<div class="stack" style="gap:8px">
+    ${r.score != null && label ? starsHTML(r.score) : `<h3>${esc(r.title || "Done")}</h3>`}
+    <div class="row" style="gap:6px"><span class="pill xp">+${w.xp} XP</span>${w.pb ? `<span class="pill pb">Personal best</span>` : ""}${dl != null && label ? `<span class="pill ${dl >= 0 ? "up" : "dn"}">${dl >= 0 ? "+" : ""}${dl} vs last run</span>` : ""}${w.full ? `<span class="pill now">All five done</span>` : ""}${w.up ? `<span class="pill now">Level ${w.up}</span>` : ""}${w.lit ? `<span class="pill now">${w.lit} day streak</span>` : ""}${w.frz ? `<span class="pill up">Streak freeze earned</span>` : ""}${w.badges.map(b => `<span class="pill now">Badge: ${esc(b)}</span>`).join("")}</div>
+    ${w.best != null && !w.pb && label ? `<span class="note">Best so far ${w.best}.</span>` : ""}</div></div>`;
+}
+function nextHTML(mod, again){
+  const n = nextMod(mod);
+  return `<div class="row">${n && n !== mod ? `<a class="btn go" style="--mc:var(--${n})" href="#${n}">Next: ${esc(MOD[n].t)}</a>` : !n ? `<a class="btn go" href="#today">Today is done</a>` : ""}${again || ""}</div>`;
+}
+
+/* ============ today ============ */
+function todayHTML(){
+  const d = S.days[today()] || {}, wk = week(), rung = LADDER[S.rung - 1], done = MODK.filter(doneToday).length, nx = MODK.find(m => !doneToday(m)), lv = level(S.xp);
+  const info = {eyes:() => d.eyes && d.eyes.top != null ? d.eyes.top : d.eyes && d.eyes.pct, posture:() => d.posture && d.posture.top, hands:() => d.hands && d.hands.top, loose:() => null, memory:() => d.memory && d.memory.top};
+  const dates = [...Array(56)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - 55 + i); return dstr(x); });
+  const wkSec = dates.slice(-7).reduce((a,k) => a + ((S.days[k] || {}).sec || 0), 0), got = badgeIds();
+  return `<section class="hero">${ring(100 * done / 5, done + "/5", "today")}
+    <div><div class="tag">Week ${wk} of 8 &middot; level ${lv.n} &middot; ${lv.need - lv.into} XP to level ${lv.n + 1}</div><h1>${done === 5 ? "Done for today." : done ? "Keep going." : "Five reps. Twelve minutes."}</h1>
+    <p class="lede" style="margin:8px 0 14px">${done === 5 ? "All five logged. Take one of them into a real conversation: the mission below." : "Each of these is a motor habit. Habits change through short daily practice with feedback, so every drill here gives you a number to beat."}</p>
+    ${nx ? `<a class="btn go" style="--mc:var(--${nx})" href="#${nx}">${done ? "Continue" : "Start"}: ${esc(MOD[nx].t)}</a>` : `<a class="btn alt" href="#progress">See your progress</a>`}
+    <div class="week">${[...Array(7)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) + i); const k = dstr(x); return `<div class="${isPart(k) ? "f" : S.frozen[k] ? "z" : ""} ${k === today() ? "t" : ""}"><i>${S.frozen[k] && !isPart(k) ? "&#10052;" : "&#10003;"}</i>${"MTWTFSS"[i]}</div>`; }).join("")}</div></div></section>
+  <div class="path">${MODK.map((m,i) => { const sc = info[m](), dn = doneToday(m); return `<a class="node ${dn ? "done" : ""} ${m === nx ? "next" : ""}" style="--mc:var(--${m})" href="#${m}"><span class="dot">${dn ? "&#10003;" : i + 1}</span><span><b>${esc(MOD[m].t)}</b><span class="sub">${esc(MOD[m].sub)}</span></span>
+      <span class="r">${dn ? (sc != null ? starsHTML(sc) + `<br><span class="note">${sc} ${m === "eyes" ? "% on lens" : "score"}</span>` : `<span class="pill">Done</span>`) : m === nx ? `<span class="pill now">Up next</span>` : `<span class="note">${hist(m === "loose" ? "face" : m).length ? "best " + bestOf(m === "loose" ? "face" : m) : "new"}</span>`}</span></a>`; }).join("")}</div>
+  <div class="two">
+    <div class="card mission stack"><div class="tag">Today's mission in the wild &middot; eye contact rung ${S.rung} of 10</div><h3>${esc(rung[0])}</h3><p>${esc(rung[1])}</p><div class="row"><a class="btn sm" href="#eyes">Log a rep, +5 XP</a><span class="note">${S.ladder.filter(x => x.d === today()).length} logged today</span></div></div>
+    <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Last 8 weeks</div><span class="note">${Math.round(wkSec / 60)} min this week &middot; best streak ${Math.max(S.bestStreak || 0, streak())}</span></div>
+      <div class="heat">${dates.map(k => `<i data-n="${MODK.filter(m => doneOn(S.days[k], m)).length}" title="${k}"></i>`).join("")}</div>
+      <div class="row" style="justify-content:space-between"><span class="note">${got.length} of ${BADGES.length} badges</span><a class="btn alt sm" href="#progress">Progress and badges</a></div></div>
+  </div>`;
+}
+
+/* ============ results ============ */
+function resultHTML(){
+  const r = result; if (!r) return "";
+  if (r.fail) return `<div class="card"><p class="warn">${esc(r.fail)}</p></div>`;
+  if (r.kind === "eyes"){
+    const fix = r.downs >= 3 && r.dPause >= 2 * r.dTalk ? r.dPause + " of your " + r.downs + " looks down began in a pause, not mid-sentence. You look down to think. Next run: when you pause, keep your eyes where they are and let the silence sit." : r.downs === 0 ? "No downward breaks. Next run, soften the face and keep the same count." : r.downPct > 25 ? "Looking down is still your default when you think. Next run: when you need to think, break to the side at eye height, then come back." : r.recov > 1.5 ? "You come back slowly after a glance down, about " + r.recov + " seconds. Next run: treat every glance down as a cue to snap back at once." : r.hold < 3 ? "Your holds are short, about " + r.hold + " seconds. Next run: finish each sentence on the lens before you look away." : "The remaining glances probably happen at the start of a thought. Next run: start every sentence on the lens.";
+    return `<div class="card stack">${rewardHTML(r, "eyes", "% on lens")}
+      ${numsHTML([[r.downs, "looks down (" + r.dpm + " a minute)"],[r.best + "s", "longest hold"],[r.hold + "s", "average hold"],[r.downPct + "%", "time looking down"],[r.sidePct + "%", "time away sideways"],[r.recov ? r.recov + "s" : "0s", "to come back up"],[r.dPause + " / " + r.dTalk, "looks down in a pause / while talking"],[r.talk + "%", "of the run speaking"]])}
+      ${tlHTML(r.tl, {o:"on the lens", d:"down", s:"away", n:"face lost"})}
+      <p class="fix">${fix}</p>
+      <p class="note">Face tracked ${r.track}% of the run${r.track < 85 ? ", which is low: improve the light before trusting this score" : ""}. Speaking is estimated from mouth movement.</p>
+      ${r.tension > 22 ? `<p class="note">Your brow and eyes were fairly tight while you held the gaze. Steady and relaxed reads as confident, wide and fixed reads as a stare.</p>` : ""}
+      ${replayHTML()}${nextHTML("eyes", `<button class="btn alt" data-act="eyes" data-d="60">Run it again</button>`)}</div>`;
+  }
+  if (r.kind === "eyecal") return `<div class="card stack"><div class="res-top">${ring(r.acc, r.acc + "%", "agreement")}<div class="stack" style="gap:6px"><h3>${r.acc >= 90 ? "Tracking is reliable here" : r.acc >= 75 ? "Usable, with some noise" : "Not reliable in this setup"}</h3>${r.bonus ? `<span class="pill xp">+${r.bonus} XP</span>` : ""}</div></div>
+    ${numsHTML([[r.lens + "%", "lens recognised as lens"],[r.down + "%", "keyboard recognised as down"],[r.side + "%", "screen edge recognised as away"]])}
+    <p>${r.acc >= 90 ? "On the four test targets the app agreed with where you were actually looking " + r.acc + "% of the time. Scores from this seat and light are trustworthy to within a few points." : r.acc >= 75 ? "Read your scores as a trend, not to the point. To improve it: light on your face from the front, camera at eye height, no bright window behind you." : "Scores from this setup will mislead you. Move the camera to eye height, light your face from the front, take off reflective glasses if you can, then run the test again."}</p>
+    <p class="note">The thresholds are now set from your own eyes: halfway between your lens gaze and your keyboard gaze. ${r.used} of 3 signals separated the two cleanly for you, the strongest being ${r.top}. Rerun after changing seat, screen or camera.</p></div>`;
+  if (r.kind === "face") return `<div class="card stack">${rewardHTML(r, "loose", "softness")}${numsHTML([[r.brow,"brow, 0 to 100"],[r.eyes,"eyes"],[r.mouth,"mouth and jaw"]])}<p class="fix">${Math.max(r.brow, r.eyes, r.mouth) < 15 ? "Soft face. This is your reference for how relaxed feels." : "Drop the highest one: " + (r.brow >= r.eyes && r.brow >= r.mouth ? "let the forehead widen and the eyebrows fall" : r.eyes >= r.mouth ? "let the eyes go heavy, as if looking at the horizon" : "teeth apart, tongue off the roof of the mouth, lips loose") + ". Then run it again."}</p>${nextHTML("loose", `<button class="btn alt" data-act="face">Run it again</button>`)}</div>`;
+  if (r.kind === "calib") return `<div class="card stack"><h3>Tall and slumped saved</h3><p>${r.drop >= 5 ? "Your head sits " + r.drop + "% lower against your shoulders when you slump. The alarm line is set halfway between your two postures." : "The camera saw almost no difference between your tall and slumped posture, so a standard threshold is used. A camera at eye height, with both shoulders in view, separates them better."}</p><div class="row"><button class="btn go" data-act="pcheck">Check, 60 seconds</button></div></div>`;
+  if (r.kind === "side") return `<div class="card stack"><div class="res-top">${ring(100 - r.ang * 2, r.ang + "&deg;", "head forward")}<div class="stack" style="gap:8px"><h3>Side-on measure saved</h3><div class="row" style="gap:6px"><span class="pill xp">+10 XP</span>${r.prev != null ? `<span class="pill ${r.ang <= r.prev ? "up" : "dn"}">${r.ang <= r.prev ? "" : "+"}${(r.ang - r.prev).toFixed(1)}&deg; vs last</span>` : ""}${r.first != null ? `<span class="pill ${r.ang <= r.first ? "up" : "dn"}">${r.ang <= r.first ? "" : "+"}${(r.ang - r.first).toFixed(1)}&deg; since first</span>` : ""}</div></div></div>
+    <p>Your ear sits ${r.ang}&deg; forward of your shoulder, measured from vertical. Lower is more upright. ${r.first == null ? "This is your baseline. Repeat it every week in the same chair, at the same distance." : "Compare like with like: same chair, same distance, your normal sitting posture."}</p>
+    <p class="note">This uses the shoulder joint where a clinic would use the C7 vertebra, so the figure is not comparable with a clinical craniovertebral angle. Follow your own trend over the eight weeks.</p>${nextHTML("posture")}</div>`;
+  if (r.kind === "posture") return `<div class="card stack">${rewardHTML(r, "posture", r.watch ? "% tall, " + r.mins + " min" : "% tall")}${numsHTML([[r.slump + "%","head sinking"],[r.lean + "%","leaning in"],[r.tilt + "%","shoulders uneven"],[r.bestRun + "s","longest tall stretch"]].concat(r.watch ? [[r.alerts,"reminders"]] : []))}
+    ${tlHTML(r.tl, {o:"tall", d:"head sinking", s:"leaning or uneven", n:"not in view"})}
+    <p class="fix">${r.pct >= 85 ? "Held well. The routine is what makes this effortless, so keep it daily." : r.slump >= r.lean && r.slump >= r.tilt ? "The head sinks between the shoulders. Chin tucks and thoracic extension are the two exercises that address it." : r.lean >= r.tilt ? "You drift toward the screen. Raise the screen or increase the text size so you do not need to." : "One shoulder sits higher. Check the armrest and mouse height, and add the doorway stretch on the high side."}</p>
+    ${nextHTML("posture", `<button class="btn alt" data-act="pcheck">Check again</button>`)}</div>`;
+  if (r.kind === "hands") return `<div class="card stack">${rewardHTML(r, "hands", "gesture score")}${numsHTML([[r.spm,"gesture strokes a minute"],[r.vis + "%","time hands visible"],[r.box + "%","time in the gesture box"],[r.both + "%","both hands visible"],[r.touch,"times a hand went to your face"],[r.quiet + "s","longest stretch without a gesture"]])}
+    ${tlHTML(r.tl, {o:"gesturing", s:"hands at rest, visible", d:"hand at face", n:"out of frame"})}
+    <p class="fix">${r.vis < 40 ? "Your hands were mostly out of sight. Sit back until the frame runs from your belly to just above your head, and rest your hands on the desk in view." : r.touch > 1 ? "A hand went to your face " + r.touch + " times. Give the hands a home: fingertips together on the desk between gestures." : r.spm < 6 ? "Hands are visible but quiet. Before the next run, pick three words in your answer that will carry a gesture: a number, a contrast, a size." : "Good activity. Now aim for meaning: each gesture shows the thing you are saying, lands on the stressed word, then returns to rest."}</p>
+    <p class="note">The score is 35% visibility, 35% gesture rate up to 15 a minute, 20% time in the box, 10% for keeping hands off your face. It measures activity. Whether a gesture fits the words is for you to judge in the replay.</p>
+    ${replayHTML()}${nextHTML("hands", `<button class="btn alt" data-act="hands" data-d="60">Run it again</button>`)}</div>`;
+  if (r.kind === "routine") return `<div class="card stack">${rewardHTML(r, r.reward && r.reward.mod, "")}<p><b>${esc(r.title)}</b> logged${r.extra ? ", " + esc(r.extra) : ""}${r.score < 100 ? ", " + r.score + "% of the steps completed" : ""}.</p>${nextHTML(view)}</div>`;
+  return "";
+}
+
+/* ============ skill pages ============ */
+function eyesHTML(){
+  const live = sess || runner, c = S.cal, lad = S.ladder.filter(x => x.r === S.rung), okDays = new Set(lad.filter(x => x.a1 <= 3).map(x => x.d)).size;
+  return `<section class="head"><h2>Eyes up</h2><p class="lede">Looking down is a habit of where your eyes go while you think. Train the replacement here, then climb the ladder in real life. People prefer about three seconds of gaze at a time, and anywhere on the face counts as eye contact.</p></section>
+  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${live || (result && result.kind === "eyes" && !result.fail) ? "" : idle("Hold the lens","You get a question. Answer aloud for a minute with your eyes on the camera lens. The frame turns green while you hold it and red when you look down.", `<button class="btn go" data-act="eyes" data-d="60">Start, 60 seconds</button><button class="btn alt" data-act="eyes" data-d="120">2 minutes</button><button class="btn alt" data-act="eyecal">${c && c.acc != null ? "Recalibrate" : "Calibrate and test accuracy"}</button>`)}</div>
+      <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">How accurate is this</div>${c && c.acc != null ? `<span class="pill ${c.acc >= 85 ? "up" : "dn"}">${c.acc}% measured on ${c.at.slice(5)}</span>` : `<span class="pill now">Not calibrated</span>`}</div>
+        <p class="note">${c && c.acc != null ? "In the last test the app agreed with your real gaze " + c.acc + "% of the time (lens " + c.lens + "%, down " + c.down + "%, away " + c.side + "%). Thresholds are set from your own eyes." : "Until you calibrate, the app uses generic thresholds and the percentage is a rough guide. The 20-second test sets the thresholds from your own eyes and tells you how often the app is right in your seat and light."} A webcam cannot tell the lens from a point a few centimetres beside it, so this trains eyes up, not pinpoint aim. Blinks are ignored.</p>${sensHTML()}</div></div>
+  <div class="stack">
+    ${statCard("eyes", "Lens holds", "% on lens")}
+    <div class="card stack mission"><div class="tag">Real-world rep &middot; rung ${S.rung} of 10: ${esc(LADDER[S.rung-1][0])}</div>
+      <p>${esc(LADDER[S.rung-1][1])}</p>
+      <label class="sl" for="a0">Unease before<input type="range" id="a0" min="0" max="10" value="5"><output id="a0o">5</output></label>
+      <label class="sl" for="a1">Unease after<input type="range" id="a1" min="0" max="10" value="3"><output id="a1o">3</output></label>
+      <div class="row"><button class="btn sm" data-act="rep">Log rep, +5 XP</button><span class="note">${S.ladder.filter(x => x.d === today()).length} today &middot; ${lad.length} on this rung${lad.length ? " &middot; unease " + mean(lad.map(x => x.a0)).toFixed(1) + " before, " + mean(lad.map(x => x.a1)).toFixed(1) + " after" : ""}</span></div>
+      <div class="row"><span class="note">Calm days on this rung: ${Math.min(3, okDays)} of 3</span>${readyToClimb() ? `<button class="btn sm go" data-act="climb">Move up a rung</button>` : ""}</div>
+    </div>
+    ${fold("The ladder, all ten rungs", `<table><tbody>${LADDER.map((l,i) => `<tr class="${i + 1 === S.rung ? "cur" : ""}"><td>${i+1}</td><td><b>${esc(l[0])}</b><br><span class="note">${esc(l[1])}</span></td><td>${i + 1 === S.rung ? "" : `<button class="btn alt sm" data-act="setrung" data-i="${i+1}">Go</button>`}</td></tr>`).join("")}</tbody></table>
+      <p class="note" style="margin-top:10px">Stay on a rung until the unease is 3 or lower on three separate days. Three to five reps a day. One thought per look, then a break to the side, never down. If eye contact comes with strong anxiety or you avoid situations because of it, cognitive behavioural therapy for social anxiety is the tested route and this is a supplement.</p>`)}
+  </div></div>`;
+}
+function readyToClimb(){ if (S.rung >= 10) return false; const ok = new Set(S.ladder.filter(x => x.r === S.rung && x.a1 <= 3).map(x => x.d)); return ok.size >= 3; }
+
+function postureHTML(){
+  const live = sess || runner, wk = week(), steps = POSTURE_ROUTINE(wk), mins = Math.round(steps.reduce((a,s) => a + s.s, 0) / 60), dn = (S.days[today()]||{}).posture && S.days[today()].posture.routine;
+  const nR = Object.values(S.days).filter(d => d.posture && d.posture.routine).length;
+  return `<section class="head"><h2>Stand tall</h2><p class="lede">Reminders alone do not change posture. Strength and mobility do: trials of 8 to 12 weeks of these exercises measurably reduce forward head and rounded shoulders. The camera check keeps you honest in between.</p></section>
+  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${runner ? runnerHTML() : live || (result && result.kind === "posture" && !result.fail) ? "" : idle(S.post ? "Posture check" : "Set your tall posture first", S.post ? "Sit as you normally do and talk or read for a minute. The dashed line shows where your ears sit when you are tall. Or leave desk watch running in a visible window while you work: it beeps after ten seconds of slumping." : "Sit back so head and both shoulders are in view. First you hold tall for five seconds, then you slump the way you usually do for five. The app sets its alarm line between the two.", (S.post ? `<button class="btn go" data-act="pcheck">Check, 60 seconds</button><button class="btn alt" data-act="pwatch">Desk watch, 25 minutes</button>` : "") + `<button class="btn alt" data-act="pside">Side-on measure</button>` + `<button class="btn ${S.post ? "alt" : "go"}" data-act="pcal">${S.post ? "Recalibrate" : "Calibrate, 10 seconds"}</button>`)}</div>
+      <div class="card stack"><div class="tag">How accurate is this</div><p class="note">${S.post ? (S.post.sNeck ? "Calibrated on " + S.post.at.slice(5) + " from your own tall and slumped posture." : "Calibrated on tall only. Recalibrate to add your slump and make the alarm line personal.") : "Not calibrated yet."} A front camera sees how far your head sinks toward your shoulders and how close you lean. It cannot see forward head from the front, which is what the weekly side-on measure is for. Recalibrate when you change chair or camera position.</p>${sensHTML()}</div></div>
+  <div class="stack">
+    <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Daily routine &middot; week ${wk} &middot; about ${mins} minutes</div><span class="pill ${dn ? "up" : "now"}">${dn ? "Done today" : "Open today"}</span></div>
+      <ul class="plain">${steps.map(s => `<li><b>${esc(s.n)}.</b> ${esc(s.cue)}</li>`).join("")}</ul>
+      <div class="row"><button class="btn ${dn ? "alt" : "go"}" data-act="proutine" ${runner ? "disabled" : ""}>Start routine</button><button class="btn alt" data-act="preset" ${runner ? "disabled" : ""}>30-second reset</button></div>
+      <p class="note">${nR} routines so far. Five days a week. Do the reset every 30 to 45 minutes of sitting.</p></div>
+    ${statCard("posture", "Posture checks", "% tall")}
+    <div class="card stack"><div class="tag">Side-on measure &middot; head forward angle, lower is better</div>${hist("side").length ? chart(hist("side").slice(-30).map(x => x.s), {max:Math.max(40, ...hist("side").map(x => x.s))}) + `<span class="note">${hist("side").length} measures &middot; first ${hist("side")[0].s}&deg; &middot; last ${hist("side")[hist("side").length - 1].s}&deg;</span>` : `<p class="note">Once a week, turn your chair 90 degrees and let the camera measure how far your ear sits in front of your shoulder. This is the outcome the routine is meant to change, so it is the number to watch over eight weeks.</p>`}</div>
+    ${fold("Eight week plan and how to measure", `<table><tbody>
+      ${[["1 to 2","Learn the form. Bodyweight, one set each."],["3 to 4","Two sets. Add a light band. Chin tuck holds of 10 seconds."],["5 to 6","Three sets of the pulling work, heavier band or dumbbell rows, add face pulls."],["7 to 8","Add loaded carries or deadlift-pattern work twice a week. Afterwards maintain three days a week."]].map(([w,t],i) => `<tr class="${Math.ceil(wk/2) === i+1 ? "cur" : ""}"><td style="white-space:nowrap">Week ${w}</td><td>${t}</td></tr>`).join("")}</tbody></table>
+      <p class="note" style="margin-top:10px">Measure every two weeks: a side-on photo in the same spot, and the distance from the back of your head to a wall with heels, hips and shoulder blades touching. This trains an upright look and the strength to hold it. It is not a proven way to prevent pain, and no single posture is correct all day.</p>`)}
+  </div></div>`;
+}
+
+function handsHTML(){
+  const live = sess || runner, g = GESTURES[(new Date().getDate() + (handsHTML.i || 0)) % GESTURES.length], wk = week();
+  return `<section class="head"><h2>Hands that show it</h2><p class="lede">Gestures that depict what you are saying make you easier to understand and more persuasive. Movement without meaning does nothing. The people you admire use a small vocabulary, on the important words, and return to rest in between.</p></section>
+  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${live || (result && result.kind === "hands" && !result.fail) ? "" : idle("Talk with your hands","Sit back until the frame runs from belly to just above your head. You get a question. Answer for a minute and let your hands show sizes, counts and contrasts. Yellow dots mark hands the camera can see, the dashed box is where gestures read best.", `<button class="btn go" data-act="hands" data-d="60">Start, 60 seconds</button><button class="btn alt" data-act="hands" data-d="90">90 seconds</button>`)}</div>
+      <div class="card stack"><div class="tag">How accurate is this</div><p class="note">The app tracks your wrists with a body model. Visibility, time in the box and hand-to-face are measured reliably when your shoulders are in view. A gesture stroke is counted when a wrist moves faster than about one shoulder width per second, so fidgeting counts too and small finger gestures do not. It cannot judge whether a gesture matches your words: use the replay for that.</p></div></div>
+  <div class="stack">
+    <div class="card stack"><div class="tag">Gesture of the day</div><h3>${esc(g[0])}</h3><p style="font-size:19px">"${esc(g[1])}"</p><p class="note">${esc(g[2])} Say it three times: once exaggerated, once normal, once as small as still reads on camera.</p>
+      <div><button class="btn alt sm" data-act="gnext">Another</button></div></div>
+    ${statCard("hands", "Gesture runs", "score")}
+    ${fold("The rules", `<ul class="plain">
+      <li><b>Box.</b> Between waist and shoulders, in front of the torso.</li>
+      <li><b>One idea, one gesture.</b> Land it on the stressed word, hold through the word, return to rest.</li>
+      <li><b>Open palms</b> when offering, palm down for firmness. Do not point at people.</li>
+      <li><b>On video.</b> Camera at eye level, frame from belly up, hands resting in view, gestures at chest height and slightly slower.</li>
+      <li><b>Review.</b> Watch the replay once without sound. Video feedback is the best-supported way to change delivery.</li></ul>`)}
+    ${fold("Eight week plan", `<table><tbody>
+      ${[["1","Baseline run. Rest position and box. Count, size, contrast on the scripted sentences."],["2","Add timeline, trend, combine. Exaggerate on purpose."],["3 to 4","All eight. Choose three anchor words before each run."],["5 to 6","Video calls: one counted list and one contrast per meeting. Note by the camera."],["7 to 8","Standing and in person. Stop planning, only review."]].map(([w,t],i) => `<tr class="${[wk===1,wk===2,wk===3||wk===4,wk===5||wk===6,wk>=7][i] ? "cur" : ""}"><td style="white-space:nowrap">Week ${w}</td><td>${t}</td></tr>`).join("")}</tbody></table>`)}
+  </div></div>`;
+}
+
+function looseHTML(){
+  const live = sess || runner, d = (S.days[today()] || {}).loose || {}, tens = hist("tense");
+  return `<section class="head"><h2>Loose</h2><p class="lede">Tension is muscle you are using without needing it. You get rid of it by learning what release feels like, shrinking that into a ten-second cue, and using the cue in real situations until it runs by itself.</p></section>
+  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${runner ? (runner.breath ? `<div class="pacer"><div class="orb" id="orb"></div><div class="lab" id="bLab">Ready</div><span class="cl" id="bClock">${mmss(runner.total)}</span><i class="prog" id="rProg"></i></div><div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="rstop">Stop</button><span class="note">${esc(runner.title)}</span></div>` : runnerHTML()) : live ? `` : `<div class="pacer"><div class="orb"></div><div class="lab">Pick one</div></div>
+      <div class="row" style="margin-top:12px"><button class="btn go" data-act="breath" data-k="sigh" data-s="120">Cyclic sighing, 2 min</button><button class="btn alt" data-act="breath" data-k="sigh" data-s="300">5 min</button><button class="btn alt" data-act="breath" data-k="slow" data-s="300">Slow breathing, 5 min</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn alt" data-act="pmr" data-k="short">Tense and release, 4 groups</button><button class="btn alt" data-act="pmr" data-k="full">Full sequence, 12 groups</button><button class="btn alt" data-act="face">Face check with camera</button></div>${Cam.err ? `<p class="warn" style="margin-top:8px">${esc(Cam.err)}</p>` : ""}`}</div>
+      <div class="bars" id="faceBars" hidden>${[["Brow","gBrow"],["Eyes","gEyes"],["Mouth, jaw","gMouth"]].map(([l,id]) => `<div class="gauge"><span>${l}</span><span class="t"><i id="${id}"></i></span></div>`).join("")}</div></div>
+  <div class="stack">
+    <div class="card stack"><div class="tag">Tension check &middot; three times a day &middot; ${(d.checks || []).length} of 3 today</div>
+      ${[["Jaw","tj"],["Shoulders","ts"],["Hands","th"]].map(([l,id]) => `<label class="sl" for="${id}">${l}<input type="range" id="${id}" min="0" max="10" value="4"><output id="${id}o">4</output></label>`).join("")}
+      <div class="row"><button class="btn sm" data-act="tcheck">Log, then drop, +3 XP</button><span class="note">${(d.checks || []).length ? "last " + d.checks[d.checks.length-1].join(", ") : "0 is fully soft, 10 is clenched"}</span></div>
+      ${tens.length > 1 ? `<div class="tag">Self-rated looseness over ${tens.length} checks</div>${chart(tens.slice(-30).map(x => x.s))}` : ""}
+      <p class="note">After logging: one long exhale. Teeth apart, shoulders down, hands soft, belly soft. Say your cue word.</p></div>
+    ${statCard("face", "Face checks", "softness")}
+    ${fold("In the moment, under a minute", `<table><tbody>
+      ${[["Three sighs","Two inhales through the nose, one long exhale. Three to five times.","Tested as a daily 5 minutes; the short dose is extrapolated"],["Scan and drop","Jaw, shoulders, hands, belly, on one exhale with your cue word.","Applied relaxation, well supported"],["Fixed routine","Breath, release, look at the target, go. The same 15 seconds every time.","Meta-analysis, among the best supported"],["Target, not body","One cue about the result: 'ball to that spot'. Never a body-part instruction.","Plausible, evidence contested"],["Grip at four","Racket, club, wheel, pen: grip pressure four out of ten. Effort at a relaxed ninety percent.","Coaching practice, not tested"],["Left-hand squeeze","Right-handers: squeeze a ball in the left hand for 30 seconds before a serve or putt.","Promising, replications mixed"],["I am excited","Relabel the arousal as energy for the task.","Changes how you feel; performance gain not replicated"]].map(([a,b,c]) => `<tr><td><b>${a}</b></td><td>${b}<br><span class="note">${c}</span></td></tr>`).join("")}</tbody></table>`, true)}
+    ${fold("Eight week plan", `<table><tbody>
+      ${[["1 to 2","Full 12-group sequence daily plus 2 minutes of sighing. Three tension checks a day."],["3 to 4","Four-group sequence plus 5 minutes of slow breathing. Pair a cue word with every release."],["5 to 6","Release without tensing first. Practise while walking, typing, driving, on easy runs. In sport: the same skill at effort 5, 7 and 9 out of 10, note which is fastest or most accurate."],["7 to 8","Use the cue before real meetings and calls. Fix your sport routine. Practise under mild pressure: keep score, film yourself."]].map(([w,t],i) => `<tr class="${Math.ceil(week()/2) === i+1 ? "cur" : ""}"><td style="white-space:nowrap">Week ${w}</td><td>${t}</td></tr>`).join("")}</tbody></table>
+      <p class="note" style="margin-top:10px">The face check reads brow, eye and mouth muscle activity from the camera. It is a relative gauge for you over time, not a clinical measure, and it sees nothing below the chin: shoulders and hands are what the three sliders are for.</p>`)}
+  </div></div>`;
+}
+
+function memoryHTML(){
+  const n = S.mem.n; let stage;
+  if (!mem) stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="word">${n} words</div><p class="note" style="margin-top:8px">Longest perfect list: ${S.mem.best || 0} &middot; ${S.mem.runs || 0} runs</p></div></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mstart">Start</button><div class="seg"><button data-act="mlen" data-d="-2">Shorter</button><button data-act="mlen" data-d="2">Longer</button></div></div>`;
+  else if (mem.phase === "study") stage = `<div class="pacer"><div style="text-align:center"><div class="tag">Stop ${mem.i + 1} of ${mem.words.length}</div><div class="word">${esc(mem.words[mem.i])}</div></div><i class="prog" style="width:${100 * mem.i / mem.words.length}%"></i></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mnext">${mem.i + 1 < mem.words.length ? "Placed, next" : "Done, test me"}</button></div>`;
+  else if (mem.phase === "gap") stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="tag">Count backwards aloud in sevens</div><div class="word">${mem.from}</div></div><span class="cl" id="mClock">0:30</span></div>`;
+  else if (mem.phase === "recall") stage = `<div class="card stack"><label class="tag" for="mAns">Walk the route. One word per line, in order.</label><textarea id="mAns" autocorrect="off" autocapitalize="off" spellcheck="false" rows="${Math.min(16, mem.words.length + 1)}" autocomplete="off" spellcheck="false"></textarea><div><button class="btn go" data-act="mcheck">Check</button></div></div>`;
+  else stage = `<div class="card stack">${rewardHTML(mem, "memory", "% in order")}${numsHTML([[mem.right + " / " + mem.words.length,"in the right place"],[mem.any,"recalled anywhere"],[(mem.secs / mem.words.length).toFixed(1) + "s","study time per word"],[S.mem.n,"words next time"]])}
+      <table><tbody>${mem.words.map((w,i) => `<tr><td>${i+1}</td><td>${esc(w)}</td><td>${mem.ans[i] === w ? "&#10003;" : `<span class="warn">${esc(mem.ans[i] || "blank")}</span>`}</td></tr>`).join("")}</tbody></table>
+      <p class="fix">${mem.right === mem.words.length ? "Clean run. The next list is two longer." : mem.right / mem.words.length < .6 ? "The misses are usually weak images, not weak memory. Make each one bigger, stranger and in motion, interacting with the place." : "Close. Revisit the stops you missed and exaggerate the image."}</p>
+      ${nextHTML("memory", `<button class="btn alt" data-act="mstart">Again, ${S.mem.n} words</button>`)}</div>`;
+  const lens = hist("memory").filter(x => x.n).slice(-30).map(x => x.n);
+  return `<section class="head"><h2>Memory palace</h2><p class="lede">The one memory technique with strong trial evidence for making an untrained person dramatically better at lists and sequences. Six weeks of daily practice produced gains that were still there four months later. It improves what you encode with it. It does not raise memory in general.</p></section>
+  <div class="two"><div>${stage}</div>
+  <div class="stack">
+    ${statCard("memory", "Recall runs", "% in order")}
+    ${lens.length > 1 ? `<div class="card stack"><div class="tag">List length over time</div>${chart(lens, {max:Math.max(20, ...lens)})}<p class="note">The list grows by two after a run at 90% or better and shrinks by one below 60%. Length is the number that shows real progress here.</p></div>` : ""}
+    ${fold("How to build the palace", `<ul class="plain">
+      <li><b>Choose a route</b> you know cold, with fixed stops in order: front door, coat rack, kitchen table, sink. Twenty stops is enough to start.</li>
+      <li><b>One image per stop.</b> Large, absurd, moving, doing something to the place. A lobster clamped on the door handle, not a lobster near the door.</li>
+      <li><b>Recall</b> by walking the route in your head and looking at each stop.</li>
+      <li><b>Use it</b> for talk outlines, lists of questions for a meeting, the points you want to make in a negotiation.</li></ul>`, !hist("memory").length)}
+    ${fold("Names and faces", `<ul class="plain"><li>Pick the one feature of the face you would draw in a caricature.</li><li>Turn the name into a picture and attach it to that feature.</li><li>Say the name back at once, use it again within a minute, and recall it when you leave.</li></ul>
+      <p class="note" style="margin-top:8px">The evidence review behind this page is in the companion report, Memory: what works.</p>`)}
+  </div></div>`;
+}
+function memStart(){
+  const pool = WORDS.slice().sort(() => Math.random() - .5); tone(660, .08);
+  mem = {phase:"study", words:pool.slice(0, S.mem.n), i:0, t0:Date.now()}; render();
+}
+function memGap(){
+  mem.secs = (Date.now() - mem.t0) / 1000; mem.phase = "gap"; mem.from = 300 + Math.floor(Math.random() * 600); mem.left = 30; render();
+  const me = mem, h = mem.h = setInterval(() => { if (mem !== me || me.phase !== "gap"){ clearInterval(h); return; } mem.left -= 1; const c = $("#mClock"); if (c) c.textContent = mmss(mem.left); if (mem.left <= 0){ clearInterval(mem.h); beep(); mem.phase = "recall"; render(); const a = $("#mAns"); a && a.focus(); } }, 1000);
+}
+function memCheck(){
+  const norm = s => s.trim().toLowerCase(); mem.ans = ($("#mAns").value || "").split("\n").map(norm);
+  mem.right = mem.words.filter((w,i) => mem.ans[i] === w).length; mem.any = mem.words.filter(w => mem.ans.includes(w)).length; mem.phase = "done";
+  const n = mem.words.length, r = mem.right / n;
+  if (mem.right === n) S.mem.best = Math.max(S.mem.best || 0, n); S.mem.runs = (S.mem.runs || 0) + 1;
+  S.mem.n = clamp(r >= .9 ? n + 2 : r < .6 ? n - 1 : n, 5, 60);
+  mem.score = Math.round(100 * r); mem.reward = award("memory", mem.score, {score:mem.right, n, right:mem.right}, "memory", mem.secs + 45); render(); celebrate(mem.reward, mem.score);
+}
+
+/* ============ progress ============ */
+function progressHTML(){
+  const lv = level(S.xp), got = badgeIds(), days = Object.keys(S.days).filter(k => Object.keys(S.days[k]).length).length, sec = Object.values(S.days).reduce((a,d) => a + (d.sec || 0), 0);
+  const series = [["eyes","eyes","Eyes: % of time on the lens"],["posture","posture","Posture: % of time tall in checks"],["hands","hands","Hands: gesture score"],["face","loose","Loose: face softness"],["memory","memory","Memory: % in the right place"]];
+  const delta = k => { const v = hist(k).map(x => x.s); if (v.length < 4) return ""; const c = Math.round(mean(v.slice(-3)) - mean(v.slice(0,3))); return `<span class="pill ${c >= 0 ? "up" : "dn"}">${c >= 0 ? "+" : ""}${c}</span>`; };
+  const eh = hist("eyes").filter(x => x.dpm != null).slice(-30);
+  return `<section class="head"><h2>Progress</h2><p class="lede">Every number here is measured against your own earlier runs. The change figure compares the average of your last three sessions with your first three.</p></section>
+  <div class="card" style="margin-top:20px">${numsHTML([[lv.n, "level, " + (lv.need - lv.into) + " XP to next"],[S.xp, "XP in total"],[streak(), "day streak"],[Math.max(S.bestStreak || 0, streak()), "best streak"],[days, "days practised"],[Math.round(sec / 60), "minutes logged"],[S.ladder.length, "real-world reps"],[S.rung + "/10", "ladder rung"]])}</div>
+  <div class="pgrid">${series.map(([k, m, t]) => `<div class="card stack" style="--mc:var(--${m})"><div class="row" style="justify-content:space-between"><div class="tag">${t}</div>${delta(k)}</div>${chart(hist(k).slice(-40).map(x => x.s))}<span class="note">${hist(k).length} sessions${hist(k).length ? " \u00b7 best " + bestOf(k) + " \u00b7 last " + hist(k)[hist(k).length - 1].s : ""}</span></div>`).join("")}
+    ${eh.length > 1 ? `<div class="card stack" style="--mc:var(--eyes)"><div class="tag">Eyes: looks down per minute (lower is better)</div>${chart(eh.map(x => x.dpm), {max:Math.max(10, ...eh.map(x => x.dpm))})}<span class="note">This is the habit itself. The lens percentage follows it.</span></div>` : ""}
+    <div class="card stack"><div class="tag">Measurement quality</div><p class="note">${S.cal && S.cal.acc != null ? "Gaze: " + S.cal.acc + "% agreement in the accuracy test on " + S.cal.at + "." : "Gaze: not calibrated. Run the test on the Eyes page."}<br>${S.post ? "Posture: calibrated on " + S.post.at + (S.post.sNeck ? ", tall and slumped." : ", tall only.") : "Posture: not calibrated."}${hist("side").length ? " Side-on: " + hist("side").length + " measures." : ""}<br>Hands and face check need no calibration. All camera numbers are estimates from a webcam: trust the trend over weeks more than any single run.</p></div>
+  </div>
+  <div style="margin-top:16px">${syncCard()}</div>
+  <div class="card stack" style="margin-top:16px"><div class="tag">Badges &middot; ${got.length} of ${BADGES.length}</div><div class="badges">${BADGES.map(b => `<div class="badge ${got.includes(b[0]) ? "got" : ""}"><b>${esc(b[1])}</b>${esc(b[2])}</div>`).join("")}</div></div>`;
+}
+
+/* ============ events ============ */
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const a = el.dataset.act;
+  if (a === "eyes") startDrill("eyes", {dur:+el.dataset.d});
+  else if (a === "eyecal") startDrill("eyecal", {});
+  else if (a === "hands") startDrill("hands", {dur:+el.dataset.d});
+  else if (a === "pcal") startDrill("calib", {});
+  else if (a === "pcheck") startDrill("posture", {dur:60});
+  else if (a === "pside") startDrill("side", {});
+  else if (a === "pwatch") startDrill("posture", {dur:1500, watch:true});
+  else if (a === "face") startDrill("face", {});
+  else if (a === "stop"){ if (sess && sess.finish && sess.t > 20) sess.finish(); else { stopAll(); render(); } }
+  else if (a === "sound"){ S.sound = !S.sound; save(); if (!sess && !runner) render(); else { el.textContent = S.sound ? "Sound on" : "Sound off"; } if (S.sound) tone(660, .1); }
+  else if (a === "sens"){ S.sens = +el.dataset.i; save(); if (!sess && !runner) render(); }
+  else if (a === "seek"){ const v = $("#replay"); if (v && replay && isFinite(v.duration)){ const b = el.getBoundingClientRect(); v.currentTime = replay.off + (e.clientX - b.left) / b.width * Math.max(0, v.duration - replay.off); v.play().catch(()=>{}); } }
+  else if (a === "rep"){ S.ladder.push({d:today(), r:S.rung, a0:+$("#a0").value, a1:+$("#a1").value}); const d = day(); d.eyes = Object.assign(d.eyes || {}, {reps:((d.eyes || {}).reps || 0) + 1}); S.xp += 5; litToday(); save(); tone(784, .15); toast("Rep logged, +5 XP"); if (!sess) render(); }
+  else if (a === "climb"){ S.rung = Math.min(10, S.rung + 1); S.xp += 25; save(); fanfare(true); confetti(80); toast("Rung " + S.rung + ", +25 XP"); render(); }
+  else if (a === "setrung"){ S.rung = +el.dataset.i; save(); render(); }
+  else if (a === "proutine") startRoutine("post", "Posture routine", POSTURE_ROUTINE(week()), "posture", {routine:1});
+  else if (a === "preset") startRoutine("reset", "Reset", RESET, "posture", {resets:(((S.days[today()]||{}).posture||{}).resets || 0) + 1});
+  else if (a === "pmr") startRoutine("pmr", "Tense and release", pmrSteps(el.dataset.k === "full" ? PMR_FULL : PMR_SHORT), "loose", {pmr:1});
+  else if (a === "breath") startBreath(el.dataset.k, +el.dataset.s);
+  else if (a === "rskip"){ if (runner && runner.left > 0){ runner.skipped++; runner.left = 0; } }
+  else if (a === "rstop"){ stopAll(); render(); }
+  else if (a === "tcheck"){ const v = ["tj","ts","th"].map(id => +$("#" + id).value); const d = day(); d.loose = d.loose || {}; (d.loose.checks = d.loose.checks || []).push(v); (S.hist.tense = S.hist.tense || []).push({d:today(), s:Math.round(100 - 10 * mean(v))}); S.xp += 3; const fz = litToday(); save(); tone(784, .15); toast(fz ? "Logged, +3 XP. Streak freeze earned." : "Logged, +3 XP. Now one long exhale."); if (!sess && !runner) render(); }
+  else if (a === "gnext"){ handsHTML.i = (handsHTML.i || 0) + 1; if (!sess) render(); }
+  else if (a === "mstart") memStart();
+  else if (a === "mnext"){ tone(700, .05); if (mem.i + 1 < mem.words.length){ mem.i++; render(); } else memGap(); }
+  else if (a === "mcheck") memCheck();
+  else if (a === "mlen"){ S.mem.n = clamp(S.mem.n + (+el.dataset.d), 5, 60); save(); render(); }
+});
+document.addEventListener("input", e => { if (e.target.type === "range"){ const o = $("#" + e.target.id + "o"); if (o) o.textContent = e.target.value; } });
+/* MediaRecorder files report no duration until played through once; this forces the browser to compute it so the timeline can seek. */
+document.addEventListener("loadedmetadata", e => { const v = e.target; if (v.id === "replay" && !isFinite(v.duration)){ v.currentTime = 1e9; v.addEventListener("timeupdate", function f(){ v.removeEventListener("timeupdate", f); v.currentTime = 0; }); } }, true);
+document.addEventListener("error", e => { if (e.target.id === "replay"){ const b = $("#replayBox"); if (b) b.hidden = true; } }, true);
+addEventListener("pagehide", stopAll);
+/* ============ cloud sync (installed app only) ============ */
+/* Progress is copied to a private node in the Firebase project the CRM already uses: personal/<uid>/reps, readable and writable only by the signed-in Google account. Calibration, strictness and sound stay on the device, because they depend on its camera. */
+const FB = {apiKey:"AIzaSyAEWlsy09Xhw0XMcTauGw9Hw_2lSn_GlYI", authDomain:"kinetix-crm.firebaseapp.com", databaseURL:"https://kinetix-crm-default-rtdb.firebaseio.com", projectId:"kinetix-crm", appId:"1:237587368689:web:057f7df683ca5bfa463750"};
+const Sync = {on:localStorage.getItem("reps.sync") === "1", ready:false, user:null, ref:null, state:"off", at:0, h:0, busy:false};
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+const paintSync = () => { if (view === "progress" && !sess && !runner) render(); };
+function mergeState(local, remote){
+  const N = (local.t || 0) >= (remote.t || 0) ? local : remote, O = N === local ? remote : local, out = JSON.parse(JSON.stringify(N));
+  out.days = out.days || {};
+  for (const [k, od] of Object.entries(O.days || {})){ const nd = out.days[k]; if (!nd){ out.days[k] = od; continue; }
+    for (const [m, v] of Object.entries(od)){ if (m === "sec"){ nd.sec = Math.max(nd.sec || 0, v || 0); continue; } if (!nd[m] || ((v && v.at) || 0) > ((nd[m] && nd[m].at) || 0)) nd[m] = v; } }
+  out.hist = out.hist || {};
+  for (const [k, h] of Object.entries(O.hist || {})){ const cur = out.hist[k] || [], seen = new Set(cur.map(x => JSON.stringify(x))), add = (h || []).filter(x => !seen.has(JSON.stringify(x)));
+    out.hist[k] = add.length ? cur.concat(add).map((x, i) => [x, i]).sort((p, q) => (p[0].d < q[0].d ? -1 : p[0].d > q[0].d ? 1 : p[1] - q[1])).map(p => p[0]) : cur; }
+  const lseen = new Set((out.ladder || []).map(x => JSON.stringify(x))); out.ladder = (out.ladder || []).concat((O.ladder || []).filter(x => !lseen.has(JSON.stringify(x)))).sort((p, q) => p.d < q.d ? -1 : p.d > q.d ? 1 : 0);
+  out.xp = Math.max(out.xp || 0, O.xp || 0); out.rung = Math.max(out.rung || 1, O.rung || 1); out.bestStreak = Math.max(out.bestStreak || 0, O.bestStreak || 0);
+  if (((O.mem || {}).runs || 0) > ((out.mem || {}).runs || 0)) out.mem = O.mem;
+  out.frozen = Object.assign({}, O.frozen, out.frozen);
+  ["cal","post","sens","sound"].forEach(k => { out[k] = local[k]; });
+  out.t = Math.max(local.t || 0, remote.t || 0);
+  return out;
+}
+async function syncLoad(){
+  if (Sync.ready) return true;
+  try {
+    Sync.state = "connecting"; paintSync();
+    if (!window.firebase) for (const m of ["app","auth","database"]) await loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-" + m + "-compat.js");
+    if (!firebase.apps.length) firebase.initializeApp(FB);
+    const auth = firebase.auth(); auth.getRedirectResult().catch(() => {});
+    auth.onAuthStateChanged(u => { Sync.user = u; if (u){ Sync.ref = firebase.database().ref("personal/" + u.uid + "/reps"); Sync.on = true; localStorage.setItem("reps.sync", "1"); syncNow(); } else { Sync.ref = null; Sync.state = "signedout"; paintSync(); } });
+    Sync.ready = true; return true;
+  } catch(e){ Sync.state = "offline"; paintSync(); return false; }
+}
+function syncSignIn(){
+  const auth = firebase.auth(), p = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(p).catch(e => { if (String(e && e.code).includes("popup-blocked") || String(e && e.code).includes("operation-not-supported")) auth.signInWithRedirect(p); else { Sync.state = "signedout"; toast("Sign-in did not complete"); paintSync(); } });
+}
+async function syncNow(){
+  if (!Sync.ref || Sync.busy) return; Sync.busy = true;
+  try {
+    Sync.state = "syncing"; paintSync();
+    const late = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 12000));
+    const snap = await Promise.race([Sync.ref.once("value"), late]), remote = snap.val();
+    if (remote && remote.json){ const R = JSON.parse(remote.json); S = mergeState(S, R); migrate(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+    await Promise.race([Sync.ref.set({json:JSON.stringify(S), t:S.t || 0}), late]);
+    Sync.state = "ok"; Sync.at = Date.now();
+    if (!sess && !runner && !mem) render();
+  } catch(e){ Sync.state = /permission/i.test(String((e && (e.code || e.message)) || "")) ? "denied" : "offline"; paintSync(); }
+  Sync.busy = false;
+}
+const syncSoon = () => { if (Sync.ref){ clearTimeout(Sync.h); Sync.h = setTimeout(syncNow, 3000); } };
+function syncCard(){
+  const st = Sync.state, u = Sync.user, when = Sync.at ? new Date(Sync.at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "";
+  const line = {off:"Off. Your progress is stored on this device only.", connecting:"Connecting...", signedout:"Sign in with your Google account to keep progress in step across phone and computer.", syncing:"Syncing...", ok:"In sync" + (when ? ", last at " + when : "") + ".", offline:"No connection right now. Progress is saved on this device and goes up the next time the app is open and online.", denied:"The cloud refused the write. The database rule for personal data has not been activated yet."}[st];
+  return `<div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Sync across devices</div><span class="pill ${st === "ok" ? "up" : st === "denied" ? "dn" : ""}">${st === "ok" ? "On" : st === "off" || st === "signedout" ? "Off" : st === "denied" ? "Blocked" : "..."}</span></div>
+    <p class="note">${line}${u ? " Signed in as " + esc(u.email || "") + "." : ""} Streak, XP, scores and history sync. Calibration stays per device.</p>
+    <div class="row">${st === "off" ? `<button class="btn sm" data-act="syncon">Turn on sync</button>` : ""}${Sync.ready && !u && st !== "connecting" ? `<button class="btn sm" data-act="syncin">Sign in with Google</button>` : ""}${u ? `<button class="btn sm" data-act="syncnow">Sync now</button><button class="btn alt sm" data-act="syncout">Sign out</button>` : ""}</div></div>`;
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) return; const a = el.dataset.act;
+  if (a === "syncon") syncLoad();
+  else if (a === "syncin") syncSignIn();
+  else if (a === "syncnow") syncNow();
+  else if (a === "syncout"){ localStorage.removeItem("reps.sync"); Sync.on = false; firebase.auth().signOut(); }
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Sync.ref) syncNow(); });
+addEventListener("online", () => { if (Sync.ref) syncNow(); else if (Sync.on) syncLoad(); });
+if (Sync.on) syncLoad();
+
+let wakeL = null;
+setInterval(() => { const want = !!(sess || runner || Cam.starting || (mem && mem.phase === "gap")) && !document.hidden;
+  if (want && !wakeL && navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { wakeL = l; l.addEventListener("release", () => { if (wakeL === l) wakeL = null; }); }).catch(() => {});
+  else if (!want && wakeL){ wakeL.release().catch(() => {}); wakeL = null; } }, 1500);
+document.addEventListener("visibilitychange", () => { if (document.hidden){ if (sess || runner){ stopAll(); render(); toast("Stopped, because the app went to the background"); } } else if (!sess && !runner && !Cam.starting && !mem){ settle(); render(); } });
+{ const n = settle(); route(); if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); if (n) toast(n + " streak freeze" + (n > 1 ? "s" : "") + " used. Your streak is safe."); }
+initCloud();
+</script>
+</body>
+</html>
