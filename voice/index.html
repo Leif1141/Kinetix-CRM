@@ -866,6 +866,49 @@ const TOPICS = {
   en: ['What your company does, for someone who has never heard of it', 'The best decision you made this year', 'A place you would send a friend to visit, and why', 'What you would change about your industry', 'Your plan for the next three months'],
   de: ['Was Ihre Firma macht, für jemanden, der sie nicht kennt', 'Die beste Entscheidung dieses Jahres', 'Ein Ort, den Sie einem Freund empfehlen, und warum', 'Was Sie an Ihrer Branche ändern würden', 'Ihr Plan für die nächsten drei Monate'],
 };
+// Counts the filler words in a text.
+function fillers(text, lang) {
+  const ws = words(text), hay = ' ' + ws.join(' ') + ' ';
+  const found = FILL[lang].map(f => [f, hay.split(' ' + f + ' ').length - 1]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  const n = found.reduce((a, x) => a + x[1], 0);
+  return { words: ws.length, n, per: ws.length ? Math.round(n / ws.length * 1000) / 10 : 0, found };
+}
+// Live transcript from the phone's own speech recognition, where the browser offers it. Free, nothing to set up.
+// It is not available everywhere (on iPhone it can fail in a home-screen app), so everything that uses it
+// must work without it. After two runs with no result it is not tried again until re-enabled in the Guide.
+function listen(lang, onText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || (DB.sr || 0) >= 2) return null;
+  let done = '', live = '', on = true, r = null, starts = 0;
+  const track = Mic.stream && Mic.stream.getAudioTracks()[0];
+  const muted = () => { on = false; DB.sr = 2; save(); try { r.abort(); } catch (e) {} };   // recognition took the microphone away: give it back
+  if (track) track.addEventListener('mute', muted);
+  const start = () => {
+    if (!on || ++starts > 30) return;
+    try {
+      r = new SR(); r.lang = lang === 'de' ? 'de-DE' : (navigator.language || '').startsWith('en') ? navigator.language : 'en-GB';
+      r.continuous = true; r.interimResults = true;
+      r.onresult = e => {
+        live = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) done += ' ' + t; else live += ' ' + t; }
+        if (onText) onText((done + live).trim());
+      };
+      r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') on = false; };
+      r.onend = () => { done += live; live = ''; setTimeout(start, 150); };
+      r.start();
+    } catch (e) { on = false; }
+  };
+  start();
+  return {
+    stop() {
+      on = false; if (track) track.removeEventListener('mute', muted);
+      try { r.stop(); } catch (e) {}
+      const text = (done + live).trim();
+      if (words(text).length >= 5) DB.sr = 0; else if ((DB.sr || 0) < 2) DB.sr = (DB.sr || 0) + 1;
+      save(); return text;
+    },
+  };
+}
 // Talk for a minute on a topic; every hesitation sound is counted live.
 function noFiller() {
   const lang = langFor(), T = TOPICS[lang], SEC = 60;
@@ -873,19 +916,24 @@ function noFiller() {
     ui.body.className = 'body mid';
     ui.body.innerHTML = `<h3>Talk about</h3><p class="cue" style="font-size:22px">${esc(T[Math.floor(Math.random() * T.length)])}</p><div class="clock sm num" id="c">${clock(SEC)}</div>
       <div class="count" id="hn" style="animation:none">0</div><p class="muted">hesitation sounds</p>
-      <p class="small muted">When you need to think, pause in silence. A pause sounds confident. "Um" does not.</p>${micNote(ui.mic)}`;
+      <p class="small muted">When you need to think, pause in silence. A pause sounds confident. "Um" does not.</p><p class="small muted" id="lt" style="min-height:3em"></p>${micNote(ui.mic)}`;
     ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start talking</button>';
-    let rec = null, t = -1, shown = 0;
+    let rec = null, t = -1, shown = 0, ear = null;
     const fin = async () => {
       const r = rec, tt = t; rec = null; t = -1;
+      const text = ear ? ear.stop() : '';
       const clip = await r.stop(true);
       if (!clip || tt < SEC * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
-      ui.end({ hes: clip.hes, pm: clip.hpm, stars: clip.hpm <= 1 ? 3 : clip.hpm <= 4 ? 2 : 1 });
+      const f = fillers(text, lang), tx = f.words >= 20 ? { ...f, wpm: Math.round(f.words / tt * 60) } : null;
+      if (tx) { DB.fill.push({ d: today(), lang, n: tx.n, per: tx.per, wpm: tx.wpm, top: tx.found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save(); }
+      const score = tx ? Math.max(tx.n, clip.hes) / tt * 60 : clip.hpm;
+      ui.end({ hes: clip.hes, pm: clip.hpm, tx, stars: score <= 1 ? 3 : score <= 4 ? 2 : 1 });
     };
     $('#go').onclick = e => {
       rec = recorder('free', lang);
       if (!rec) { toast('This needs the microphone'); return; }
       t = 0; e.currentTarget.textContent = 'Finish'; e.currentTarget.className = 'btn wide'; e.currentTarget.onclick = fin;
+      ear = listen(lang, tx => { const el = $('#lt'); if (el) el.textContent = tx.split(' ').slice(-14).join(' '); });
     };
     return {
       tick(dt, m) {
@@ -1020,7 +1068,7 @@ function vExtras() {
     ['loosen', 'Loosen up', '1 min: lip trills, chewing, tongue circles', () => timed('Loosen up', 60, '<p class="cue">Loosen your lips, jaw and tongue.</p><ul class="plain"><li>Lip trills: blow so your lips flutter, with a hum</li><li>Chew as if on a large piece of toffee</li><li>Circle your tongue slowly around your teeth, both ways</li></ul>')],
     ['shadow', 'Shadowing', '4 min: talk along with a clear speaker', () => timed(`Shadowing: ${L.name}`, 240, `<p class="cue">Play a clear speaker and talk along half a second behind, copying rhythm and pauses.</p><p>${L.shadow.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' &middot; ')}</p><p class="small muted">These open in the browser and need a connection. Use headphones. Offline, shadow any saved podcast.</p>`)],
     ['free', 'Speak freely', '2 min, recorded: your 60-second introduction', () => timed('Speak freely', 120, '<p class="cue">Explain something you really have to say. One point per sentence, then pause.</p>', true)],
-    ['nofill', 'No-filler minute', '1 min, recorded: counts every "um" and "äh"', noFiller],
+    ['nofill', 'No-filler minute', '1 min: transcribes you and counts every filler word', noFiller],
     ['finish5', 'Strong finish, long', '5 sentences', () => finish(5)],
   ];
   view.innerHTML = `
@@ -1037,7 +1085,12 @@ function vExtras() {
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     const r = await X.find(x => x[0] === b.dataset.x)[3](); Mic.off();
     if (r) { DB.xp += 5; if (b.dataset.x === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
-    if (r && r.hes != null) { chime(); await card(`${stars(r.stars, true)}<h1>${r.hes} hesitation sound${r.hes === 1 ? '' : 's'}</h1><h3>No-filler minute</h3><p class="muted">${r.pm} per minute. Counted by sound, so treat it as an estimate.</p>`); }
+    if (r && r.hes != null) {
+      chime();
+      await card(r.tx
+        ? `${stars(r.stars, true)}<h1>${r.tx.n} filler word${r.tx.n === 1 ? '' : 's'}</h1><h3>No-filler minute</h3><p>${r.tx.found.length ? r.tx.found.map(x => `${esc(x[0])}: ${x[1]}`).join(' &middot; ') : 'None in the transcript.'}</p><p class="muted num">${r.tx.words} words &middot; ${r.tx.wpm} words per minute &middot; ${r.hes} hesitation sound${r.hes === 1 ? '' : 's'} heard</p>`
+        : `${stars(r.stars, true)}<h1>${r.hes} hesitation sound${r.hes === 1 ? '' : 's'}</h1><h3>No-filler minute</h3><p class="muted">${r.pm} per minute. Counted by sound, so treat it as an estimate.</p>${(DB.sr || 0) >= 2 ? '<p class="small muted">Live transcript is not available in this app window. Open the app in Safari to get word counts, or switch it back on under Guide.</p>' : ''}`);
+    }
     show();
   });
   bindLang(l => { DB.lang[today()] = l; save(); show(); });
@@ -1061,7 +1114,8 @@ async function vWeekly() {
       <button class="btn primary wide" id="cnt">Count errors</button><div id="dres"></div>
       ${tests.length ? `<table><tr><th>Date</th><th class="r">Errors</th><th>Words missed</th></tr>${tests.map(x => `<tr><td>${niceDate(x.d)}</td><td class="r">${x.errors} of ${x.total}</td><td>${esc(x.missed.slice(0, 4).join(', '))}</td></tr>`).join('')}</table>` : ''}</div>
     <div class="card"><h2>Filler words</h2>
-      <p class="muted">Dictate a minute of free speech with the keyboard microphone (${L.name}), then tap Count fillers. Or record in the iPhone Voice Memos app, open its transcript, copy it and paste it here. Talk as you normally would and do not correct the text. Every "um", "äh", "like" and similar word that dictation writes down is counted.</p>
+      <p><b>Automatic:</b> do the No-filler minute under Extras. It writes down what you say and counts the fillers by itself, where the phone allows it.</p>
+      <p class="muted">By hand: dictate a minute of free speech with the keyboard microphone (${L.name}), then tap Count fillers. Or record in the iPhone Voice Memos app, open its transcript, copy it and paste it here. Talk as you normally would and do not correct the text. Every "um", "äh", "like" and similar word that dictation writes down is counted.</p>
       <textarea id="ftx" placeholder="Dictate or paste here" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
       <button class="btn primary wide" id="fcnt">Count fillers</button><div id="fres"></div>
       ${fills.length ? `<table><tr><th>Date</th><th class="r">Per 100 words</th><th>Most used</th></tr>${fills.map(x => `<tr><td>${niceDate(x.d)}</td><td class="r">${x.per}</td><td>${esc(x.top.join(', '))}</td></tr>`).join('')}</table>` : ''}</div>
@@ -1081,8 +1135,7 @@ async function vWeekly() {
   $('#fcnt').onclick = () => {
     const ws = words($('#ftx').value);
     if (ws.length < 30) { toast('Dictate at least 30 words first'); return; }
-    const hay = ' ' + ws.join(' ') + ' ', found = FILL[lang].map(f => [f, hay.split(' ' + f + ' ').length - 1]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
-    const n = found.reduce((s, x) => s + x[1], 0), per = Math.round(n / ws.length * 1000) / 10;
+    const { n, per, found } = fillers($('#ftx').value, lang);
     DB.fill.push({ d: today(), lang, n, per, top: found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save();
     $('#fres').innerHTML = `<p><b>${n} filler word${n === 1 ? '' : 's'} in ${ws.length} words</b>, ${per} per 100.</p>${found.length ? `<p>${found.map(x => `${esc(x[0])}: ${x[1]}`).join(' &middot; ')}</p><p class="small muted">Some of these words also have a proper use, so read the list as candidates.</p>` : ''}`;
   };
@@ -1156,7 +1209,7 @@ function vGuide() {
       <li><b>Filler words</b> in dictated speech, under Weekly</li></ul>
       <p class="small muted">Often-quoted reference values for a healthy voice on a studio recording: jitter under about 1%, shimmer under about 4%, HNR above about 20 dB. A phone in a normal room reads worse than that, so follow your own trend, measured in the same quiet place, and do not compare against the reference.</p>
       <p class="small muted">Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</p>
-      <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button></div></div>
+      <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button>${(DB.sr || 0) >= 2 ? '<button class="btn" id="srOn">Try live transcript again</button>' : ''}</div></div>
     <div class="card"><h2>Streak rules</h2><ul class="plain"><li>One exercise a day keeps your streak</li><li>All five make a perfect day, with bonus XP</li><li>Every 7 days you earn a streak freeze, two at most. It covers one missed day automatically</li></ul></div>`;
   const rt = $('#rt'), a = $('#rAdd');
   const fix = () => {
@@ -1169,6 +1222,7 @@ function vGuide() {
   rt.oninput = fix; fix();
   a.onclick = () => { DB.remind = fix(); save(); setTimeout(() => tab === 'guide' && show(), 800); };
   view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
+  if ($('#srOn')) $('#srOn').onclick = () => { DB.sr = 0; save(); toast('Live transcript switched back on'); show(); };
   $('#cal').onclick = async () => { if (!(await Mic.on())) return toast('Allow the microphone first'); const r = await calibrate(); Mic.off(); if (r != null) toast('Talking level set'); show(); };
 }
 
