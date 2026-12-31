@@ -1,5 +1,5 @@
 // Offline cache for Voice. Bump VERSION when any file here changes.
-const VERSION = 'voice-v1';
+const VERSION = 'voice-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -16,7 +16,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
+  // Calendar files go straight to the network so the phone's Calendar handles them.
+  if (url.origin !== location.origin || url.pathname.endsWith('.ics')) return;
   // Network first so updates arrive, cache when offline.
   e.respondWith(fetch(req).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
