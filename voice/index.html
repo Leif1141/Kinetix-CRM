@@ -106,9 +106,17 @@ input[type="time"] { font: inherit; color: inherit; background: var(--bg); borde
 .stars { display: inline-flex; gap: 2px; color: var(--line); }
 .stars svg { width: 20px; height: 20px; fill: currentColor; }
 .stars .on { color: var(--gold-fill); }
-.stars.big svg { width: 52px; height: 52px; }
+.stars.big svg { width: 42px; height: 42px; }
 .stars.big .on { animation: pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
-.stars.big .on:nth-child(2) { animation-delay: .18s; } .stars.big .on:nth-child(3) { animation-delay: .36s; }
+.stars.big .on:nth-child(2) { animation-delay: .12s; } .stars.big .on:nth-child(3) { animation-delay: .24s; } .stars.big .on:nth-child(4) { animation-delay: .36s; } .stars.big .on:nth-child(5) { animation-delay: .48s; }
+.score { font-size: 64px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
+.score small { font-size: 20px; font-weight: 700; color: var(--muted); }
+.parts { width: 100%; text-align: left; margin: 10px 0; }
+.part { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin: 11px 0; font-size: 15px; }
+.part b { font-variant-numeric: tabular-nums; }
+.part .bar { grid-column: 1 / 3; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.part .bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.part .bar i.low { background: var(--flame); }
 @keyframes pop { from { transform: scale(.2); opacity: 0; } }
 
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -126,6 +134,7 @@ input[type="time"] { font: inherit; color: inherit; background: var(--bg); borde
 .badge i { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--line); font-weight: 800; font-style: normal; margin: 0 auto 4px; }
 .badge.got i { background: var(--flame); border-color: var(--flame); color: var(--flame-ink); }
 canvas { display: block; width: 100%; }
+table.tight { font-size: 13px; table-layout: fixed; } table.tight th, table.tight td { padding: 8px 2px; } table.tight td:first-child, table.tight th:first-child { width: 22%; white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; font-size: 12px; }
@@ -321,6 +330,8 @@ const median = a => { if (!a.length) return 0; const s = a.slice().sort((x, y) =
 const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
 const semis = (a, b) => 12 * Math.log2(a / b);
 let toastT = null;
+addEventListener('error', e => toast('Error: ' + (e.message || 'unknown')));
+addEventListener('unhandledrejection', e => toast('Error: ' + ((e.reason && e.reason.message) || e.reason || 'unknown')));
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2800); }
 const day = (d = today()) => DB.days[d] || (DB.days[d] = {});
 const isFull = d => { const x = DB.days[d]; return !!x && STEPS.every(s => x[s.id]); };
@@ -349,7 +360,43 @@ function settle() {
 const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.6 3.2 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.2 1-3.9 2.2-5 .1 1.6.8 2.7 1.8 3.1C10.3 8 12.3 5.6 12 2z"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.6l-5.9 3.1 1.2-6.6-4.8-4.6 6.6-.9z"/></svg>';
-const stars = (n, big) => `<span class="stars${big ? ' big' : ''}" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map(i => STAR.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('')}</span>`;
+const stars = (n, big) => `<span class="stars${big ? ' big' : ''}" role="img" aria-label="${n} of 5 stars">${[1, 2, 3, 4, 5].map(i => STAR.replace('<svg', `<svg class="${i <= n ? 'on' : ''}"`)).join('')}</span>`;
+// Scoring. Every exercise is rated 0 to 100 from two or three measured parts, each with its own weight.
+// ramp(v, zero, full) turns a measurement into 0 to 100: 'zero' scores nothing, 'full' scores everything.
+const ramp = (v, zero, full) => Math.max(0, Math.min(1, (v - zero) / (full - zero))) * 100;
+const GRADE = ['', 'Keep at it', 'Getting there', 'Good', 'Great', 'Excellent'];
+// parts: [label, shown value, 0 to 100, weight]
+function rate(parts) {
+  const w = parts.reduce((a, x) => a + x[3], 0), score = Math.round(parts.reduce((a, x) => a + x[2] * x[3], 0) / w);
+  return { score, stars: score >= 90 ? 5 : score >= 75 ? 4 : score >= 60 ? 3 : score >= 40 ? 2 : 1, parts: parts.map(x => [x[0], x[1], Math.round(x[2])]) };
+}
+const NOMIC = { score: null, stars: 2, parts: [] };
+const partsHTML = parts => parts && parts.length ? `<div class="parts">${parts.map(x => `<div class="part"><span>${esc(x[0])}</span><b>${esc(x[1])}</b><div class="bar"><i class="${x[2] < 50 ? 'low' : ''}" style="width:${Math.max(3, x[2])}%"></i></div></div>`).join('')}</div>` : '';
+// The result screen: stars, score out of 100, how it compares with last time, and the measured parts.
+function scoreHTML(title, r, prev, best) {
+  const d = r.score != null && prev != null ? r.score - prev : null;
+  return `${stars(r.stars, true)}${r.score != null ? `<div class="score">${r.score}<small> / 100</small></div>` : ''}<h2>${GRADE[r.stars]}</h2><h3>${esc(title)}</h3>
+    ${r.score != null && best != null && r.score > best ? '<p><span class="pill gold">New best score</span></p>' : d != null ? `<p class="muted num">${d > 0 ? '+' + d : d < 0 ? d : 'Same as'} ${d ? 'points against' : ''} last time (${prev})</p>` : ''}
+    ${partsHTML(r.parts)}`;
+}
+// Earlier scores for one exercise: the most recent before today, and the best ever.
+function history(id) {
+  const v = Object.keys(DB.days).sort().filter(d => d < today()).map(d => DB.days[d][id] && DB.days[d][id].score).filter(x => x != null);
+  const t = day()[id] && day()[id].score;
+  return { prev: t != null ? t : v.length ? v[v.length - 1] : null, best: v.length || t != null ? Math.max(...v, t != null ? t : 0) : null };
+}
+// Counts syllables from the rise and fall of loudness, and how deep the dips between them are.
+function syllables() {
+  let e = -100, pk = -100, vl = -100, dir = 1, n = 0; const depths = [];
+  return {
+    feed(db, floor) {
+      e = e < -99 ? db : 0.6 * e + 0.4 * db;
+      if (dir > 0) { if (e > pk) pk = e; else if (pk - e > 2) { if (pk - vl > 2 && pk > floor + 8) { n++; depths.push(Math.min(25, pk - vl)); } dir = -1; vl = e; } }
+      else if (e < vl) vl = e; else if (e - vl > 2) { dir = 1; pk = e; }
+    },
+    get n() { return n; }, get depth() { return depths.length ? median(depths) : 0; },
+  };
+}
 function weekStrip() {
   const t = today(), mon = shift(t, -((asDate(t).getDay() + 6) % 7));
   return `<div class="week">${Array.from({ length: 7 }, (_, i) => {
@@ -357,6 +404,8 @@ function weekStrip() {
     return `<div class="${d === t ? 'now' : ''}"><span>${asDate(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span><i class="${cls}">${cls === 'full' || cls === 'part' ? CHECK : ''}</i></div>`;
   }).join('')}</div>`;
 }
+// Average score of the exercises done on one day.
+function dayScore(d) { const x = DB.days[d]; if (!x) return null; const v = STEPS.map(s => x[s.id] && x[s.id].score).filter(v => v != null); return v.length ? Math.round(mean(v)) : null; }
 function bests() {
   const all = Object.values(DB.days), mx = f => Math.max(0, ...all.map(f).filter(v => v > 0));
   return { note: mx(x => x.sustain && x.sustain.best), range: mx(x => x.straw && x.straw.range), zone: mx(x => x.project && x.project.zs) };
@@ -364,7 +413,7 @@ function bests() {
 
 /* ---------- Microphone: level, pitch and tone clarity ---------- */
 const Mic = {
-  ctx: null, stream: null, an: null, buf: null, noise: -60, ok: false,
+  ctx: null, stream: null, an: null, buf: null, noise: -60, nb: [], ok: false,
   async on() {
     if (this.ok) return true;
     try {
@@ -376,8 +425,8 @@ const Mic = {
       this.an.smoothingTimeConstant = 0.2; src.connect(this.an);
       this.buf = new Float32Array(this.an.fftSize); this.fr = new Float32Array(this.an.frequencyBinCount);
       this.an2 = this.ctx.createAnalyser(); this.an2.fftSize = 4096; src.connect(this.an2);
-      this.raw = new Float32Array(this.an2.fftSize);
-      this.noise = -60; this.ok = true;
+      this.raw = new Float32Array(this.an2.fftSize); this.dec = new Float32Array(this.an2.fftSize / 2);
+      this.noise = -60; this.nb = []; this.ok = true;
     } catch (e) { this.ok = false; }
     return this.ok;
   },
@@ -399,6 +448,13 @@ const Mic = {
     for (let k = 0; k < 14; k++) out[k] -= all / 14;
     return out;
   },
+  // Loudness of the vowel band (200 to 1000 Hz) and the consonant band (3000 to 8000 Hz), in dB.
+  split() {
+    this.an.getFloatFrequencyData(this.fr);
+    const hzBin = this.ctx.sampleRate / this.an.fftSize;
+    const band = (a, b) => { let s = 0, n = 0; for (let i = Math.round(a / hzBin); i < Math.round(b / hzBin) && i < this.fr.length; i++) { s += Math.pow(10, this.fr[i] / 10); n++; } return 10 * Math.log10(s / n + 1e-12); };
+    return { lo: band(200, 1000), hi: band(3000, 8000) };
+  },
   // One reading: level in dB (relative to full scale), pitch in Hz (0 = no clear pitch), voiced flag,
   // and clarity: how regular the sound wave is, 0 to 1. Breathy or rough sound scores lower.
   read() {
@@ -407,10 +463,21 @@ const Mic = {
     let sum = 0;
     for (let i = 0; i < this.buf.length; i++) sum += this.buf[i] * this.buf[i];
     const db = Math.max(-100, 10 * Math.log10(sum / this.buf.length + 1e-12));
-    // Background level: follows quiet moments down at once, creeps up slowly, and holds still while you are clearly speaking.
-    this.noise = Math.max(-85, db < this.noise ? db : db < this.noise + 20 ? this.noise + 0.02 : this.noise);
+    // Background level: the quietest moment of the last six seconds. Speech has gaps that fall back to it.
+    // Readings of pure digital silence (before the microphone delivers sound) are ignored.
+    if (db > -95) {
+      const now = performance.now();
+      if (!this.nb.length || now - this.nb[this.nb.length - 1].t > 500) { this.nb.push({ t: now, v: db }); if (this.nb.length > 12) this.nb.shift(); }
+      else { const b = this.nb[this.nb.length - 1]; if (db < b.v) b.v = db; }
+      let lo = 0; for (const b of this.nb) if (b.v < lo) lo = b.v;
+      // It drops at once, rises slowly with the room, and holds during one long unbroken sound such as a held note.
+      // It is never taken to be louder than -42 dB, so opening the microphone in mid-sound cannot set it to voice level.
+      this.noise = Math.min(-42, Math.max(-85, this.nb.length < 2 || lo < this.noise ? lo : lo - this.noise < 15 ? Math.min(lo, this.noise + 0.05) : this.noise));
+    }
     const loud = db > Math.max(this.noise + 10, -55);
-    const hz = loud ? pitchOf(this.buf, this.ctx.sampleRate) : 0;
+    // Pitch is read from a longer stretch at half the sample rate, so that low voices have enough cycles in view.
+    let hz = 0;
+    if (loud) { this.an2.getFloatTimeDomainData(this.raw); for (let i = 0; i < this.dec.length; i++) this.dec[i] = (this.raw[2 * i] + this.raw[2 * i + 1]) / 2; hz = pitchOf(this.dec, this.ctx.sampleRate / 2); }
     return { db, hz, voiced: loud && hz > 0, clar: hz ? pitchOf.clar : 0 };
   },
 };
@@ -471,20 +538,26 @@ const qSum = qs => qs.length < 5 ? {} : {
 // loudness and the shape of the sound all stay still. Normal syllables are shorter and keep moving.
 // Returns a function to call every frame; it answers true once per hesitation.
 function hesitation() {
-  let run = 0, ref = null, hz0 = 0, db0 = 0, fired = false;
+  let run = 0, fired = false, gap = 0, bad = 0, prev = null, slow = 0; const hist = [];
+  const reset = () => { run = 0; fired = false; bad = 0; prev = null; hist.length = 0; };
   return (dt, m) => {
-    if (!m.voiced) { ref = null; return false; }
+    if (!m.voiced) { gap += dt; if (gap > HES.gap) reset(); return false; }
+    gap = 0;
     const b = Mic.bands();
-    if (ref) {
-      let d = 0; for (let i = 0; i < b.length; i++) d += Math.abs(b[i] - ref[i]);
-      if (d / b.length > 3.5 || Math.abs(semis(m.hz, hz0)) > 1 || Math.abs(m.db - db0) > 5) ref = null;
-    }
-    if (!ref) { ref = b; hz0 = m.hz; db0 = m.db; run = 0; fired = false; return false; }
-    run += dt;
-    if (run >= 0.35 && !fired) { fired = true; return true; }
+    // How fast the sound is changing: mouth movement from frame to frame, and pitch against 0.1 s ago.
+    let d = 0; if (prev) { for (let i = 0; i < b.length; i++) d += Math.abs(b[i] - prev[i]); d /= b.length; }
+    prev = b; slow = 0.7 * slow + 0.3 * d;
+    hist.push({ t: dt, hz: m.hz }); let back = 0, k = hist.length - 1; while (k > 0 && back < 0.1) back += hist[k--].t;
+    while (hist.length > 30) hist.shift();
+    const moving = slow > HES.band || Math.abs(semis(m.hz, hist[Math.max(0, k)].hz)) > HES.pitch;
+    if (moving) { bad += dt; if (bad > HES.slip) { run = 0; fired = false; } return false; }
+    bad = 0; run += dt;
+    if (run >= HES.sec * [1.35, 1, 0.75][DB.sens == null ? 1 : DB.sens] && !fired) { fired = true; return true; }
     return false;
   };
 }
+// sec: how long the sound must stay still. band: allowed change in sound shape, dB a frame. pitch: allowed pitch change in 0.1 s, semitones.
+const HES = { sec: 0.25, band: 2.2, pitch: 0.9, gap: 0.07, slip: 0.1 };
 function beep(freq = 880, ms = 140, at = 0) {
   try {
     const c = Mic.ctx || (Mic.ctx = new (window.AudioContext || window.webkitAudioContext)());
@@ -564,11 +637,14 @@ function straw(seconds = 60, title = 'Straw glides') {
       <p class="cue" id="cue">${ui.mic ? 'Hum your lowest comfortable note through the straw to begin.' : 'Hum through the straw and follow the dot up and down.'}</p>
       <div class="viz"><canvas id="cv"></canvas></div>${micNote(ui.mic)}`;
     ui.foot.innerHTML = '<button class="btn wide" id="fin">Finish</button>';
-    let t = 0, base = ui.mic ? null : 1, pre = [], lo = Infinity, hi = 0, got = 0, of = 0, last = 0, cur = null, lastY = 0; const hit = {}, trail = [];
+    let t = 0, base = ui.mic ? null : 1, pre = [], lo = Infinity, hi = 0, got = 0, of = 0, last = 0, cur = null, lastY = 0, combo = 0, top = 0; const hit = {}, trail = [];
     const done = () => {
       if (t < seconds * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
-      const pct = of ? got / of : 0;
-      ui.end({ sec: Math.round(t), range: hi > lo ? Math.round(semis(hi, lo)) : 0, coins: got, of, stars: !ui.mic ? 2 : pct >= 0.75 ? 3 : pct >= 0.5 ? 2 : 1 });
+      const range = hi > lo ? Math.round(semis(hi, lo)) : 0;
+      ui.end({ sec: Math.round(t), range, coins: got, of, combo: top, ...(ui.mic && of ? rate([
+        ['Coins collected', `${got} of ${of}`, got / of * 100, 6],
+        ['Longest run without a miss', `${top} in a row`, ramp(top, 0, of * 0.5), 2],
+        ['Range reached', `${Math.min(range, 24)} of ${R} semitones`, ramp(range, 0, R), 2]]) : NOMIC) });
     };
     $('#fin').onclick = done;
     const draw = () => {
@@ -605,7 +681,8 @@ function straw(seconds = 60, title = 'Straw glides') {
           while (trail.length && t - trail[0].t > 1.5) trail.shift();
           while ((last + 1) * GAP <= t) {
             last++; of++;
-            if (cur != null && Math.abs(cur - target(last * GAP)) <= TOL) { hit[last] = 1; got++; $('#sc').textContent = got + ' coins'; }
+            if (cur != null && Math.abs(cur - target(last * GAP)) <= TOL) { hit[last] = 1; got++; combo++; top = Math.max(top, combo); } else combo = 0;
+            $('#sc').textContent = got + ' coins' + (combo >= 3 ? ` \u00b7 ${combo} in a row` : '');
           }
         }
         draw();
@@ -635,13 +712,17 @@ function sustain() {
     const finish = () => {
       if (!reps.length) { toast('No note held, not counted'); return ui.end(null); }
       const best = Math.max(...reps.map(r => r.s));
-      ui.end({ reps: reps.map(r => r.s), best, steady: reps.filter(r => r.ok).length, clar: cls.length ? Math.round(mean(cls) * 100) : null, ...qSum(qs), goal, stars: best >= goal ? 3 : best >= goal * 0.7 ? 2 : 1 });
+      const sds = reps.filter(r => r.sd != null).map(r => r.sd), sd = sds.length ? mean(sds) : null, q = qSum(qs), clar = cls.length ? Math.round(mean(cls) * 100) : null;
+      ui.end({ reps: reps.map(r => r.s), best, steady: reps.filter(r => r.ok).length, clar, ...q, goal, ...(ui.mic ? rate([
+        ['Longest note', `${best.toFixed(1)} s`, ramp(best, 3, 20), 4],
+        ['Steady pitch', sd != null ? `wobble ${Math.round(sd)} cents` : 'not measured', sd != null ? ramp(sd, 60, 10) : 50, 3],
+        ['Clear tone', q.hnr != null ? `${q.hnr} dB tone against noise` : clar != null ? `${clar}%` : 'not measured', q.hnr != null ? ramp(q.hnr, 5, 20) : clar != null ? ramp(clar, 70, 98) : 50, 3]]) : NOMIC) });
     };
     const close = () => {
       on = false;
       if (dur < 1.5) { $('#cue').textContent = 'Too short to count. Breathe in and try again.'; return; }
       const mid = median(hzs), sd = hzs.length ? Math.sqrt(mean(hzs.map(h => (1200 * Math.log2(h / mid)) ** 2))) : 0;
-      reps.push({ s: Math.round(dur * 10) / 10, ok: !hzs.length || sd < 40 });
+      reps.push({ s: Math.round(dur * 10) / 10, ok: !hzs.length || sd < 40, sd: hzs.length ? sd : null });
       paint(); beep(660, 90);
       if (reps.length >= REPS) return finish();
       $('#cue').textContent = (dur >= goal ? 'Goal reached. ' : hzs.length ? (sd < 40 ? 'Steady. ' : 'A little wobble. ') : '') + 'Rest, breathe in, go again.';
@@ -671,38 +752,77 @@ function sustain() {
 /* ---------- Game 3: crisp reading ---------- */
 // A highlight moves through the paragraph at a slow, fixed pace: once exaggerated, once normal.
 function crisp() {
-  const lang = langFor(), L = TEXT[lang], toks = L.passage.split(/\s+/);
-  const PASS = [{ wpm: 105, cue: 'Exaggerate. Big mouth movements, hit every final sound.', hit: true }, { wpm: 135, cue: 'Now read normally, but keep it crisp.', hit: false }];
+  const lang = langFor(), L = TEXT[lang], all = L.passage.split(/\s+/);
+  // Each pass reads to the end of the sentence that reaches the given number of words: about 25 and 35 seconds.
+  const upTo = n => { let i = Math.min(all.length, n) - 1; while (i < all.length - 1 && !/[.!?]$/.test(all[i])) i++; return all.slice(0, i + 1); };
+  const PASS = [{ wpm: 105, cue: 'Exaggerate. Big mouth movements, hit every final sound.', hit: true, toks: upTo(40) }, { wpm: 135, cue: 'Now read normally, but keep it crisp.', hit: false, toks: upTo(75) }];
   const mark = w => esc(w).replace(/([^aeiouäöüy\d\W_]+)([^\p{L}]*)$/iu, '<b>$1</b>$2');
   return run(`Crisp reading: ${L.name}`, ui => {
     ui.body.innerHTML = `<h3 id="ph"></h3><p class="cue" id="cue"></p><div class="passage pace" id="pp"></div>
-      <p class="small muted">Stay with the highlight. The app sets the pace. It cannot hear individual consonants.</p>`;
+      <p class="small muted">${ui.mic ? 'Read aloud and stay with the highlight. The app listens for how hard your consonants hit, how clearly syllables separate, and whether you keep the pace.' : 'Stay with the highlight. The microphone is off, so this is not scored.'}</p>`;
     ui.foot.innerHTML = '<button class="btn wide" id="skip">Skip this pass</button>';
-    let p = -1, t = 0, idx = -1, passes = 0, spans = [];
+    let p = -1, t = 0, idx = -1, spans = [], m8 = null, ear = null, text = '';
+    const res = [];
+    const fresh = () => ({ lo: [], hi: [], syl: syllables(), talk: 0, last: 0, end: 0 });
+    // What one pass measured.
+    const close = () => {
+      if (!ui.mic || !m8 || m8.talk < 5) return;
+      const q = (a, f) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * f)];
+      res[p] = { cons: Math.round((q(m8.hi, 0.95) - q(m8.lo, 0.75)) * 10) / 10, depth: Math.round(m8.syl.depth * 10) / 10, lag: Math.round((m8.last - m8.end) * 10) / 10, rate: Math.round(m8.syl.n / m8.talk * 60) };
+    };
+    const finish = () => {
+      if (ear) { text = ear.stop(); ear = null; }
+      const got = res.filter(Boolean);
+      if (!ui.mic) return ui.end({ lang, passes: 2, ...NOMIC });
+      if (!got.length) { toast('Did not hear you reading, not counted'); return ui.end(null); }
+      const main = res[1] || res[0], ref = res[1] && res[0] ? res[0] : null;
+      const cons = ref ? 0.5 * ramp(main.cons, CR.cons[0], CR.cons[1]) + 0.5 * ramp(main.cons - ref.cons, -8, -1) : ramp(main.cons, CR.cons[0], CR.cons[1]);
+      const parts = [
+        ['Consonant strength', ref ? `${main.cons} dB (exaggerated: ${ref.cons})` : `${main.cons} dB`, cons, 4],
+        ['Syllables kept apart', `${main.depth} dB dip between syllables`, ramp(main.depth, CR.depth[0], CR.depth[1]), 3],
+        ['Kept the pace', Math.abs(main.lag) < 0.75 ? 'finished with the highlight' : `finished ${Math.abs(main.lag)} s ${main.lag < 0 ? 'early' : 'late'}`, ramp(Math.abs(main.lag), 4, 0.75), 2]];
+      const c = res[1] && words(text).length >= PASS[1].toks.length * 0.3 ? compare(PASS[1].toks.join(' '), text) : null;
+      if (c) parts.unshift(['Words understood', `${c.total - Math.min(c.total, c.errors)} of ${c.total}`, ramp(1 - c.errors / c.total, 0.6, 1), 5]);
+      ui.end({ lang, passes: got.length, cons: main.cons, depth: main.depth, lag: main.lag, heard: c ? Math.round((1 - c.errors / c.total) * 100) : null, ...rate(parts) });
+    };
     const next = () => {
-      p++; t = -2; idx = -1;
-      if (p >= PASS.length) return ui.end({ lang, passes, stars: passes >= 2 ? 3 : 2 });
+      close(); p++; t = -2; idx = -1; m8 = fresh();
+      if (p >= PASS.length) return finish();
       $('#ph').textContent = `Pass ${p + 1} of 2`; $('#cue').textContent = PASS[p].cue;
       const pp = $('#pp'); pp.className = 'passage pace' + (PASS[p].hit ? ' hit' : '');
-      pp.innerHTML = toks.map(w => `<span>${PASS[p].hit ? mark(w) : esc(w)}</span>`).join(' ');
+      pp.innerHTML = PASS[p].toks.map(w => `<span>${PASS[p].hit ? mark(w) : esc(w)}</span>`).join(' ');
       spans = [...pp.children]; ui.body.scrollTop = 0;
+      if (p === 1 && ui.mic) ear = listen(lang);
     };
-    $('#skip').onclick = () => { if (p === PASS.length - 1 && !passes) { toast('No pass read, not counted'); return ui.end(null); } next(); };
+    $('#skip').onclick = () => { m8 = null; next(); };
     next();
     return {
-      tick(dt) {
+      tick(dt, m) {
+        if (p >= PASS.length) return;
         t += dt;
+        if (ui.mic && m8 && t > 0) {
+          m8.syl.feed(m.db, Mic.noise);
+          if (m.db > Mic.noise + 8) { const b = Mic.split(); m8.lo.push(b.lo); m8.hi.push(b.hi); m8.talk += dt; m8.last = t; }
+        }
         const i = Math.floor(t * PASS[p].wpm / 60);
+        if (i >= spans.length) {
+          // The highlight has reached the end: wait until the voice stops, at most 4 seconds.
+          if (!m8 || !ui.mic) { if (i > spans.length + 1) { beep(660, 90); next(); } return; }
+          if (!m8.end) m8.end = t;
+          if (t - m8.end > 4 || (t - m8.end > 1 && t - m8.last > 0.9)) { beep(660, 90); next(); }
+          return;
+        }
         if (i === idx || i < 0) return;
         idx = i;
-        if (i >= spans.length) { if (i > spans.length + 1) { passes++; beep(660, 90); next(); } return; }
         if (i > 0) spans[i - 1].className = 'said';
         spans[i].className = 'cur';
         if (i % 6 === 0) spans[i].scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' });
       },
     };
-  }, false);
+  });
 }
+// What counts as nothing and as full marks: consonant band against vowel band in dB, and the dip between syllables in dB.
+const CR = { cons: [-38, -18], depth: [5, 13] };
 
 /* ---------- Game 4: projection ---------- */
 // rel = dB above the calibrated talking level. The zone is 4 to 14 dB above it.
@@ -715,26 +835,31 @@ function setMeter(rel) {
 function calibrate() {
   return run('Set your talking level', ui => {
     ui.body.className = 'body mid';
-    ui.body.innerHTML = `<p class="cue">Count from one to ten at your normal conversation volume, phone at arm's length.</p>
+    ui.body.innerHTML = `<p class="cue" id="cue">Count out loud from one to ten at your normal conversation volume, phone at arm's length.</p>
       <div class="clock num" id="c">0:05</div><p class="small muted">This becomes the reference for "louder than talking". You can redo it under Guide.</p>`;
     ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start counting</button>';
-    let t = -1; const dbs = [];
-    $('#go').onclick = e => { t = 0; e.currentTarget.disabled = true; };
+    let t = -1, dbs = [], tries = 0;
+    $('#go').onclick = e => { t = 0; dbs = []; e.currentTarget.disabled = true; e.currentTarget.textContent = 'Listening'; };
     return {
       tick(dt, m) {
         if (t < 0) return;
-        t += dt; $('#c').textContent = clock(5 - t);
-        if (m.db > Mic.noise + 8) dbs.push(m.db);
-        if (t >= 5) {
-          if (dbs.length < 20) { toast('Did not hear enough speech. Try again.'); return ui.end(null); }
-          DB.base = Math.round(median(dbs) * 10) / 10; save(); beep(); ui.end(DB.base);
+        t += dt; $('#c').textContent = clock(5 - t); dbs.push(m.db);
+        if (t < 5) return;
+        // Speech shows as a clear spread between the loud and the quiet moments of the five seconds.
+        const s = dbs.slice().sort((a, b) => a - b), q = f => s[Math.floor((s.length - 1) * f)];
+        if (q(0.9) - q(0.1) < 6 || q(0.9) < -70) {
+          tries++; t = -1; $('#c').textContent = '0:05';
+          $('#cue').textContent = tries > 1 ? 'Still too quiet to hear. Check that the microphone is allowed for this app, then count out loud again.' : 'Did not hear you. Count out loud, one to ten, then it carries on by itself.';
+          const b = $('#go'); b.disabled = false; b.textContent = 'Try again';
+          return;
         }
+        DB.base = Math.round(q(0.75) * 10) / 10; save(); beep(); ui.end(DB.base);
       },
     };
   });
 }
 async function project(seconds = 90) {
-  if ((await Mic.on()) && DB.base == null && (await calibrate()) == null) return null;
+  if ((await Mic.on()) && DB.base == null && (await calibrate()) == null) { toast('Talking level not set, so projection did not start'); return null; }
   const L = TEXT[langFor()], GOAL = 40;
   return run('Projection', ui => {
     ui.body.innerHTML = `<div class="row between"><div class="clock sm num" id="c">${clock(seconds)}</div><span class="pill gold num" id="zs">0 / ${GOAL}s in zone</span></div>
@@ -744,7 +869,11 @@ async function project(seconds = 90) {
     let t = 0, talk = 0, zs = 0; const rels = [];
     const done = () => {
       if (t < seconds * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
-      ui.end({ sec: Math.round(t), zs: Math.round(zs), inZone: talk ? Math.round(zs / talk * 100) : null, avg: rels.length ? Math.round(mean(rels) * 10) / 10 : null, stars: !ui.mic ? 2 : zs >= GOAL ? 3 : zs >= GOAL * 0.6 ? 2 : 1 });
+      const inZone = talk ? Math.round(zs / talk * 100) : null, avg = rels.length ? Math.round(mean(rels) * 10) / 10 : null, sd = rels.length ? Math.sqrt(mean(rels.map(x => (x - avg) ** 2))) : 0;
+      ui.end({ sec: Math.round(t), zs: Math.round(zs), inZone, avg, ...(ui.mic ? rate([
+        ['Time in the zone', `${Math.round(zs)} of ${GOAL} s`, ramp(zs, 0, GOAL), 4],
+        ['Share of your speaking in the zone', `${inZone || 0}%`, ramp(inZone || 0, 10, 85), 4],
+        ['Even volume', `varies by ${sd.toFixed(1)} dB`, ramp(sd, 9, 3), 2]]) : NOMIC) });
     };
     $('#fin').onclick = done;
     return {
@@ -778,10 +907,13 @@ function judge(fr) {
 function finish(count = 3) {
   const L = TEXT[langFor()], pool = L.sentences.slice().sort(() => Math.random() - 0.5).slice(0, count);
   return run('Strong finish', ui => {
-    let i = -1, on = false, t = 0, quiet = 0, fr = [], ticks = 0, said = 0;
+    let i = -1, on = false, t = 0, quiet = 0, fr = [], ticks = 0, said = 0; const falls = [], holds = [];
     const next = () => {
       i++;
-      if (i >= pool.length) return ui.end(said ? { ticks, of: said * 3, stars: !ui.mic ? 2 : ticks >= said * 3 - 2 ? 3 : ticks >= said * 3 * 0.45 ? 2 : 1 } : (toast('Nothing said, not counted'), null));
+      if (i >= pool.length) return ui.end(said ? { ticks, of: said * 3, ...(ui.mic && falls.length ? rate([
+        ['Checks passed', `${ticks} of ${said * 3}`, ticks / (said * 3) * 100, 6],
+        ['Pitch drop at the end', `${Math.round(-mean(falls) * 10) / 10} semitones`, ramp(-mean(falls), 0, 3), 2],
+        ['Volume held to the end', `${mean(holds) >= 0 ? '+' : ''}${Math.round(mean(holds) * 10) / 10} dB`, ramp(mean(holds), -9, -1), 2]]) : NOMIC) } : (toast('Nothing said, not counted'), null));
       ui.body.innerHTML = `<h3>Sentence ${i + 1} of ${pool.length}</h3><div class="passage" style="font-size:24px;font-weight:700">${esc(pool[i])}</div>
         <p class="cue" id="cue">${ui.mic ? 'Breathe in. Say it when you are ready.' : 'Breathe in, start at full volume, let the pitch fall at the end.'}</p><div id="out" class="verdict"></div>${micNote(ui.mic)}`;
       ui.foot.innerHTML = ui.mic ? '<button class="btn wide" id="nx">Skip</button>' : '<button class="btn primary wide" id="nx">Said it</button>';
@@ -792,7 +924,7 @@ function finish(count = 3) {
       on = false;
       const r = judge(fr);
       if (!r) { $('#cue').textContent = 'Did not catch that. Say the whole sentence a little louder.'; on = true; t = 0; quiet = 0; fr = []; return; }
-      said++; DB.drills.push({ d: today(), ...r }); if (DB.drills.length > 200) DB.drills.shift();
+      said++; falls.push(r.fall); holds.push(r.hold); DB.drills.push({ d: today(), ...r }); if (DB.drills.length > 200) DB.drills.shift();
       const ok = [r.start > -3, r.fall <= -1, r.hold > -5]; ticks += ok.filter(Boolean).length;
       const line = (good, label, msg) => `<b class="${good ? 'ok' : 'no'}">${label}</b><span>${msg}</span>`;
       $('#cue').textContent = ok.every(Boolean) ? 'That landed.' : 'Close. Read the notes, then go on.';
@@ -833,7 +965,7 @@ function timed(title, seconds, html, record) {
 function recorder(kind, lang) {
   if (!Mic.ok || !window.MediaRecorder) return null;
   let mr; const chunks = [], hzs = [], dbs = [], cls = [];
-  let sec = 0, talk = 0, pauses = 0, quiet = 0, e = -100, pk = -100, vl = -100, dir = 1, syl = 0, hes = 0; const um = hesitation(), hesAt = [];
+  let sec = 0, talk = 0, pauses = 0, quiet = 0, hes = 0; const syl = syllables(); const um = hesitation(), hesAt = [];
   try { mr = new MediaRecorder(Mic.stream); } catch (err) { return null; }
   mr.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
   mr.start();
@@ -845,10 +977,7 @@ function recorder(kind, lang) {
       const loud = m.db > Mic.noise + 8;
       if (loud) { talk += dt; dbs.push(m.db); if (quiet > 0.6) pauses++; quiet = 0; if (m.voiced) { hzs.push(m.hz); cls.push(m.clar); } }
       else quiet += dt;
-      // Syllables: count peaks in the loudness curve that stand at least 2 dB above the dips around them.
-      e = e < -99 ? m.db : 0.6 * e + 0.4 * m.db;
-      if (dir > 0) { if (e > pk) pk = e; else if (pk - e > 2) { if (pk - vl > 2 && pk > Mic.noise + 8) syl++; dir = -1; vl = e; } }
-      else if (e < vl) vl = e; else if (e - vl > 2) { dir = 1; pk = e; }
+      syl.feed(m.db, Mic.noise);
     },
     stop(keep) {
       return new Promise(res => {
@@ -856,7 +985,7 @@ function recorder(kind, lang) {
           if (!keep || sec < 5) return res(null);
           const mid = median(hzs);
           const clip = { id: Date.now(), date: today(), kind, lang, sec: Math.round(sec), hz: Math.round(mid), talk: Math.round(talk / sec * 100), pauses,
-            pace: talk > 3 ? Math.round(syl / talk * 60) : null, vary: hzs.length > 20 ? Math.round(Math.sqrt(mean(hzs.map(h => semis(h, mid) ** 2))) * 10) / 10 : null,
+            pace: talk > 3 ? Math.round(syl.n / talk * 60) : null, vary: hzs.length > 20 ? Math.round(Math.sqrt(mean(hzs.map(h => semis(h, mid) ** 2))) * 10) / 10 : null,
             clar: cls.length ? Math.round(mean(cls) * 100) : null, hes, hesAt, hpm: Math.round(hes / sec * 600) / 10,
             rel: DB.base != null && dbs.length ? Math.round((mean(dbs) - DB.base) * 10) / 10 : null, blob: new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }) };
           try { await idb.put(clip); } catch (err) {}
@@ -953,8 +1082,15 @@ function noFiller() {
       const f = fillers(text, lang), tx = f.words >= 20 ? { ...f, wpm: Math.round(f.words / tt * 60) } : null;
       if (tx) { DB.fill.push({ d: today(), lang, n: tx.n, per: tx.per, wpm: tx.wpm, top: tx.found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save(); }
       const ums = tx ? tx.found.filter(x => UMS.includes(x[0])).reduce((a, x) => a + x[1], 0) : 0;
-      const total = tx ? tx.n - ums + Math.max(ums, clip.hes) : clip.hes, score = total / tt * 60;
-      ui.end({ hes: clip.hes, pm: clip.hpm, tx, ums, total, clip, stars: score <= 1 ? 3 : score <= 4 ? 2 : 1 });
+      const total = tx ? tx.n - ums + Math.max(ums, clip.hes) : clip.hes, perMin = Math.round(total / tt * 600) / 10;
+      const parts = [['Fillers', `${total} (${perMin} a minute)`, ramp(perMin, 10, 0), 6]];
+      if (tx) parts.push(['Pace', `${tx.wpm} words a minute`, tx.wpm < 120 ? ramp(tx.wpm, 70, 120) : ramp(tx.wpm, 210, 160), 2]);
+      else if (clip.pace) parts.push(['Pace', `about ${clip.pace} syllables a minute`, clip.pace < 180 ? ramp(clip.pace, 100, 180) : ramp(clip.pace, 330, 260), 2]);
+      if (clip.vary != null) parts.push(['Lively pitch', `varies by ${clip.vary} semitones`, ramp(clip.vary, 0.8, 3), 2]);
+      parts.push(['Speaking, not stalling', `${clip.talk}% of the time, ${clip.pauses} pauses`, ramp(clip.talk, 35, 70), 1]);
+      const prev = DB.nf && DB.nf.length ? DB.nf[DB.nf.length - 1].s : null, best = DB.nf && DB.nf.length ? Math.max(...DB.nf.map(x => x.s)) : null, r8 = rate(parts);
+      (DB.nf = DB.nf || []).push({ d: today(), s: r8.score, n: total, pm: perMin }); save();
+      ui.end({ hes: clip.hes, pm: clip.hpm, tx, ums, total, clip, prev, best, ...r8 });
     };
     $('#go').onclick = e => {
       rec = recorder('free', lang);
@@ -1008,27 +1144,25 @@ function markPassage(text, flags) {
 
 /* ---------- Session flow ---------- */
 const EX = { straw: () => straw(60), sustain, crisp, project: () => project(90), finish: () => finish(3) };
-function resultLines(id, r, prev) {
-  const nb = '<span class="pill gold">New best</span>';
-  if (id === 'straw') return r.of ? `<p><b>${r.coins} of ${r.of}</b> coins${r.range ? `, ${r.range} semitone range ${prev.range && r.range > prev.range ? nb : ''}` : ''}</p>` : '<p>Done</p>';
-  if (id === 'sustain') return `<p>Longest note <b>${r.best.toFixed(1)}s</b> ${prev.note && r.best > prev.note ? nb : ''}</p><p class="muted">${r.steady} of ${r.reps.length} steady${r.clar != null ? ` &middot; tone clarity ${r.clar}%` : ''}</p>${r.jit != null ? `<p class="muted num">Jitter ${r.jit}% &middot; shimmer ${r.shim}% &middot; HNR ${r.hnr} dB</p>` : ''}`;
-  if (id === 'crisp') return `<p><b>${r.passes} of 2</b> passes, ${TEXT[r.lang].name}</p>`;
-  if (id === 'project') return r.inZone != null ? `<p><b>${r.zs}s</b> in the zone ${prev.zone && r.zs > prev.zone ? nb : ''}</p><p class="muted">${r.inZone}% of your speaking time</p>` : '<p>Done</p>';
-  if (id === 'finish') return `<p><b>${r.ticks} of ${r.of}</b> checks passed</p>`;
+function resultLines(id, r) {
+  if (id === 'sustain' && r.jit != null) return `<p class="small muted num">Jitter ${r.jit}% &middot; shimmer ${r.shim}% &middot; ${r.steady} of ${r.reps.length} notes steady</p>`;
+  if (id === 'crisp' && r.score != null) return `<p class="small muted">${r.heard == null ? 'Measured by sound. ' : ''}Consonant strength compares the hiss and click of consonants with the vowels around them. Exaggerate more and it rises.</p>`;
+  if (r.score == null) return '<p class="muted">Done without the microphone, so not scored.</p>';
+  return '';
 }
 async function doStep(id) {
   if (!DB.seen[id]) { if (!(await howto(id))) return null; DB.seen[id] = 1; save(); }
   if (!DB.start) DB.start = today();
-  const prev = bests(), wasLit = isPart(today()), k0 = streak(), old = day()[id];
+  const h = history(id), wasLit = isPart(today()), k0 = streak(), old = day()[id];
   const r = await EX[id]();
   if (!r) return null;
-  const xp = old ? 5 : 10 + 5 * r.stars;
-  if (!old || r.stars >= old.stars) day()[id] = r;
+  const xp = old ? 5 : 10 + Math.round((r.score == null ? 25 : r.score) / 5);
+  if (!old || (r.score || 0) >= (old.score || 0)) day()[id] = r;
   day().xp = (day().xp || 0) + xp; DB.xp += xp;
   let earned = false;
   if (!wasLit) { const k = streak(); DB.best = Math.max(DB.best, k); if (k % 7 === 0 && DB.freezes < 2) { DB.freezes++; earned = true; } }
   save(); chime();
-  const ok = await card(`${stars(r.stars, true)}<h1>${['', 'Done', 'Good', 'Excellent'][r.stars]}</h1><h3>${esc(HOW[id].title)}</h3>${resultLines(id, r, prev)}<p class="xp num">+${xp} XP</p>`);
+  const ok = await card(`${scoreHTML(HOW[id].title, r, h.prev, h.best)}${resultLines(id, r)}<p class="xp num">+${xp} XP</p>`);
   if (!wasLit) {
     const k = streak();
     await card(`<div class="bigflame">${FLAME}</div><div class="count">${k}</div><h2>day streak</h2>${weekStrip().replace('class="week"', 'class="week" style="width:100%"')}
@@ -1047,8 +1181,10 @@ async function doRoutine() {
   prog = null; Mic.off();
   if (isFull(today()) && !day().bonus) {
     day().bonus = 1; day().xp += 20; DB.xp += 20; save(); chime();
-    const d = day(), n = STEPS.reduce((s, x) => s + d[x.id].stars, 0);
-    await card(`<h3>Perfect day</h3><h1>All five done</h1><p class="xp num">${n} of 15 stars</p><p>${STEPS.map(x => stars(d[x.id].stars)).join(' ')}</p><p class="xp num">+20 XP bonus &middot; ${d.xp} XP today</p><p class="muted">See you tomorrow.</p>`, 'Done');
+    const d = day(), sc = STEPS.map(x => d[x.id].score).filter(v => v != null), avg = sc.length ? Math.round(mean(sc)) : null;
+    const ys = dayScore(shift(today(), -1));
+    await card(`<h3>Perfect day</h3>${avg != null ? `<div class="score">${avg}<small> / 100</small></div><h2>Today's score</h2>${ys != null ? `<p class="muted num">${avg - ys >= 0 ? '+' : ''}${avg - ys} against yesterday</p>` : ''}` : '<h1>All five done</h1>'}
+      ${partsHTML(STEPS.map(x => [x.name, d[x.id].score != null ? String(d[x.id].score) : 'done', d[x.id].score != null ? d[x.id].score : 50]))}<p class="xp num">+20 XP bonus &middot; ${d.xp} XP today</p><p class="muted">See you tomorrow.</p>`, 'Done');
   }
   show('today');
 }
@@ -1080,7 +1216,7 @@ function vToday() {
       <button class="btn primary wide" id="routine" ${full ? 'disabled' : ''}>${full ? 'Done for today' : lit ? 'Continue' : 'Start'}</button>
     </div>
     <div class="card path">${STEPS.map((s, i) => `<button class="node ${d[s.id] ? 'done' : s.id === nextId ? 'next' : ''}" data-step="${s.id}">
-        <span class="dot">${d[s.id] ? CHECK : i + 1}</span><span><b>${s.name}</b><small>${s.sub}</small></span>${d[s.id] ? stars(d[s.id].stars) : `<small class="muted num">${s.mins < 1 ? '<1' : Math.round(s.mins)} min</small>`}</button>`).join('')}</div>
+        <span class="dot">${d[s.id] ? CHECK : i + 1}</span><span><b>${s.name}</b><small>${s.sub}</small></span>${d[s.id] ? (d[s.id].score != null ? `<span class="pill gold num">${d[s.id].score}</span>` : stars(d[s.id].stars)) : `<small class="muted num">${s.mins < 1 ? '<1' : Math.round(s.mins)} min</small>`}</button>`).join('')}</div>
     <div class="card"><div class="row between"><div><b>Reading language today</b><p class="small muted">Alternates daily</p></div>${langSeg(lang)}</div></div>
     ${DB.remind ? '' : '<div class="card"><div class="row between"><div><b>Daily reminder</b><p class="small muted">Get an alert at a time you choose</p></div><button class="btn" id="rem">Set up</button></div></div>'}`;
   $('#routine').onclick = doRoutine;
@@ -1116,10 +1252,9 @@ function vExtras() {
       chime();
       const wordsOnly = r.tx ? r.tx.found.filter(x => !UMS.includes(x[0])) : [], heard = Math.max(r.ums, r.hes);
       const parts = [heard ? `um / äh: ${heard}` : '', ...wordsOnly.map(x => `${esc(x[0])}: ${x[1]}`)].filter(Boolean);
-      await card(`${stars(r.stars, true)}<h1>${r.total} filler${r.total === 1 ? '' : 's'}</h1><h3>No-filler minute</h3>
-        <p>${parts.length ? parts.join(' &middot; ') : 'None found.'}</p>
-        ${r.tx ? `<p class="muted num">${r.tx.words} words &middot; ${r.tx.wpm} words per minute</p>` : ''}
-        <p class="small muted">${r.tx ? 'The iPhone transcript usually leaves out "um" and "äh", so those are counted by sound. Words such as "like" come from the transcript.' : 'Counted by sound only, so treat it as an estimate.'}${!r.tx && (DB.sr || 0) >= 2 ? ' Live transcript is not available in this app window; it can be switched back on under Guide.' : ''}</p>
+      await card(`${scoreHTML('No-filler minute', r, r.prev, r.best)}
+        <p>${parts.length ? parts.join(' &middot; ') : 'No fillers found.'}</p>
+        <p class="small muted">${r.tx ? '"Um" and "äh" are counted by sound, words such as "like" from the transcript.' : 'Counted by sound only, so treat it as an estimate.'}${!r.tx && (DB.sr || 0) >= 2 ? ' Live transcript is not available in this app window; it can be switched back on under Guide.' : ''}</p>
         ${review(r.clip)}<p class="small muted">Kept under Weekly, Recordings.</p>`, 'Continue', false, host => bindReview(host, [r.clip]));
     }
     show();
@@ -1178,6 +1313,8 @@ async function vWeekly() {
   };
 }
 const NOTE = {
+  'Daily score': 'Average of the exercises you did that day, each out of 100.',
+  'Crisp reading: consonant strength': 'Loudness of the consonant band against the vowel band at normal reading speed. Closer to zero is crisper.',
   'Jitter': 'How much the length of each vocal cord cycle varies on a held note. Lower is steadier. Rough or hoarse voices score higher.',
   'Shimmer': 'How much the height of each cycle varies. Lower is steadier. Breathy voices score higher.',
   'Tone against noise (HNR)': 'How much of the sound is clean tone and how much is breath and noise. Higher is clearer.',
@@ -1187,7 +1324,11 @@ const NOTE = {
 function vProgress() {
   const start = DB.start || today(), k = streak(), dates = Object.keys(DB.days).sort();
   const series = f => dates.map(d => ({ d, v: f(DB.days[d]) })).filter(p => p.v != null && p.v > 0);
+  const hist = dates.filter(d => isPart(d)).slice(-14).reverse();
   const charts = [
+    ['Daily score', '', dates.map(d => ({ d, v: dayScore(d) })).filter(x => x.v != null)],
+    ['Crisp reading: consonant strength', ' dB', dates.map(d => ({ d, v: DB.days[d].crisp && DB.days[d].crisp.cons })).filter(x => x.v != null)],
+    ['No-filler minute: fillers a minute', '', (DB.nf || []).map(x => ({ d: x.d, v: x.pm }))],
     ['Longest steady note', 's', series(x => x.sustain && x.sustain.best)],
     ['Jitter', '%', series(x => x.sustain && x.sustain.jit)],
     ['Shimmer', '%', series(x => x.sustain && x.sustain.shim)],
@@ -1200,6 +1341,9 @@ function vProgress() {
   view.innerHTML = `
     <h1>Progress</h1>
     <div class="kpis"><div class="kpi"><b>${k}</b><span>day streak</span></div><div class="kpi"><b>${Math.max(DB.best, k)}</b><span>best streak</span></div><div class="kpi"><b>${DB.xp}</b><span>XP</span></div></div>
+    <div class="card"><h2>Score history</h2>${hist.length ? `<table class="tight"><tr><th>Date</th>${['Glide', 'Hold', 'Crisp', 'Loud', 'End'].map(n => `<th class="r">${n}</th>`).join('')}<th class="r">Day</th></tr>
+      ${hist.map(d => `<tr><td>${asDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>${STEPS.map(x => { const e = DB.days[d][x.id]; return `<td class="r">${e ? (e.score != null ? e.score : 'done') : '-'}</td>`; }).join('')}<td class="r"><b>${dayScore(d) != null ? dayScore(d) : '-'}</b></td></tr>`).join('')}</table>` : '<p class="muted">Your scores appear here after the first exercise.</p>'}
+      <p class="small muted">Every result is saved on this phone as soon as an exercise ends. Scores are out of 100. A backup is under Guide.</p></div>
     <div class="card"><h2>Milestones</h2><div class="badges">${MILES.map(m => `<div class="badge ${Math.max(DB.best, k) >= m ? 'got' : ''}"><i>${m}</i>days</div>`).join('')}</div></div>
     <div class="card"><h2>8 weeks</h2><div class="grid56">${Array.from({ length: PLAN_DAYS }, (_, i) => { const d = shift(start, i); return `<i class="${isFull(d) ? 'full' : isPart(d) ? 'part' : DB.frozen[d] ? 'ice' : ''}${d === today() ? ' now' : ''}"></i>`; }).join('')}</div>
       <p class="small muted">Filled: all five. Tinted: at least one. Blue: streak freeze. Voice training takes about 6 to 8 weeks to show.</p></div>
@@ -1241,6 +1385,11 @@ function vGuide() {
       <p class="small muted">Often-quoted reference values for a healthy voice on a studio recording: jitter under about 1%, shimmer under about 4%, HNR above about 20 dB. A phone in a normal room reads worse than that, so follow your own trend, measured in the same quiet place, and do not compare against the reference.</p>
       <p class="small muted">Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</p>
       <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button>${(DB.sr || 0) >= 2 ? '<button class="btn" id="srOn">Try live transcript again</button>' : ''}</div></div>
+    <div class="card"><h2>Filler detection</h2><p class="muted">How readily a held sound counts as "um" or "äh". If the No-filler minute misses yours, choose High. If it counts normal words, choose Low.</p>
+      <div class="seg" id="sens">${['Low', 'Normal', 'High'].map((n, i) => `<button data-s="${i}" aria-pressed="${(DB.sens == null ? 1 : DB.sens) === i}">${n}</button>`).join('')}</div></div>
+    <div class="card"><h2>Your data</h2><p>Scores, streak and recordings are stored on this phone only and saved after every exercise. ${Object.keys(DB.days).filter(isPart).length} practice days saved so far.</p>
+      <p class="small muted">Deleting the app from the Home Screen deletes them. A backup file keeps scores and streak (not recordings) and can be restored here.</p>
+      <div class="row"><button class="btn" id="bak">Save a backup</button><label class="btn" style="display:inline-flex;align-items:center;justify-content:center">Restore<input type="file" id="res" accept="application/json,.json" hidden></label></div></div>
     <div class="card"><h2>Streak rules</h2><ul class="plain"><li>One exercise a day keeps your streak</li><li>All five make a perfect day, with bonus XP</li><li>Every 7 days you earn a streak freeze, two at most. It covers one missed day automatically</li></ul></div>`;
   const rt = $('#rt'), a = $('#rAdd');
   const fix = () => {
@@ -1254,6 +1403,20 @@ function vGuide() {
   a.onclick = () => { DB.remind = fix(); save(); setTimeout(() => tab === 'guide' && show(), 800); };
   view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
   if ($('#srOn')) $('#srOn').onclick = () => { DB.sr = 0; save(); toast('Live transcript switched back on'); show(); };
+  $('#sens').onclick = e => { const b = e.target.closest('button'); if (b) { DB.sens = +b.dataset.s; save(); show(); } };
+  $('#bak').onclick = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], { type: 'application/json' }));
+    a.download = `voice-backup-${today()}.json`; a.click(); toast('Backup file created');
+  };
+  $('#res').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d || typeof d.days !== 'object') throw 0;
+      if (Object.keys(DB.days).length && !confirm('Replace the progress on this phone with the backup?')) return;
+      DB = Object.assign(DB, d); save(); toast('Backup restored'); show();
+    } catch (err) { toast('That file is not a Voice backup'); }
+  };
   $('#cal').onclick = async () => { if (!(await Mic.on())) return toast('Allow the microphone first'); const r = await calibrate(); Mic.off(); if (r != null) toast('Talking level set'); show(); };
 }
 
@@ -1265,6 +1428,8 @@ if (!DB.intro) card(`<div class="bigflame">${FLAME}</div><h1>Six minutes a day</
   <p class="muted">Five short voice games. Each one shows you what to do before it starts.</p>
   <ul class="plain" style="text-align:left"><li>Have a drinking straw to hand</li><li>Allow the microphone when asked: the games are steered by your voice</li><li>One game a day keeps your streak alive</li></ul>`, 'Let\'s go').then(() => { DB.intro = true; save(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Ask the phone not to clear this app's storage when it runs short of space.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 </script>
 </body>
 </html>

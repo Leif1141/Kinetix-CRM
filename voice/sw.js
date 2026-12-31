@@ -1,5 +1,5 @@
 // Offline cache for Voice. Bump VERSION when any file here changes.
-const VERSION = 'voice-v7';
+const VERSION = 'voice-v8';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
