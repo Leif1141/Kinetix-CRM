@@ -243,10 +243,17 @@ const TEXT = {
 };
 
 const FILL = {
-  en: ['um', 'uh', 'erm', 'like', 'you know', 'i mean', 'basically', 'actually', 'sort of', 'kind of', 'literally', 'obviously'],
-  de: ['äh', 'ähm', 'also', 'halt', 'eben', 'quasi', 'sozusagen', 'irgendwie', 'eigentlich', 'genau', 'na ja', 'im prinzip', 'im endeffekt'],
+  en: ['like', 'you know', 'i mean', 'basically', 'actually', 'sort of', 'kind of', 'literally', 'obviously'],
+  de: ['also', 'halt', 'eben', 'quasi', 'sozusagen', 'irgendwie', 'eigentlich', 'genau', 'na ja', 'im prinzip', 'im endeffekt'],
 };
-const UMS = ['um', 'uh', 'erm', 'äh', 'ähm'];
+// Hesitation sounds in all their spellings, counted under one name each ("um" in English, "äh" in German).
+const UMW = { en: 'u+h+m*|u+m+|e+r+m*|a+h+|e+h+|h+m+|m+h+m+|mm+', de: 'ä+h*m*|ö+h+m*|e+h+m+|h+m+|m+h+m+|mm+|u+h+m*|u+m+' };
+const UMN = { en: 'um', de: 'äh' }, UMS = ['um', 'äh'], REPEAT = 'repeated word';
+// Small words that are a stumble when said twice in a row ("the, the", "ich, ich").
+const REP = {
+  en: ['a', 'an', 'the', 'i', 'to', 'of', 'and', 'it', 'we', 'is', 'in', 'you', 'so', 'but', 'my', 'on', 'for', 'this', 'be', 'they', 'he', 'she', 'with', 'if', 'or', 'at'],
+  de: ['und', 'ich', 'wir', 'es', 'ist', 'in', 'zu', 'ein', 'eine', 'mit', 'so', 'aber', 'auf', 'für', 'von', 'wenn', 'man', 'dann', 'weil'],
+};
 const PLAN_DAYS = 56, MILES = [3, 7, 14, 30, 56, 100];
 // The daily session: five short games, about six minutes in total.
 const STEPS = [
@@ -302,6 +309,15 @@ const KEY = 'voice:v1';
 let DB = { start: null, days: {}, base: null, lang: {}, drills: [], dict: [], hes: [], fill: [], seen: {}, intro: false, freezes: 0, frozen: {}, best: 0, xp: 0, remind: null };
 try { Object.assign(DB, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
+// The precise speech model needs a lot of memory. If the app was closed by the phone while that model was at work
+// (the note below is still there), and that happens twice, fall back to the small model.
+try {
+  if (localStorage.getItem('voice:busy')) {
+    localStorage.removeItem('voice:busy'); DB.crash = (DB.crash || 0) + 1;
+    if (DB.crash >= 2 && DB.eng === 'v') { DB.eng = 'w'; DB.engFail = 1; DB.crash = 0; setTimeout(() => toast('The precise speech model did not run on this phone. Using the small one.'), 1500); }
+    save();
+  }
+} catch (e) {}
 const idb = (() => {
   let p = null;
   const open = () => p || (p = new Promise((res, rej) => {
@@ -1015,13 +1031,13 @@ const TOPICS = {
 };
 // Listen-back block for a recording: player, a jump button per hesitation sound heard, transcript with fillers marked.
 function markFillers(text, lang) {
-  const alt = FILL[lang].slice().sort((a, b) => b.length - a.length).join('|');
+  const alt = FILL[lang].slice().sort((a, b) => b.length - a.length).join('|') + '|' + UMW[lang];
   return esc(text).replace(new RegExp(`(^|[^\\p{L}])(${alt})(?=$|[^\\p{L}])`, 'giu'), '$1<mark>$2</mark>');
 }
 function review(c) {
-  const at = c.hesAt || [];
+  const at = c.fillAt || c.hesAt || [];
   return `<audio controls preload="metadata" data-clip="${c.id}" style="width:100%"></audio>
-    ${at.length ? `<div class="jumps" data-jumps="${c.id}">${at.map(t => `<button class="btn" data-at="${t}">${clock(t)}</button>`).join('')}</div><p class="small muted">Tap a time to hear what was counted as a hesitation sound.</p>` : ''}
+    ${at.length ? `<div class="jumps" data-jumps="${c.id}">${at.map(t => `<button class="btn" data-at="${t}">${clock(t)}</button>`).join('')}</div><p class="small muted">Tap a time to hear what was counted.</p>` : ''}
     ${c.text ? `<p class="tscript">${markFillers(c.text, c.lang)}</p>` : DB.stt && c.blob ? `<button class="btn" data-stt="${c.id}" style="min-height:36px;padding:6px 10px">Write down what I said</button>` : ''}`;
 }
 function bindReview(root, clips) {
@@ -1029,7 +1045,7 @@ function bindReview(root, clips) {
   for (const b of root.querySelectorAll('[data-stt]')) b.onclick = async () => {
     const c = clips.find(x => x.id === +b.dataset.stt); if (!c) return;
     b.disabled = true; b.textContent = 'Writing it down';
-    try { c.text = await Stt.text(c.blob, c.lang); await idb.put(c); b.outerHTML = `<p class="tscript">${markFillers(c.text || '(nothing heard)', c.lang)}</p>`; }
+    try { c.text = await Stt.text(c.blob, c.lang); timesFrom(c); await idb.put(c); b.outerHTML = `<p class="tscript">${markFillers(c.text || '(nothing heard)', c.lang)}</p>`; }
     catch (err) { b.disabled = false; b.textContent = 'Failed, try again'; }
   };
   for (const j of root.querySelectorAll('[data-jumps]')) j.onclick = e => {
@@ -1039,24 +1055,37 @@ function bindReview(root, clips) {
   };
 }
 /* ---------- Transcription on the phone ---------- */
-// A speech model that is downloaded once (about 80 MB) and then runs on this phone, in the background.
+// A speech model that is downloaded once and then runs on this phone, in the background. The precise one ('v',
+// about 370 MB) writes down every "um" and times each word; the small one ('w', about 80 MB) leaves them out.
+const ENG = () => DB.eng === 'v' ? 'v' : 'w';
 const Stt = {
-  w: null, n: 0, jobs: {}, onProg: null,
+  w: null, n: 0, jobs: {}, onProg: null, onStep: null, last: null,
   call(msg) {
     if (!this.w) {
       this.w = new Worker('stt.js', { type: 'module' });
       this.w.onmessage = e => {
         const d = e.data;
         if (d.type === 'progress') { if (this.onProg) this.onProg(d.pct); return; }
+        if (d.type === 'step') { if (this.onStep) this.onStep(d.i, d.n); return; }
         const j = this.jobs[d.id]; if (!j) return;
-        delete this.jobs[d.id]; d.ok ? j.res(d) : j.rej(new Error(d.error));
+        delete this.jobs[d.id]; this.busy(-1); d.ok ? j.res(d) : j.rej(new Error(d.error));
       };
-      this.w.onerror = e => { e.preventDefault(); for (const k in this.jobs) this.jobs[k].rej(new Error('could not start')); this.jobs = {}; this.w = null; };
+      this.w.onerror = e => { e.preventDefault(); for (const k in this.jobs) this.jobs[k].rej(new Error('could not start')); this.jobs = {}; this.w = null; this.busy(0); };
     }
+    this.busy(1);
     return new Promise((res, rej) => { const id = ++this.n; this.jobs[id] = { res, rej }; this.w.postMessage({ id, ...msg }); });
   },
-  load(onProg) { this.onProg = onProg || null; return this.call({ cmd: 'load' }); },
-  async text(blob, lang) { return (await this.call({ cmd: 'text', audio: await pcm16k(blob), lang })).text; },
+  // A note that the model is at work. If the app is thrown out of memory mid-way the note is still there on the
+  // next start, and after two such starts the app goes back to the small model.
+  open: 0,
+  busy(d) { this.open = d ? Math.max(0, this.open + d) : 0; try { this.open ? localStorage.setItem('voice:busy', '1') : localStorage.removeItem('voice:busy'); } catch (e) {} },
+  load(onProg, eng) { this.onProg = onProg || null; return this.call({ cmd: 'load', eng: eng || ENG() }); },
+  async full(blob, lang) {
+    const d = await this.call({ cmd: 'text', audio: await pcm16k(blob), lang, eng: ENG() });
+    if (DB.crash) { DB.crash = 0; save(); }
+    return this.last = d;
+  },
+  async text(blob, lang) { return (await this.full(blob, lang)).text; },
 };
 // A recording as plain sound samples at 16,000 a second, which is what the speech model reads.
 async function pcm16k(blob) {
@@ -1070,18 +1099,19 @@ async function pcm16k(blob) {
 function sttSetup() {
   return run('Transcription', ui => {
     ui.body.className = 'body mid';
-    ui.body.innerHTML = `<h1>Write down what you say</h1><p>The app can transcribe your recordings on this phone, so it can count filler words, measure words per minute and check which words came out clearly.</p>
-      <p class="muted">One download of about 80 MB, best on Wi-Fi. After that it works offline, and your recordings never leave the phone.</p>
+    ui.body.innerHTML = `<h1>Write down every word</h1><p>The app can transcribe your recordings on this phone, word for word, with every "um", "uh" and repeated word and the moment each was said. It also gives words per minute and shows which words came out clearly.</p>
+      <p class="muted">One download of about 370 MB, on Wi-Fi. After that it works offline, and your recordings never leave the phone. Writing down a minute of speech takes about a minute.</p>
       <div class="pbar" style="width:100%"><i id="dl" style="width:0"></i></div><p class="small muted" id="dlt"></p>`;
-    ui.foot.innerHTML = '<button class="btn primary wide" id="go">Download</button><button class="btn wide" id="no">Not now</button>';
+    ui.foot.innerHTML = `<button class="btn primary wide" id="go">Download</button>${DB.stt ? '' : '<button class="btn wide" id="sm">Small version (80 MB, does not hear "um")</button>'}<button class="btn wide" id="no">Not now</button>`;
     $('#no').onclick = () => ui.end(false);
-    $('#go').onclick = async e => {
-      const b = e.currentTarget; b.disabled = true; b.textContent = 'Downloading'; $('#dlt').textContent = 'Starting';
+    const get = eng => async e => {
+      const b = e.currentTarget, label = b.textContent; ui.foot.querySelectorAll('button').forEach(x => x.disabled = true); b.textContent = 'Downloading'; $('#dlt').textContent = 'Starting';
       try {
-        await Stt.load(pct => { const i = $('#dl'); if (i) { i.style.width = pct + '%'; $('#dlt').textContent = pct + '%'; } });
-        DB.stt = 1; save(); toast('Transcription is ready'); ui.end(true);
-      } catch (err) { if (b.isConnected) { b.disabled = false; b.textContent = 'Try again'; $('#dlt').textContent = 'Download failed: ' + err.message + '. Check the connection.'; } }
+        await Stt.load(pct => { const i = $('#dl'); if (i) { i.style.width = pct + '%'; $('#dlt').textContent = pct + '%'; } }, eng);
+        DB.stt = 1; DB.eng = eng; DB.crash = 0; save(); toast('Transcription is ready'); ui.end(true);
+      } catch (err) { if (b.isConnected) { ui.foot.querySelectorAll('button').forEach(x => x.disabled = false); b.textContent = label; $('#dlt').textContent = 'Download failed: ' + err.message + '. Check the connection and try again.'; } }
     };
+    $('#go').onclick = get('v'); if ($('#sm')) $('#sm').onclick = get('w');
     return {};
   }, false);
 }
@@ -1089,17 +1119,34 @@ function sttSetup() {
 async function written(blob, lang, ui) {
   if (!DB.stt || !blob) return '';
   ui.body.className = 'body mid'; ui.foot.innerHTML = '';
-  ui.body.innerHTML = '<h2>Writing down what you said</h2><p class="muted">This takes a few seconds and happens on your phone.</p>';
-  try { return await Promise.race([Stt.text(blob, lang), new Promise(r => setTimeout(() => r(''), 150000))]); }
+  ui.body.innerHTML = `<h2>Writing down what you said</h2><p class="muted">${ENG() === 'v' ? 'Word for word, on your phone. This takes about as long as the recording. Keep the app open.' : 'This takes a few seconds and happens on your phone.'}</p><p class="small muted" id="wst"></p>`;
+  Stt.onStep = (i, n) => { const el = $('#wst'); if (el && n > 1) el.textContent = `Part ${i} of ${n}`; };
+  try { return await Promise.race([Stt.text(blob, lang), new Promise(r => setTimeout(() => r(''), 600000))]); }
   catch (err) { toast('Transcription failed: ' + err.message); return ''; }
+  finally { Stt.onStep = null; }
 }
 const sttWarm = () => { if (DB.stt) Stt.load().catch(() => {}); };
 // Counts the filler words in a text.
 function fillers(text, lang) {
-  const ws = words(text), hay = ' ' + ws.join(' ') + ' ';
-  const found = FILL[lang].map(f => [f, hay.split(' ' + f + ' ').length - 1]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  const all = words(text), um = new RegExp(`^(${UMW[lang]})$`), ws = all.filter(w => !um.test(w)), hay = ' ' + ws.join(' ') + ' ';
+  let again = 0; for (let i = 1; i < all.length; i++) if (all[i] === all[i - 1] && REP[lang].includes(all[i])) again++;
+  const found = [...FILL[lang].map(f => [f, hay.split(' ' + f + ' ').length - 1]), [UMN[lang], all.length - ws.length], [REPEAT, again]].filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   const n = found.reduce((a, x) => a + x[1], 0);
   return { words: ws.length, n, per: ws.length ? Math.round(n / ws.length * 1000) / 10 : 0, found };
+}
+// Where in a recording each filler sits, from the times the speech model gives every word.
+function fillerTimes(timed, lang) {
+  const um = new RegExp(`^(${UMW[lang]})$`), n = timed.map(w => words(w[0]).join('')), at = [];
+  for (let i = 0; i < n.length; i++) {
+    if (um.test(n[i]) || (i && n[i] === n[i - 1] && REP[lang].includes(n[i])) || FILL[lang].some(f => f.split(' ').every((x, j) => n[i + j] === x))) at.push(Math.max(0, Math.round((timed[i][1] - 0.3) * 10) / 10));
+  }
+  return at;
+}
+// After a recording was written down: keeps the jump times for it, adding sounds the live detector heard elsewhere.
+function timesFrom(c) {
+  const d = Stt.last; if (!d || !d.words || !d.words.length) return;
+  const at = fillerTimes(d.words, c.lang);
+  c.fillAt = at.concat((c.hesAt || []).filter(t => !at.some(x => Math.abs(x - t) < 1.2))).sort((a, b) => a - b);
 }
 // Live transcript from the phone's own speech recognition, where the browser offers it. Free, nothing to set up.
 // It is not available everywhere (on iPhone it can fail in a home-screen app), so everything that uses it
@@ -1152,8 +1199,9 @@ function noFiller() {
       let text = ear ? ear.stop() : '';
       const clip = await r.stop(true);
       if (!clip || tt < SEC * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
-      if (words(text).length < 20) text = (await written(clip.blob, lang, ui)) || text;
-      if (text) { clip.text = text; try { await idb.put(clip); } catch (err) {} }
+      Stt.last = null;
+      if (ENG() === 'v' || words(text).length < 20) text = (await written(clip.blob, lang, ui)) || text;   // the phone's own live transcript leaves "um" out
+      if (text) { clip.text = text; timesFrom(clip); try { await idb.put(clip); } catch (err) {} }
       const f = fillers(text, lang), tx = f.words >= 20 ? { ...f, wpm: Math.round(f.words / tt * 60) } : null;
       if (tx) { DB.fill.push({ d: today(), lang, n: tx.n, per: tx.per, wpm: tx.wpm, top: tx.found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save(); }
       const ums = tx ? tx.found.filter(x => UMS.includes(x[0])).reduce((a, x) => a + x[1], 0) : 0;
@@ -1191,7 +1239,7 @@ function weeklyClip() {
     ui.body.innerHTML = `<div class="clock num" id="c">${clock(SEC)}</div><p class="cue">Talk for one minute: your week, or your introduction. Same distance from the phone each time.</p>${micNote(ui.mic)}`;
     ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start recording</button>';
     let rec = null, t = -1, ear = null;
-    const fin = async () => { const r = rec; rec = null; t = -1; let text = ear ? ear.stop() : ''; const clip = await r.stop(true); if (clip && words(text).length < 20) text = (await written(clip.blob, clip.lang, ui)) || text; if (clip && text) { clip.text = text; try { await idb.put(clip); } catch (err) {} } ui.end(clip || (toast('Too short, not saved'), null)); };
+    const fin = async () => { const r = rec; rec = null; t = -1; let text = ear ? ear.stop() : ''; const clip = await r.stop(true); Stt.last = null; if (clip && (ENG() === 'v' || words(text).length < 20)) text = (await written(clip.blob, clip.lang, ui)) || text; if (clip && text) { clip.text = text; timesFrom(clip); try { await idb.put(clip); } catch (err) {} } ui.end(clip || (toast('Too short, not saved'), null)); };
     $('#go').onclick = e => {
       rec = recorder('weekly', langFor());
       if (!rec) { toast('Recording needs the microphone'); return; }
@@ -1322,16 +1370,16 @@ function vExtras() {
       <li>One point per sentence, then pause</li><li>Say figures and names more slowly than feels natural</li></ul>
       ${last.length ? `<p class="small muted">Last ${last.length} sentences: pitch fell in ${last.filter(x => x.fall <= -1).length}, volume held in ${last.filter(x => x.hold > -5).length}.</p>` : ''}</div>`;
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
-    if (b.dataset.x === 'nofill' && DB.stt == null && !DB.sttAsked) { DB.sttAsked = 1; save(); await sttSetup(); }
+    if (b.dataset.x === 'nofill' && ((DB.stt == null && !DB.sttAsked) || (DB.stt && DB.eng == null && !DB.engAsked))) { DB.sttAsked = DB.engAsked = 1; save(); await sttSetup(); }
     const r = await X.find(x => x[0] === b.dataset.x)[3](); Mic.off();
     if (r) { DB.xp += 5; if (b.dataset.x === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
     if (r && r.hes != null) {
       chime();
       const wordsOnly = r.tx ? r.tx.found.filter(x => !UMS.includes(x[0])) : [], heard = Math.max(r.ums, r.hes);
-      const parts = [heard ? `um / äh: ${heard}` : '', ...wordsOnly.map(x => `${esc(x[0])}: ${x[1]}`)].filter(Boolean);
+      const parts = [heard ? `um / uh / äh: ${heard}` : '', ...wordsOnly.map(x => `${esc(x[0])}: ${x[1]}`)].filter(Boolean);
       await card(`${scoreHTML('No-filler minute', r, r.prev, r.best)}
         <p>${parts.length ? parts.join(' &middot; ') : 'No fillers found.'}</p>
-        <p class="small muted">${r.tx ? '"Um" and "äh" are counted by sound, words such as "like" from the transcript.' : 'Counted by sound only, so treat it as an estimate.'}${!r.tx && (DB.sr || 0) >= 2 ? ' Live transcript is not available in this app window; it can be switched back on under Guide.' : ''}</p>
+        <p class="small muted">${r.tx ? (ENG() === 'v' ? 'Counted from the word-for-word transcript below.' : '"Um" and "äh" are counted by sound, words such as "like" from the transcript. The precise model under Guide, Transcription hears far more of them.') : 'Counted by sound only, so treat it as an estimate.'}${!r.tx && (DB.sr || 0) >= 2 ? ' Live transcript is not available in this app window; it can be switched back on under Guide.' : ''}</p>
         ${review(r.clip)}<p class="small muted">Kept under Weekly, Recordings.</p>`, 'Continue', false, host => bindReview(host, [r.clip]));
     }
     show();
@@ -1462,8 +1510,8 @@ function vGuide() {
       <p class="small muted">Often-quoted reference values for a healthy voice on a studio recording: jitter under about 1%, shimmer under about 4%, HNR above about 20 dB. A phone in a normal room reads worse than that, so follow your own trend, measured in the same quiet place, and do not compare against the reference.</p>
       <p class="small muted">Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</p>
       <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button>${(DB.sr || 0) >= 2 ? '<button class="btn" id="srOn">Try live transcript again</button>' : ''}</div></div>
-    <div class="card"><h2>Transcription</h2><p>${DB.stt ? 'Switched on. Recordings are written down on this phone, for filler words, words per minute and the word check in crisp reading.' : 'Lets the app write down what you say, on this phone: filler words by name, words per minute, and which words came out clearly in crisp reading.'}</p>
-      <div class="row"><button class="btn ${DB.stt ? '' : 'primary'}" id="sttBtn">${DB.stt ? 'Switch off' : 'Download (about 80 MB)'}</button></div></div>
+    <div class="card"><h2>Transcription</h2><p>${DB.stt ? (ENG() === 'v' ? 'Switched on, precise model. Recordings are written down word for word on this phone, with every "um" and repeated word.' : `Switched on, small model. It writes recordings down on this phone but leaves "um" and "uh" out${DB.engFail ? '. The precise model did not run on this phone' : ', so get the precise model for filler counts'}.`) : 'Lets the app write down what you say, on this phone, word for word: every "um" and filler by name and time, words per minute, and which words came out clearly in crisp reading.'}</p>
+      <div class="row">${DB.stt && ENG() !== 'v' ? '<button class="btn primary" id="sttUp">Get the precise model (about 370 MB)</button>' : ''}<button class="btn ${DB.stt ? '' : 'primary'}" id="sttBtn">${DB.stt ? 'Switch off' : 'Download'}</button></div></div>
     <div class="card"><h2>Filler detection</h2><p class="muted">How readily a held sound counts as "um" or "äh". If the No-filler minute misses yours, choose High. If it counts normal words, choose Low.</p>
       <div class="seg" id="sens">${['Low', 'Normal', 'High'].map((n, i) => `<button data-s="${i}" aria-pressed="${(DB.sens == null ? 1 : DB.sens) === i}">${n}</button>`).join('')}</div></div>
     <div class="card"><h2>Your data</h2><p>Scores, streak and recordings are stored on this phone only and saved after every exercise. ${Object.keys(DB.days).filter(isPart).length} practice days saved so far.</p>
@@ -1483,6 +1531,7 @@ function vGuide() {
   view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
   if ($('#srOn')) $('#srOn').onclick = () => { DB.sr = 0; save(); toast('Live transcript switched back on'); show(); };
   $('#sttBtn').onclick = async () => { if (DB.stt) { DB.stt = 0; save(); } else await sttSetup(); show(); };
+  if ($('#sttUp')) $('#sttUp').onclick = async () => { DB.engFail = 0; await sttSetup(); show(); };
   $('#sens').onclick = e => { const b = e.target.closest('button'); if (b) { DB.sens = +b.dataset.s; save(); show(); } };
   $('#bak').onclick = () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], { type: 'application/json' }));
