@@ -14,8 +14,8 @@
     },
     "personal": {
       "$uid": {
-        ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'leif.berger26@gmail.com' || auth.token.email == 'leif@kinetixcap.com' || auth.token.email == 'tommy@kinetix-industries.com') && auth.uid == $uid",
-        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'leif.berger26@gmail.com' || auth.token.email == 'leif@kinetixcap.com' || auth.token.email == 'tommy@kinetix-industries.com') && auth.uid == $uid"
+        ".read": "auth != null && auth.token.email == 'leif.berger26@gmail.com' && auth.token.email_verified == true && auth.uid == $uid",
+        ".write": "auth != null && auth.token.email == 'leif.berger26@gmail.com' && auth.token.email_verified == true && auth.uid == $uid"
       }
     }
   }
