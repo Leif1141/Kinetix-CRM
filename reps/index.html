@@ -266,10 +266,10 @@ const week = () => Math.min(8, Math.floor((new Date(today()) - new Date(firstDay
 /* ============ game layer: xp, levels, stars, badges ============ */
 const MODK = ["eyes","posture","hands","loose","memory"];
 const MOD = {
-  eyes:{t:"Hold the lens", sub:"60 seconds of talking with your eyes up", unit:"% on the lens"},
-  posture:{t:"Posture", sub:"The routine that changes how you sit, plus a camera check", unit:"% tall"},
-  hands:{t:"Talk with your hands", sub:"60 seconds, one prompt, hands in the frame", unit:"gesture score"},
-  loose:{t:"Let go", sub:"Two minutes of exhale-led breathing or a release sequence", unit:"done"},
+  eyes:{t:"Hold the lens", sub:"45 seconds of talking with your eyes up", unit:"% on the lens"},
+  posture:{t:"Posture", sub:"Two minutes of the routine that changes how you sit", unit:"% tall"},
+  hands:{t:"Talk with your hands", sub:"45 seconds, one prompt, hands in the frame", unit:"gesture score"},
+  loose:{t:"Let go", sub:"One minute of exhale-led breathing", unit:"done"},
   memory:{t:"Memory palace", sub:"One list along a route you know", unit:"% in order"}
 };
 function doneOn(d, m){ const x = d && d[m]; if (!x) return false; return !!(x.done || (m === "eyes" && x.pct != null) || (m === "posture" && (x.routine || x.pct != null)) || (m === "hands" && x.spm != null) || (m === "loose" && (x.breath || x.pmr || x.face != null)) || (m === "memory" && x.score != null)); }
@@ -348,7 +348,12 @@ const GESTURES = [
  ["Precision","The number that matters is exactly four percent.","A small chop or pinch on the stressed word."],
  ["Offer","So here is what I propose.","Both palms open and slightly up, toward the listener."]
 ];
-const POSTURE_ROUTINE = week => { const sets = week <= 2 ? 1 : 2; return [
+const POSTURE_SHORT = [
+ {n:"Thoracic extension", cue:"Hands behind head, lean back over the chair back, slow. 5 reps.", s:25},
+ {n:"Chin tucks", cue:"Back of head tall, draw the chin straight back, hold 5 seconds. 5 reps.", s:30},
+ {n:"Wall slides", cue:"Back, head and arms on a wall. Slide arms up and down without losing contact. 6 reps.", s:30},
+ {n:"Prone Y-T-W or band rows", cue:"Lift arms in Y, T, W or row a band. 8 reps, squeeze shoulder blades.", s:35}];
+const POSTURE_ROUTINE = (week, full) => { if (!full) return POSTURE_SHORT; const sets = week <= 2 ? 1 : 2; return [
  {n:"Thoracic extension", cue:"Hands behind head, lean back over the chair back, slow. 8 reps.", s:45 * sets},
  {n:"Chin tucks", cue:"Back of head tall, draw the chin straight back, hold 5 to 10 seconds. 10 reps.", s:75},
  {n:"Wall slides", cue:"Back, head and arms on a wall. Slide arms up and down without losing contact. 10 reps.", s:50 * sets},
@@ -787,7 +792,7 @@ function todayHTML(){
   const dates = [...Array(56)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - 55 + i); return dstr(x); });
   const wkSec = dates.slice(-7).reduce((a,k) => a + ((S.days[k] || {}).sec || 0), 0), got = badgeIds();
   return `<section class="hero">${ring(100 * done / 5, done + "/5", "today")}
-    <div><div class="tag">Week ${wk} of 8 &middot; level ${lv.n} &middot; ${lv.need - lv.into} XP to level ${lv.n + 1}</div><h1>${done === 5 ? "Done for today." : done ? "Keep going." : "Five reps. Twelve minutes."}</h1>
+    <div><div class="tag">Week ${wk} of 8 &middot; level ${lv.n} &middot; ${lv.need - lv.into} XP to level ${lv.n + 1}</div><h1>${done === 5 ? "Done for today." : done ? "Keep going." : "Five reps. Seven minutes."}</h1>
     <p class="lede" style="margin:8px 0 14px">${done === 5 ? "All five logged. Take one of them into a real conversation: the mission below." : "Each of these is a motor habit. Habits change through short daily practice with feedback, so every drill here gives you a number to beat."}</p>
     ${nx ? `<a class="btn go" style="--mc:var(--${nx})" href="#${nx}">${done ? "Continue" : "Start"}: ${esc(MOD[nx].t)}</a>` : `<a class="btn alt" href="#progress">See your progress</a>`}
     <div class="week">${[...Array(7)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) + i); const k = dstr(x); return `<div class="${isPart(k) ? "f" : S.frozen[k] ? "z" : ""} ${k === today() ? "t" : ""}"><i>${S.frozen[k] && !isPart(k) ? "&#10052;" : "&#10003;"}</i>${"MTWTFSS"[i]}</div>`; }).join("")}</div></div></section>
@@ -813,7 +818,7 @@ function resultHTML(){
       <p class="fix">${fix}</p>
       <p class="note">Face tracked ${r.track}% of the run${r.track < 85 ? ", which is low: improve the light before trusting this score" : ""}. Speaking is estimated from mouth movement.</p>
       ${r.tension > 22 ? `<p class="note">Your brow and eyes were fairly tight while you held the gaze. Steady and relaxed reads as confident, wide and fixed reads as a stare.</p>` : ""}
-      ${replayHTML()}${nextHTML("eyes", `<button class="btn alt" data-act="eyes" data-d="60">Run it again</button>`)}</div>`;
+      ${replayHTML()}${nextHTML("eyes", `<button class="btn alt" data-act="eyes" data-d="45">Run it again</button>`)}</div>`;
   }
   if (r.kind === "eyecal") return `<div class="card stack"><div class="res-top">${ring(r.acc, r.acc + "%", "agreement")}<div class="stack" style="gap:6px"><h3>${r.acc >= 90 ? "Tracking is reliable here" : r.acc >= 75 ? "Usable, with some noise" : "Not reliable in this setup"}</h3>${r.bonus ? `<span class="pill xp">+${r.bonus} XP</span>` : ""}</div></div>
     ${numsHTML([[r.lens + "%", "lens recognised as lens"],[r.down + "%", "keyboard recognised as down"],[r.side + "%", "screen edge recognised as away"]])}
@@ -832,7 +837,7 @@ function resultHTML(){
     ${tlHTML(r.tl, {o:"gesturing", s:"hands at rest, visible", d:"hand at face", n:"out of frame"})}
     <p class="fix">${r.vis < 40 ? "Your hands were mostly out of sight. Sit back until the frame runs from your belly to just above your head, and rest your hands on the desk in view." : r.touch > 1 ? "A hand went to your face " + r.touch + " times. Give the hands a home: fingertips together on the desk between gestures." : r.spm < 6 ? "Hands are visible but quiet. Before the next run, pick three words in your answer that will carry a gesture: a number, a contrast, a size." : "Good activity. Now aim for meaning: each gesture shows the thing you are saying, lands on the stressed word, then returns to rest."}</p>
     <p class="note">The score is 35% visibility, 35% gesture rate up to 15 a minute, 20% time in the box, 10% for keeping hands off your face. It measures activity. Whether a gesture fits the words is for you to judge in the replay.</p>
-    ${replayHTML()}${nextHTML("hands", `<button class="btn alt" data-act="hands" data-d="60">Run it again</button>`)}</div>`;
+    ${replayHTML()}${nextHTML("hands", `<button class="btn alt" data-act="hands" data-d="45">Run it again</button>`)}</div>`;
   if (r.kind === "routine") return `<div class="card stack">${rewardHTML(r, r.reward && r.reward.mod, "")}<p><b>${esc(r.title)}</b> logged${r.extra ? ", " + esc(r.extra) : ""}${r.score < 100 ? ", " + r.score + "% of the steps completed" : ""}.</p>${nextHTML(view)}</div>`;
   return "";
 }
@@ -841,7 +846,7 @@ function resultHTML(){
 function eyesHTML(){
   const live = sess || runner, c = S.cal, lad = S.ladder.filter(x => x.r === S.rung), okDays = new Set(lad.filter(x => x.a1 <= 3).map(x => x.d)).size;
   return `<section class="head"><h2>Eyes up</h2><p class="lede">Looking down is a habit of where your eyes go while you think. Train the replacement here, then climb the ladder in real life. People prefer about three seconds of gaze at a time, and anywhere on the face counts as eye contact.</p></section>
-  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${live || (result && result.kind === "eyes" && !result.fail) ? "" : idle("Hold the lens","You get a question. Answer aloud for a minute with your eyes on the camera lens. The frame turns green while you hold it and red when you look down.", `<button class="btn go" data-act="eyes" data-d="60">Start, 60 seconds</button><button class="btn alt" data-act="eyes" data-d="120">2 minutes</button><button class="btn alt" data-act="eyecal">${c && c.acc != null ? "Recalibrate" : "Calibrate and test accuracy"}</button>`)}</div>
+  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${live || (result && result.kind === "eyes" && !result.fail) ? "" : idle("Hold the lens","You get a question. Answer aloud for 45 seconds with your eyes on the camera lens. The frame turns green while you hold it and red when you look down.", `<button class="btn go" data-act="eyes" data-d="45">Start, 45 seconds</button><button class="btn alt" data-act="eyes" data-d="120">2 minutes</button><button class="btn alt" data-act="eyecal">${c && c.acc != null ? "Recalibrate" : "Calibrate and test accuracy"}</button>`)}</div>
       <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">How accurate is this</div>${c && c.acc != null ? `<span class="pill ${c.acc >= 85 ? "up" : "dn"}">${c.acc}% measured on ${c.at.slice(5)}</span>` : `<span class="pill now">Not calibrated</span>`}</div>
         <p class="note">${c && c.acc != null ? "In the last test the app agreed with your real gaze " + c.acc + "% of the time (lens " + c.lens + "%, down " + c.down + "%, away " + c.side + "%). Thresholds are set from your own eyes." : "Until you calibrate, the app uses generic thresholds and the percentage is a rough guide. The 20-second test sets the thresholds from your own eyes and tells you how often the app is right in your seat and light."} A webcam cannot tell the lens from a point a few centimetres beside it, so this trains eyes up, not pinpoint aim. Blinks are ignored.</p>${sensHTML()}</div></div>
   <div class="stack">
@@ -860,7 +865,7 @@ function eyesHTML(){
 function readyToClimb(){ if (S.rung >= 10) return false; const ok = new Set(S.ladder.filter(x => x.r === S.rung && x.a1 <= 3).map(x => x.d)); return ok.size >= 3; }
 
 function postureHTML(){
-  const live = sess || runner, wk = week(), steps = POSTURE_ROUTINE(wk), mins = Math.round(steps.reduce((a,s) => a + s.s, 0) / 60), dn = (S.days[today()]||{}).posture && S.days[today()].posture.routine;
+  const live = sess || runner, wk = week(), steps = POSTURE_ROUTINE(wk), mins = Math.round(steps.reduce((a,s) => a + s.s, 0) / 60), fullMin = Math.round(POSTURE_ROUTINE(wk, true).reduce((a,s) => a + s.s, 0) / 60), dn = (S.days[today()]||{}).posture && S.days[today()].posture.routine;
   const nR = Object.values(S.days).filter(d => d.posture && d.posture.routine).length;
   return `<section class="head"><h2>Stand tall</h2><p class="lede">Reminders alone do not change posture. Strength and mobility do: trials of 8 to 12 weeks of these exercises measurably reduce forward head and rounded shoulders. The camera check keeps you honest in between.</p></section>
   <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${runner ? runnerHTML() : live || (result && result.kind === "posture" && !result.fail) ? "" : idle(S.post ? "Posture check" : "Set your tall posture first", S.post ? "Sit as you normally do and talk or read for a minute. The dashed line shows where your ears sit when you are tall. Or leave desk watch running in a visible window while you work: it beeps after ten seconds of slumping." : "Sit back so head and both shoulders are in view. First you hold tall for five seconds, then you slump the way you usually do for five. The app sets its alarm line between the two.", (S.post ? `<button class="btn go" data-act="pcheck">Check, 60 seconds</button><button class="btn alt" data-act="pwatch">Desk watch, 25 minutes</button>` : "") + `<button class="btn alt" data-act="pside">Side-on measure</button>` + `<button class="btn ${S.post ? "alt" : "go"}" data-act="pcal">${S.post ? "Recalibrate" : "Calibrate, 10 seconds"}</button>`)}</div>
@@ -868,7 +873,7 @@ function postureHTML(){
   <div class="stack">
     <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Daily routine &middot; week ${wk} &middot; about ${mins} minutes</div><span class="pill ${dn ? "up" : "now"}">${dn ? "Done today" : "Open today"}</span></div>
       <ul class="plain">${steps.map(s => `<li><b>${esc(s.n)}.</b> ${esc(s.cue)}</li>`).join("")}</ul>
-      <div class="row"><button class="btn ${dn ? "alt" : "go"}" data-act="proutine" ${runner ? "disabled" : ""}>Start routine</button><button class="btn alt" data-act="preset" ${runner ? "disabled" : ""}>30-second reset</button></div>
+      <div class="row"><button class="btn ${dn ? "alt" : "go"}" data-act="proutine" ${runner ? "disabled" : ""}>Start, ${mins} minutes</button><button class="btn alt" data-act="proutine" data-k="full" ${runner ? "disabled" : ""}>Full, ${fullMin} min</button><button class="btn alt" data-act="preset" ${runner ? "disabled" : ""}>30-second reset</button></div>
       <p class="note">${nR} routines so far. Five days a week. Do the reset every 30 to 45 minutes of sitting.</p></div>
     ${statCard("posture", "Posture checks", "% tall")}
     <div class="card stack"><div class="tag">Side-on measure &middot; head forward angle, lower is better</div>${hist("side").length ? chart(hist("side").slice(-30).map(x => x.s), {max:Math.max(40, ...hist("side").map(x => x.s))}) + `<span class="note">${hist("side").length} measures &middot; first ${hist("side")[0].s}&deg; &middot; last ${hist("side")[hist("side").length - 1].s}&deg;</span>` : `<p class="note">Once a week, turn your chair 90 degrees and let the camera measure how far your ear sits in front of your shoulder. This is the outcome the routine is meant to change, so it is the number to watch over eight weeks.</p>`}</div>
@@ -881,7 +886,7 @@ function postureHTML(){
 function handsHTML(){
   const live = sess || runner, g = GESTURES[(new Date().getDate() + (handsHTML.i || 0)) % GESTURES.length], wk = week();
   return `<section class="head"><h2>Hands that show it</h2><p class="lede">Gestures that depict what you are saying make you easier to understand and more persuasive. Movement without meaning does nothing. The people you admire use a small vocabulary, on the important words, and return to rest in between.</p></section>
-  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${live || (result && result.kind === "hands" && !result.fail) ? "" : idle("Talk with your hands","Sit back until the frame runs from belly to just above your head. You get a question. Answer for a minute and let your hands show sizes, counts and contrasts. Yellow dots mark hands the camera can see, the dashed box is where gestures read best.", `<button class="btn go" data-act="hands" data-d="60">Start, 60 seconds</button><button class="btn alt" data-act="hands" data-d="90">90 seconds</button>`)}</div>
+  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${live || (result && result.kind === "hands" && !result.fail) ? "" : idle("Talk with your hands","Sit back until the frame runs from belly to just above your head. You get a question. Answer for 45 seconds and let your hands show sizes, counts and contrasts. Yellow dots mark hands the camera can see, the dashed box is where gestures read best.", `<button class="btn go" data-act="hands" data-d="45">Start, 45 seconds</button><button class="btn alt" data-act="hands" data-d="90">90 seconds</button>`)}</div>
       <div class="card stack"><div class="tag">How accurate is this</div><p class="note">The app tracks your wrists with a body model. Visibility, time in the box and hand-to-face are measured reliably when your shoulders are in view. A gesture stroke is counted when a wrist moves faster than about one shoulder width per second, so fidgeting counts too and small finger gestures do not. It cannot judge whether a gesture matches your words: use the replay for that.</p></div></div>
   <div class="stack">
     <div class="card stack"><div class="tag">Gesture of the day</div><h3>${esc(g[0])}</h3><p style="font-size:19px">"${esc(g[1])}"</p><p class="note">${esc(g[2])} Say it three times: once exaggerated, once normal, once as small as still reads on camera.</p>
@@ -902,7 +907,7 @@ function looseHTML(){
   const live = sess || runner, d = (S.days[today()] || {}).loose || {}, tens = hist("tense");
   return `<section class="head"><h2>Loose</h2><p class="lede">Tension is muscle you are using without needing it. You get rid of it by learning what release feels like, shrinking that into a ten-second cue, and using the cue in real situations until it runs by itself.</p></section>
   <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${runner ? (runner.breath ? `<div class="pacer"><div class="orb" id="orb"></div><div class="lab" id="bLab">Ready</div><span class="cl" id="bClock">${mmss(runner.total)}</span><i class="prog" id="rProg"></i></div><div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="rstop">Stop</button><span class="note">${esc(runner.title)}</span></div>` : runnerHTML()) : live ? `` : `<div class="pacer"><div class="orb"></div><div class="lab">Pick one</div></div>
-      <div class="row" style="margin-top:12px"><button class="btn go" data-act="breath" data-k="sigh" data-s="120">Cyclic sighing, 2 min</button><button class="btn alt" data-act="breath" data-k="sigh" data-s="300">5 min</button><button class="btn alt" data-act="breath" data-k="slow" data-s="300">Slow breathing, 5 min</button></div>
+      <div class="row" style="margin-top:12px"><button class="btn go" data-act="breath" data-k="sigh" data-s="60">Cyclic sighing, 1 min</button><button class="btn alt" data-act="breath" data-k="sigh" data-s="300">5 min</button><button class="btn alt" data-act="breath" data-k="slow" data-s="300">Slow breathing, 5 min</button></div>
       <div class="row" style="margin-top:10px"><button class="btn alt" data-act="pmr" data-k="short">Tense and release, 4 groups</button><button class="btn alt" data-act="pmr" data-k="full">Full sequence, 12 groups</button><button class="btn alt" data-act="face">Face check with camera</button></div>${Cam.err ? `<p class="warn" style="margin-top:8px">${esc(Cam.err)}</p>` : ""}`}</div>
       <div class="bars" id="faceBars" hidden>${[["Brow","gBrow"],["Eyes","gEyes"],["Mouth, jaw","gMouth"]].map(([l,id]) => `<div class="gauge"><span>${l}</span><span class="t"><i id="${id}"></i></span></div>`).join("")}</div></div>
   <div class="stack">
@@ -950,7 +955,7 @@ function memStart(){
   mem = {phase:"study", words:pool.slice(0, S.mem.n), i:0, t0:Date.now()}; render();
 }
 function memGap(){
-  mem.secs = (Date.now() - mem.t0) / 1000; mem.phase = "gap"; mem.from = 300 + Math.floor(Math.random() * 600); mem.left = 30; render();
+  mem.secs = (Date.now() - mem.t0) / 1000; mem.phase = "gap"; mem.from = 300 + Math.floor(Math.random() * 600); mem.left = 20; render();
   const me = mem, h = mem.h = setInterval(() => { if (mem !== me || me.phase !== "gap"){ clearInterval(h); return; } mem.left -= 1; const c = $("#mClock"); if (c) c.textContent = mmss(mem.left); if (mem.left <= 0){ clearInterval(mem.h); beep(); mem.phase = "recall"; render(); const a = $("#mAns"); a && a.focus(); } }, 1000);
 }
 function memCheck(){
@@ -997,7 +1002,7 @@ document.addEventListener("click", e => {
   else if (a === "rep"){ S.ladder.push({d:today(), r:S.rung, a0:+$("#a0").value, a1:+$("#a1").value}); const d = day(); d.eyes = Object.assign(d.eyes || {}, {reps:((d.eyes || {}).reps || 0) + 1}); S.xp += 5; litToday(); save(); tone(784, .15); toast("Rep logged, +5 XP"); if (!sess) render(); }
   else if (a === "climb"){ S.rung = Math.min(10, S.rung + 1); S.xp += 25; save(); fanfare(true); confetti(80); toast("Rung " + S.rung + ", +25 XP"); render(); }
   else if (a === "setrung"){ S.rung = +el.dataset.i; save(); render(); }
-  else if (a === "proutine") startRoutine("post", "Posture routine", POSTURE_ROUTINE(week()), "posture", {routine:1});
+  else if (a === "proutine") startRoutine("post", "Posture routine", POSTURE_ROUTINE(week(), el.dataset.k === "full"), "posture", {routine:1});
   else if (a === "preset") startRoutine("reset", "Reset", RESET, "posture", {resets:(((S.days[today()]||{}).posture||{}).resets || 0) + 1});
   else if (a === "pmr") startRoutine("pmr", "Tense and release", pmrSteps(el.dataset.k === "full" ? PMR_FULL : PMR_SHORT), "loose", {pmr:1});
   else if (a === "breath") startBreath(el.dataset.k, +el.dataset.s);
