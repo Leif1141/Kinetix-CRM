@@ -1,7 +1,7 @@
 // Offline cache for Daily reps. Bump VERSION when any file here changes.
-const VERSION = 'reps-v2';
+const VERSION = 'reps-v6';
 const MODEL_CACHE = 'reps-models-1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const SHELL = ['./', 'index.html', 'stt.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 // The camera models are large and never change, so they are fetched once and then served from the cache.
 const MODELS = ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm', 'face_landmarker.task', 'pose_landmarker_lite.task'];
 const isModel = url => MODELS.some(m => url.pathname.endsWith('/' + m));
