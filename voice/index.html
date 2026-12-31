@@ -229,6 +229,10 @@ const TEXT = {
   },
 };
 
+const FILL = {
+  en: ['um', 'uh', 'erm', 'like', 'you know', 'i mean', 'basically', 'actually', 'sort of', 'kind of', 'literally', 'obviously'],
+  de: ['äh', 'ähm', 'also', 'halt', 'eben', 'quasi', 'sozusagen', 'irgendwie', 'eigentlich', 'genau', 'na ja', 'im prinzip', 'im endeffekt'],
+};
 const PLAN_DAYS = 56, MILES = [3, 7, 14, 30, 56, 100];
 // The daily session: five short games, about six minutes in total.
 const STEPS = [
@@ -281,7 +285,7 @@ const HOW = {
 
 /* ---------- Storage ---------- */
 const KEY = 'voice:v1';
-let DB = { start: null, days: {}, base: null, lang: {}, drills: [], dict: [], seen: {}, intro: false, freezes: 0, frozen: {}, best: 0, xp: 0, remind: null };
+let DB = { start: null, days: {}, base: null, lang: {}, drills: [], dict: [], hes: [], fill: [], seen: {}, intro: false, freezes: 0, frozen: {}, best: 0, xp: 0, remind: null };
 try { Object.assign(DB, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
 const idb = (() => {
@@ -364,15 +368,31 @@ const Mic = {
       if (this.ctx.state !== 'running') await this.ctx.resume();
       const src = this.ctx.createMediaStreamSource(this.stream);
       this.an = this.ctx.createAnalyser(); this.an.fftSize = 2048;
-      src.connect(this.an);
-      this.buf = new Float32Array(this.an.fftSize);
+      this.an.smoothingTimeConstant = 0.2; src.connect(this.an);
+      this.buf = new Float32Array(this.an.fftSize); this.fr = new Float32Array(this.an.frequencyBinCount);
+      this.an2 = this.ctx.createAnalyser(); this.an2.fftSize = 4096; src.connect(this.an2);
+      this.raw = new Float32Array(this.an2.fftSize);
       this.noise = -60; this.ok = true;
     } catch (e) { this.ok = false; }
     return this.ok;
   },
   off() {
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
-    this.stream = null; this.an = null; this.ok = false;
+    this.stream = null; this.an = null; this.an2 = null; this.ok = false;
+  },
+  // A longer stretch of the raw sound wave, for cycle-by-cycle voice quality.
+  wave() { this.an2.getFloatTimeDomainData(this.raw); return this.raw; },
+  // The shape of the sound: loudness in 14 bands from 200 to 4000 Hz, each relative to their average.
+  bands() {
+    this.an.getFloatFrequencyData(this.fr);
+    const out = new Float32Array(14), hzBin = this.ctx.sampleRate / this.an.fftSize; let all = 0;
+    for (let k = 0; k < 14; k++) {
+      const a = Math.round(200 * Math.pow(20, k / 14) / hzBin), b = Math.max(a + 1, Math.round(200 * Math.pow(20, (k + 1) / 14) / hzBin));
+      let s = 0; for (let i = a; i < b; i++) s += Math.max(-120, this.fr[i]);
+      out[k] = s / (b - a); all += out[k];
+    }
+    for (let k = 0; k < 14; k++) out[k] -= all / 14;
+    return out;
   },
   // One reading: level in dB (relative to full scale), pitch in Hz (0 = no clear pitch), voiced flag,
   // and clarity: how regular the sound wave is, 0 to 1. Breathy or rough sound scores lower.
@@ -406,6 +426,53 @@ function pitchOf(buf, rate) {
   const a = d[best - 1] ?? d[best], b = d[best], c = d[best + 1] ?? d[best], den = a - 2 * b + c;
   pitchOf.clar = 1 - Math.min(1, b);
   return rate / (best + (den ? (a - c) / (2 * den) : 0));
+}
+// Voice quality on a held note, measured cycle by cycle the way a voice lab does:
+// jitter (how much the length of each cycle varies, %), shimmer (how much its height varies, %)
+// and HNR (tone against noise, dB). Each cycle is found by sliding it along the next one until they match.
+function quality(x, rate, hz) {
+  const T = rate / hz, W = Math.round(T), lo = Math.floor(T * 0.85), hi = Math.ceil(T * 1.15), n = x.length;
+  const per = [], amp = [], cor = [], c = new Float32Array(hi - lo + 1);
+  let p = 0;
+  for (let i = 1; i < W; i++) if (x[i] > x[p]) p = i;
+  while (p + hi + W < n) {
+    let e0 = 0, best = -2, bl = W;
+    for (let i = 0; i < W; i++) e0 += x[p + i] * x[p + i];
+    for (let l = lo; l <= hi; l++) {
+      let s = 0, e1 = 0;
+      for (let i = 0; i < W; i++) { const b = x[p + l + i]; s += x[p + i] * b; e1 += b * b; }
+      const r = s / Math.sqrt(e0 * e1 + 1e-12); c[l - lo] = r;
+      if (r > best) { best = r; bl = l; }
+    }
+    let off = 0;
+    if (bl > lo && bl < hi) { const a = c[bl - lo - 1], b = c[bl - lo], d = c[bl - lo + 1], den = a - 2 * b + d; if (den) off = (a - d) / (2 * den); }
+    let mx = -1, mn = 1;
+    for (let i = 0; i < bl; i++) { const v = x[p + i]; if (v > mx) mx = v; if (v < mn) mn = v; }
+    per.push(bl + off); amp.push(mx - mn); cor.push(best); p += bl;
+  }
+  if (per.length < 3) return null;
+  const local = a => { let d = 0; for (let i = 1; i < a.length; i++) d += Math.abs(a[i] - a[i - 1]); return d / (a.length - 1) / mean(a) * 100; };
+  const r = Math.min(0.9999, Math.max(0.01, mean(cor)));
+  return { jit: local(per), shim: local(amp), hnr: 10 * Math.log10(r / (1 - r)) };
+}
+const qSum = qs => qs.length < 10 ? {} : { jit: Math.round(median(qs.map(q => q.jit)) * 100) / 100, shim: Math.round(median(qs.map(q => q.shim)) * 10) / 10, hnr: Math.round(median(qs.map(q => q.hnr)) * 10) / 10 };
+// Hesitation sounds ("um", "äh", a drawn-out vowel): a voiced stretch of at least 0.35 s in which pitch,
+// loudness and the shape of the sound all stay still. Normal syllables are shorter and keep moving.
+// Returns a function to call every frame; it answers true once per hesitation.
+function hesitation() {
+  let run = 0, ref = null, hz0 = 0, db0 = 0, fired = false;
+  return (dt, m) => {
+    if (!m.voiced) { ref = null; return false; }
+    const b = Mic.bands();
+    if (ref) {
+      let d = 0; for (let i = 0; i < b.length; i++) d += Math.abs(b[i] - ref[i]);
+      if (d / b.length > 3.5 || Math.abs(semis(m.hz, hz0)) > 1 || Math.abs(m.db - db0) > 5) ref = null;
+    }
+    if (!ref) { ref = b; hz0 = m.hz; db0 = m.db; run = 0; fired = false; return false; }
+    run += dt;
+    if (run >= 0.35 && !fired) { fired = true; return true; }
+    return false;
+  };
 }
 function beep(freq = 880, ms = 140, at = 0) {
   try {
@@ -540,7 +607,7 @@ function straw(seconds = 60, title = 'Straw glides') {
 function sustain() {
   const goal = Math.max(8, Math.min(30, Math.round(bests().note || 8)));
   return run('Hold the note', ui => {
-    const REPS = 3, reps = [], cls = [], C = 2 * Math.PI * 84;
+    const REPS = 3, reps = [], cls = [], qs = [], C = 2 * Math.PI * 84;
     ui.body.className = 'body mid';
     ui.body.innerHTML = `<svg viewBox="0 0 200 200" width="210" height="210" aria-hidden="true"><circle cx="100" cy="100" r="84" fill="none" stroke="var(--line)" stroke-width="14"/>
         <circle id="rg" cx="100" cy="100" r="84" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 100 100)"/>
@@ -556,7 +623,7 @@ function sustain() {
     const finish = () => {
       if (!reps.length) { toast('No note held, not counted'); return ui.end(null); }
       const best = Math.max(...reps.map(r => r.s));
-      ui.end({ reps: reps.map(r => r.s), best, steady: reps.filter(r => r.ok).length, clar: cls.length ? Math.round(mean(cls) * 100) : null, goal, stars: best >= goal ? 3 : best >= goal * 0.7 ? 2 : 1 });
+      ui.end({ reps: reps.map(r => r.s), best, steady: reps.filter(r => r.ok).length, clar: cls.length ? Math.round(mean(cls) * 100) : null, ...qSum(qs), goal, stars: best >= goal ? 3 : best >= goal * 0.7 ? 2 : 1 });
     };
     const close = () => {
       on = false;
@@ -576,7 +643,7 @@ function sustain() {
           if (!on) { lead = m.voiced ? lead + dt : 0; if (lead > 0.25) { open(); dur = lead; lead = 0; } }
           else if (m.voiced) {
             gap = 0; dur += dt;
-            if (dur > 0.4) { hzs.push(m.hz); cls.push(m.clar); if (!ref && hzs.length > 8) ref = median(hzs); }
+            if (dur > 0.4) { hzs.push(m.hz); cls.push(m.clar); if (!ref && hzs.length > 8) ref = median(hzs); const q = quality(Mic.wave(), Mic.ctx.sampleRate, m.hz); if (q) qs.push(q); }
             if (ref) $('#wb').style.left = Math.max(4, Math.min(96, 50 + 1200 * Math.log2(m.hz / ref) / 3)) + '%';
           } else { gap += dt; if (gap > 0.5) close(); else dur += dt; }
         } else if (on) dur += dt;
@@ -754,13 +821,15 @@ function timed(title, seconds, html, record) {
 function recorder(kind, lang) {
   if (!Mic.ok || !window.MediaRecorder) return null;
   let mr; const chunks = [], hzs = [], dbs = [], cls = [];
-  let sec = 0, talk = 0, pauses = 0, quiet = 0, e = -100, pk = -100, vl = -100, dir = 1, syl = 0;
+  let sec = 0, talk = 0, pauses = 0, quiet = 0, e = -100, pk = -100, vl = -100, dir = 1, syl = 0, hes = 0; const um = hesitation();
   try { mr = new MediaRecorder(Mic.stream); } catch (err) { return null; }
   mr.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
   mr.start();
   return {
+    get hes() { return hes; },
     feed(dt, m) {
       sec += dt;
+      if (um(dt, m)) hes++;
       const loud = m.db > Mic.noise + 8;
       if (loud) { talk += dt; dbs.push(m.db); if (quiet > 0.6) pauses++; quiet = 0; if (m.voiced) { hzs.push(m.hz); cls.push(m.clar); } }
       else quiet += dt;
@@ -776,15 +845,51 @@ function recorder(kind, lang) {
           const mid = median(hzs);
           const clip = { id: Date.now(), date: today(), kind, lang, sec: Math.round(sec), hz: Math.round(mid), talk: Math.round(talk / sec * 100), pauses,
             pace: talk > 3 ? Math.round(syl / talk * 60) : null, vary: hzs.length > 20 ? Math.round(Math.sqrt(mean(hzs.map(h => semis(h, mid) ** 2))) * 10) / 10 : null,
-            clar: cls.length ? Math.round(mean(cls) * 100) : null,
+            clar: cls.length ? Math.round(mean(cls) * 100) : null, hes, hpm: Math.round(hes / sec * 600) / 10,
             rel: DB.base != null && dbs.length ? Math.round((mean(dbs) - DB.base) * 10) / 10 : null, blob: new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }) };
           try { await idb.put(clip); } catch (err) {}
+          if (sec >= 30) { DB.hes.push({ d: today(), pm: clip.hpm }); save(); }
           res(clip);
         };
         try { mr.stop(); } catch (err) { res(null); }
       });
     },
   };
+}
+const TOPICS = {
+  en: ['What your company does, for someone who has never heard of it', 'The best decision you made this year', 'A place you would send a friend to visit, and why', 'What you would change about your industry', 'Your plan for the next three months'],
+  de: ['Was Ihre Firma macht, für jemanden, der sie nicht kennt', 'Die beste Entscheidung dieses Jahres', 'Ein Ort, den Sie einem Freund empfehlen, und warum', 'Was Sie an Ihrer Branche ändern würden', 'Ihr Plan für die nächsten drei Monate'],
+};
+// Talk for a minute on a topic; every hesitation sound is counted live.
+function noFiller() {
+  const lang = langFor(), T = TOPICS[lang], SEC = 60;
+  return run('No-filler minute', ui => {
+    ui.body.className = 'body mid';
+    ui.body.innerHTML = `<h3>Talk about</h3><p class="cue" style="font-size:22px">${esc(T[Math.floor(Math.random() * T.length)])}</p><div class="clock sm num" id="c">${clock(SEC)}</div>
+      <div class="count" id="hn" style="animation:none">0</div><p class="muted">hesitation sounds</p>
+      <p class="small muted">When you need to think, pause in silence. A pause sounds confident. "Um" does not.</p>${micNote(ui.mic)}`;
+    ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start talking</button>';
+    let rec = null, t = -1, shown = 0;
+    const fin = async () => {
+      const r = rec, tt = t; rec = null; t = -1;
+      const clip = await r.stop(true);
+      if (!clip || tt < SEC * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
+      ui.end({ hes: clip.hes, pm: clip.hpm, stars: clip.hpm <= 1 ? 3 : clip.hpm <= 4 ? 2 : 1 });
+    };
+    $('#go').onclick = e => {
+      rec = recorder('free', lang);
+      if (!rec) { toast('This needs the microphone'); return; }
+      t = 0; e.currentTarget.textContent = 'Finish'; e.currentTarget.className = 'btn wide'; e.currentTarget.onclick = fin;
+    };
+    return {
+      tick(dt, m) {
+        if (t < 0 || !rec) return;
+        t += dt; rec.feed(dt, m); $('#c').textContent = clock(SEC - t);
+        if (rec.hes !== shown) { shown = rec.hes; const el = $('#hn'); el.textContent = shown; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+        if (t >= SEC) { beep(); fin(); }
+      },
+    };
+  });
 }
 function weeklyClip() {
   return run('Weekly recording', ui => {
@@ -825,7 +930,7 @@ const EX = { straw: () => straw(60), sustain, crisp, project: () => project(90),
 function resultLines(id, r, prev) {
   const nb = '<span class="pill gold">New best</span>';
   if (id === 'straw') return r.of ? `<p><b>${r.coins} of ${r.of}</b> coins${r.range ? `, ${r.range} semitone range ${prev.range && r.range > prev.range ? nb : ''}` : ''}</p>` : '<p>Done</p>';
-  if (id === 'sustain') return `<p>Longest note <b>${r.best.toFixed(1)}s</b> ${prev.note && r.best > prev.note ? nb : ''}</p><p class="muted">${r.steady} of ${r.reps.length} steady${r.clar != null ? ` &middot; tone clarity ${r.clar}%` : ''}</p>`;
+  if (id === 'sustain') return `<p>Longest note <b>${r.best.toFixed(1)}s</b> ${prev.note && r.best > prev.note ? nb : ''}</p><p class="muted">${r.steady} of ${r.reps.length} steady${r.clar != null ? ` &middot; tone clarity ${r.clar}%` : ''}</p>${r.jit != null ? `<p class="muted num">Jitter ${r.jit}% &middot; shimmer ${r.shim}% &middot; HNR ${r.hnr} dB</p>` : ''}`;
   if (id === 'crisp') return `<p><b>${r.passes} of 2</b> passes, ${TEXT[r.lang].name}</p>`;
   if (id === 'project') return r.inZone != null ? `<p><b>${r.zs}s</b> in the zone ${prev.zone && r.zs > prev.zone ? nb : ''}</p><p class="muted">${r.inZone}% of your speaking time</p>` : '<p>Done</p>';
   if (id === 'finish') return `<p><b>${r.ticks} of ${r.of}</b> checks passed</p>`;
@@ -909,6 +1014,7 @@ function vExtras() {
     ['loosen', 'Loosen up', '1 min: lip trills, chewing, tongue circles', () => timed('Loosen up', 60, '<p class="cue">Loosen your lips, jaw and tongue.</p><ul class="plain"><li>Lip trills: blow so your lips flutter, with a hum</li><li>Chew as if on a large piece of toffee</li><li>Circle your tongue slowly around your teeth, both ways</li></ul>')],
     ['shadow', 'Shadowing', '4 min: talk along with a clear speaker', () => timed(`Shadowing: ${L.name}`, 240, `<p class="cue">Play a clear speaker and talk along half a second behind, copying rhythm and pauses.</p><p>${L.shadow.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' &middot; ')}</p><p class="small muted">These open in the browser and need a connection. Use headphones. Offline, shadow any saved podcast.</p>`)],
     ['free', 'Speak freely', '2 min, recorded: your 60-second introduction', () => timed('Speak freely', 120, '<p class="cue">Explain something you really have to say. One point per sentence, then pause.</p>', true)],
+    ['nofill', 'No-filler minute', '1 min, recorded: counts every "um" and "äh"', noFiller],
     ['finish5', 'Strong finish, long', '5 sentences', () => finish(5)],
   ];
   view.innerHTML = `
@@ -925,6 +1031,7 @@ function vExtras() {
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     const r = await X.find(x => x[0] === b.dataset.x)[3](); Mic.off();
     if (r) { DB.xp += 5; if (b.dataset.x === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
+    if (r && r.hes != null) { chime(); await card(`${stars(r.stars, true)}<h1>${r.hes} hesitation sound${r.hes === 1 ? '' : 's'}</h1><h3>No-filler minute</h3><p class="muted">${r.pm} per minute. Counted by sound, so treat it as an estimate.</p>`); }
     show();
   });
   bindLang(l => { DB.lang[today()] = l; save(); show(); });
@@ -934,8 +1041,8 @@ async function vWeekly() {
   let clips = []; try { clips = (await idb.all()).sort((a, b) => b.id - a.id); } catch (e) {}
   if (tab !== 'weekly') return;
   const lastW = clips.find(c => c.kind === 'weekly'), due = !lastW || daysBetween(lastW.date, today()) >= 7;
-  const tests = DB.dict.filter(x => x.lang === lang).slice(-6).reverse();
-  const stat = c => [`${c.sec}s`, c.hz && `pitch ${c.hz} Hz`, c.vary != null && `pitch variation ${c.vary} semitones`, c.pace && `about ${c.pace} syllables/min`, `${c.pauses} pauses`, c.clar != null && `tone clarity ${c.clar}%`, c.rel != null && `${c.rel >= 0 ? '+' : ''}${c.rel} dB vs talking level`].filter(Boolean).join(' &middot; ');
+  const tests = DB.dict.filter(x => x.lang === lang).slice(-6).reverse(), fills = DB.fill.filter(x => x.lang === lang).slice(-6).reverse();
+  const stat = c => [`${c.sec}s`, c.hz && `pitch ${c.hz} Hz`, c.vary != null && `pitch variation ${c.vary} semitones`, c.pace && `about ${c.pace} syllables/min`, `${c.pauses} pauses`, c.hes != null && `${c.hes} hesitation sound${c.hes === 1 ? '' : 's'}`, c.clar != null && `tone clarity ${c.clar}%`, c.rel != null && `${c.rel >= 0 ? '+' : ''}${c.rel} dB vs talking level`].filter(Boolean).join(' &middot; ');
   view.innerHTML = `
     <h1>Weekly</h1>
     <div class="card ${due ? '' : 'done'}"><div class="row between"><h2>One-minute recording</h2><span class="pill ${due ? 'off' : ''}">${lastW ? (due ? 'Due' : 'Done this week') : 'First one'}</span></div>
@@ -947,6 +1054,11 @@ async function vWeekly() {
       <textarea id="dic" placeholder="Dictate here" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
       <button class="btn primary wide" id="cnt">Count errors</button><div id="dres"></div>
       ${tests.length ? `<table><tr><th>Date</th><th class="r">Errors</th><th>Words missed</th></tr>${tests.map(x => `<tr><td>${niceDate(x.d)}</td><td class="r">${x.errors} of ${x.total}</td><td>${esc(x.missed.slice(0, 4).join(', '))}</td></tr>`).join('')}</table>` : ''}</div>
+    <div class="card"><h2>Filler words</h2>
+      <p class="muted">Dictate a minute of free speech with the keyboard microphone (${L.name}), then tap Count fillers. Dictation usually leaves out "um" and "äh" by itself, so those are counted by sound in your recordings instead.</p>
+      <textarea id="ftx" placeholder="Dictate here" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <button class="btn primary wide" id="fcnt">Count fillers</button><div id="fres"></div>
+      ${fills.length ? `<table><tr><th>Date</th><th class="r">Per 100 words</th><th>Most used</th></tr>${fills.map(x => `<tr><td>${niceDate(x.d)}</td><td class="r">${x.per}</td><td>${esc(x.top.join(', '))}</td></tr>`).join('')}</table>` : ''}</div>
     <div class="card"><h2>Recordings</h2>${clips.length ? '' : '<p class="muted">Nothing recorded yet. Weekly recordings and "Speak freely" are kept here, on this phone only.</p>'}
       <div id="clips">${clips.map(c => `<div class="rec"><div class="row between"><b>${niceDate(c.date)} &middot; ${c.kind === 'weekly' ? 'Weekly' : 'Speak freely'}</b><button class="btn" data-del="${c.id}" style="min-height:36px;padding:6px 10px">Delete</button></div>
         <audio controls preload="none" data-clip="${c.id}"></audio><span class="small muted num">${stat(c)}</span></div>`).join('')}</div></div>`;
@@ -960,6 +1072,14 @@ async function vWeekly() {
     $('#pas').innerHTML = markPassage(L.passage, r.flags);
     $('#dres').innerHTML = `<p><b>${r.errors} errors in ${r.total} words.</b> ${r.missed.length ? 'Underlined words were not recognised. Pick your two most common mistakes and work only on those this week.' : 'Every word was recognised.'}</p>`;
   };
+  $('#fcnt').onclick = () => {
+    const ws = words($('#ftx').value);
+    if (ws.length < 30) { toast('Dictate at least 30 words first'); return; }
+    const hay = ' ' + ws.join(' ') + ' ', found = FILL[lang].map(f => [f, hay.split(' ' + f + ' ').length - 1]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    const n = found.reduce((s, x) => s + x[1], 0), per = Math.round(n / ws.length * 1000) / 10;
+    DB.fill.push({ d: today(), lang, n, per, top: found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save();
+    $('#fres').innerHTML = `<p><b>${n} filler word${n === 1 ? '' : 's'} in ${ws.length} words</b>, ${per} per 100.</p>${found.length ? `<p>${found.map(x => `${esc(x[0])}: ${x[1]}`).join(' &middot; ')}</p><p class="small muted">Some of these words also have a proper use, so read the list as candidates.</p>` : ''}`;
+  };
   for (const a of view.querySelectorAll('audio')) { const c = clips.find(x => x.id === +a.dataset.clip); if (c && c.blob) a.src = URL.createObjectURL(c.blob); }
   $('#clips').onclick = async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
@@ -967,11 +1087,22 @@ async function vWeekly() {
     else { b.dataset.armed = 1; b.textContent = 'Confirm delete'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Delete'; b.classList.remove('danger'); } }, 3000); }
   };
 }
+const NOTE = {
+  'Jitter': 'How much the length of each vocal cord cycle varies on a held note. Lower is steadier. Rough or hoarse voices score higher.',
+  'Shimmer': 'How much the height of each cycle varies. Lower is steadier. Breathy voices score higher.',
+  'Tone against noise (HNR)': 'How much of the sound is clean tone and how much is breath and noise. Higher is clearer.',
+  'Hesitation sounds per minute': 'From recordings of 30 seconds or more. Counted by sound: "um", "äh" and drawn-out vowels.',
+  'Tone clarity': 'A simpler version of the same idea: how regular the sound wave is. A rough indicator.',
+};
 function vProgress() {
   const start = DB.start || today(), k = streak(), dates = Object.keys(DB.days).sort();
   const series = f => dates.map(d => ({ d, v: f(DB.days[d]) })).filter(p => p.v != null && p.v > 0);
   const charts = [
     ['Longest steady note', 's', series(x => x.sustain && x.sustain.best)],
+    ['Jitter', '%', series(x => x.sustain && x.sustain.jit)],
+    ['Shimmer', '%', series(x => x.sustain && x.sustain.shim)],
+    ['Tone against noise (HNR)', ' dB', series(x => x.sustain && x.sustain.hnr)],
+    ['Hesitation sounds per minute', '', DB.hes.map(x => ({ d: x.d, v: x.pm + 0.001 })).map(x => ({ d: x.d, v: Math.round(x.v * 10) / 10 }))],
     ['Tone clarity', '%', series(x => x.sustain && x.sustain.clar)],
     ['Projection, seconds in zone', 's', series(x => x.project && x.project.zs)],
     ['Glide coins collected', '%', series(x => x.straw && x.straw.of ? Math.round(x.straw.coins / x.straw.of * 100) : null)],
@@ -982,7 +1113,7 @@ function vProgress() {
     <div class="card"><h2>Milestones</h2><div class="badges">${MILES.map(m => `<div class="badge ${Math.max(DB.best, k) >= m ? 'got' : ''}"><i>${m}</i>days</div>`).join('')}</div></div>
     <div class="card"><h2>8 weeks</h2><div class="grid56">${Array.from({ length: PLAN_DAYS }, (_, i) => { const d = shift(start, i); return `<i class="${isFull(d) ? 'full' : isPart(d) ? 'part' : DB.frozen[d] ? 'ice' : ''}${d === today() ? ' now' : ''}"></i>`; }).join('')}</div>
       <p class="small muted">Filled: all five. Tinted: at least one. Blue: streak freeze. Voice training takes about 6 to 8 weeks to show.</p></div>
-    ${charts.map(([name, unit, pts], i) => `<div class="card"><h2>${name}</h2>${pts.length > 1 ? `<canvas id="ch${i}"></canvas>` : '<p class="muted">Shows after two days.</p>'}${i === 1 ? '<p class="small muted">How regular your sound wave is on held notes. It tends to drop when the voice is breathy or hoarse. A rough indicator, sensitive to room noise.</p>' : ''}</div>`).join('')}`;
+    ${charts.map(([name, unit, pts], i) => `<div class="card"><h2>${name}</h2>${pts.length > 1 ? `<canvas id="ch${i}"></canvas>` : '<p class="muted">Shows after two days.</p>'}${NOTE[name] ? `<p class="small muted">${NOTE[name]}</p>` : ''}</div>`).join('')}`;
   charts.forEach(([, unit, pts], i) => { if (pts.length > 1) lineChart($('#ch' + i), pts, unit); });
 }
 function lineChart(cv, pts, unit) {
@@ -1006,9 +1137,6 @@ function vGuide() {
       <div class="row"><input type="time" id="rt" value="${DB.remind || '07:30'}" step="1800" aria-label="Reminder time"><a class="btn primary" id="rAdd" href="#" target="_blank" rel="noopener" style="flex:1">Add to Calendar</a></div>
       <p class="small muted">${DB.remind ? `Added for ${DB.remind}. To change the time, delete the old "Voice practice" event in Calendar first. ` : ''}Times are in half-hour steps from 05:00 to 23:00. The alert comes every day at that time, whether or not you have practised.</p></div>
     <div class="card"><h2>How each exercise works</h2><div class="row">${STEPS.map(s => `<button class="btn" data-how="${s.id}">${s.name}</button>`).join('')}</div></div>
-    <div class="card"><h2>Get it checked first</h2><p>Voice problems that keep coming back are worth a GP visit. Ask about an ENT referral and a voice-specialist speech therapist. Mention reflux, a blocked nose, and any steroid spray or inhaler.</p>
-      <p><b>Go urgently</b> if you have trouble breathing or swallowing, or cough up blood.</p>
-      <p class="small muted">This app cannot examine your vocal cords and is not a diagnosis. Stop an exercise if it hurts or your voice gets worse.</p></div>
     <div class="card"><h2>For your triggers</h2><ul class="plain">
       <li><b>Flights:</b> sip water regularly and go easy on alcohol</li>
       <li><b>Exercise:</b> breathe through your nose when you can, then drink and hum gently afterwards</li>
@@ -1017,7 +1145,10 @@ function vGuide() {
     <div class="card"><h2>What the app measures</h2><ul class="plain">
       <li><b>Pitch</b> and pitch range, in semitones</li><li><b>Loudness</b> against your own talking level</li>
       <li><b>How long</b> and how steadily you hold a note</li><li><b>Tone clarity:</b> how regular the sound wave is</li>
-      <li><b>Sentence endings:</b> does pitch fall, does volume hold</li><li><b>In recordings:</b> rough pace, pauses and pitch variation</li></ul>
+      <li><b>Jitter, shimmer and HNR</b> on held notes: the voice-quality figures a voice clinic uses</li>
+      <li><b>Sentence endings:</b> does pitch fall, does volume hold</li><li><b>In recordings:</b> hesitation sounds, rough pace, pauses and pitch variation</li>
+      <li><b>Filler words</b> in dictated speech, under Weekly</li></ul>
+      <p class="small muted">Often-quoted reference values for a healthy voice on a studio recording: jitter under about 1%, shimmer under about 4%, HNR above about 20 dB. A phone in a normal room reads worse than that, so follow your own trend, measured in the same quiet place, and do not compare against the reference.</p>
       <p class="small muted">Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</p>
       <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button></div></div>
     <div class="card"><h2>Streak rules</h2><ul class="plain"><li>One exercise a day keeps your streak</li><li>All five make a perfect day, with bonus XP</li><li>Every 7 days you earn a streak freeze, two at most. It covers one missed day automatically</li></ul></div>`;
