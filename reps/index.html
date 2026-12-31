@@ -37,7 +37,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 .wrap{max-width:1100px;margin:0 auto;padding:0 20px 90px}
-header{padding-top:env(safe-area-inset-top)!important}
+header{padding-top:calc(14px + env(safe-area-inset-top))!important}
 header{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:14px 0 10px;border-bottom:2px solid var(--ink)}
 .brand{font-family:var(--display);font-weight:800;font-size:30px;line-height:1;text-transform:uppercase;letter-spacing:.02em;text-decoration:none;color:inherit}
 .chips{display:flex;gap:8px;margin-left:auto;align-items:center}
@@ -231,6 +231,7 @@ function save(){
   const keys = Object.keys(S.days).sort(); while (keys.length > 200) delete S.days[keys.shift()];
   S.ladder = S.ladder.slice(-300);
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  if (typeof syncSoon === "function") syncSoon();
   if (cloudOk){ clearTimeout(pushTimer); pushTimer = setTimeout(() => cloudRef.set(JSON.parse(JSON.stringify(S))).catch(()=>{}), 1500); }
 }
 async function initCloud(){
@@ -258,7 +259,7 @@ function settle(){
   if (dstr(d) < first || !miss.length) return 0;
   miss.forEach(k => { S.frozen[k] = 1; S.freezes--; }); save(); return miss.length;
 }
-function litToday(wasLit){ if (wasLit) return false; const k = streak(); S.bestStreak = Math.max(S.bestStreak || 0, k); if (k && k % 7 === 0 && (S.freezes || 0) < 2){ S.freezes = (S.freezes || 0) + 1; return true; } return false; }
+function litToday(){ if (S.litDay === today() || !isPart(today())) return false; S.litDay = today(); const k = streak(); S.bestStreak = Math.max(S.bestStreak || 0, k); if (k && k % 7 === 0 && (S.freezes || 0) < 2){ S.freezes = (S.freezes || 0) + 1; return true; } return false; }
 function firstDay(){ const k = Object.keys(S.days).sort()[0]; return k || today(); }
 const week = () => Math.min(8, Math.floor((new Date(today()) - new Date(firstDay())) / 6048e5) + 1);
 
@@ -375,19 +376,24 @@ async function mk(kind){
     : v.PoseLandmarker.createFromOptions(fs, {baseOptions:{modelAssetPath:new URL("pose_landmarker_lite.task", location.href).href, delegate}, runningMode:"VIDEO", numPoses:1});
   try { return await build("GPU"); } catch(e){ return await build("CPU"); }
 }
-async function camStart(needFace, needPose){
+let RUN = 0;
+async function camStart(needFace, needPose, run){
   Cam.err = ""; Cam.sm = {};
   if (!navigator.mediaDevices?.getUserMedia){ Cam.err = "This browser gives the page no camera access. The timed drills still work."; return false; }
-  try { Cam.stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}, facingMode:"user"}, audio:false}); }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}, facingMode:"user"}, audio:false}); }
   catch(e){ Cam.err = e && e.name === "NotFoundError" ? "No camera found." : "Camera not available. Allow the camera for this app in the browser or phone settings, then press the button again."; return false; }
-  const video = $("#vid"); Cam.video = video; video.srcObject = Cam.stream;
+  const video = $("#vid");
+  if (run !== RUN || !video){ stream.getTracks().forEach(t => t.stop()); return false; }
+  Cam.stream = stream; Cam.video = video; video.srcObject = stream;
   try { await video.play(); } catch(e){}
   setHud("Loading", "");
   try {
     await loadVision();
     if (needFace && !Cam.face) Cam.face = await mk("face");
     if (needPose && !Cam.pose) Cam.pose = await mk("pose");
-  } catch(e){ camStop(); Cam.err = "The motion model could not load in this view. Use the timed drills and self-rating instead."; return false; }
+  } catch(e){ if (run !== RUN) return false; camStop(); Cam.err = "The motion model could not load in this view. Use the timed drills and self-rating instead."; return false; }
+  if (run !== RUN) return false;
   Cam.on = true; Cam.needFace = needFace; Cam.needPose = needPose; Cam.last = 0;
   setTimeout(tick, 0);
   return true;
@@ -440,7 +446,7 @@ function measure(){
 }
 function tick(){
   if (!Cam.on) return;
-  let m; try { m = measure(); } catch(e){ m = {t:performance.now()}; }
+  let m; try { m = measure(); Cam.bad = 0; } catch(e){ m = {t:performance.now()}; if ((Cam.bad = (Cam.bad || 0) + 1) > 40){ Cam.face = Cam.pose = null; Cam.bad = 0; } }
   const dt = Cam.last ? Math.min(.25, (m.t - Cam.last) / 1000) : 0; Cam.last = m.t;
   if (sess) try { sess.step(m, dt); } catch(e){}
   draw(m);
@@ -503,10 +509,14 @@ function recStop(drop){ if (rec){ rec.drop = drop; try { rec.mr.stop(); } catch(
 let sess = null, runner = null, result = null;
 function endSess(res){ document.body.classList.remove("focus"); sess = null; recStop(!!res.fail); camStop(); result = res; render(); if (res.reward) celebrate(res.reward, res.score); }
 async function startDrill(kind, opt){
+  if (sess || Cam.starting) return;
+  const run = ++RUN; Cam.starting = true;
   result = null; tone(660, .08);
   const needFace = kind === "eyes" || kind === "face" || kind === "eyecal", needPose = !needFace;
   renderStageLive(kind, opt); if (kind !== "face") document.body.classList.add("focus");
-  const ok = await camStart(needFace, needPose);
+  const ok = await camStart(needFace, needPose, run);
+  if (run !== RUN) return;
+  Cam.starting = false;
   if (!ok){ document.body.classList.remove("focus"); render(); return; }
   if (kind === "eyes" || kind === "hands") recStart();
   if (kind === "eyes") sess = eyesSession(opt.dur);
@@ -539,7 +549,7 @@ function eyesSession(dur){
     }
     let st = "noface";
     if (m.face){ s.jb.push(m.jaw); if (s.jb.length > 16) s.jb.shift(); s.speaking = Math.max(...s.jb) - Math.min(...s.jb) > .05; if (s.speaking) s.talk += dt; }
-    if (m.face){ st = m.blink > .55 ? (s.state || "on") : gazeState(m, s.base); s.tens += (m.brow + m.squint + m.mouth) / 3; s.tn++; }
+    if (m.face){ s.bl = m.blink > .55 ? (s.bl || 0) + dt : 0; st = m.blink > .55 && s.bl < .3 ? (s.state || "on") : gazeState(m, s.base); s.tens += (m.brow + m.squint + m.mouth) / 3; s.tn++; }
     if (st !== s.state){ if (st !== s.pend){ s.pend = st; s.pendT = 0; } s.pendT += dt; if (s.pendT > .3 || !s.state){
         if (s.state === "on" && s.cur > .5) s.holds.push(s.cur);
         if (s.state === "down" && st === "on") s.recov.push(s.dcur);
@@ -563,11 +573,12 @@ function eyesSession(dur){
 }
 /* Calibration plus a measured accuracy test: two phases teach the app this person's lens and keyboard gaze, four more check the classifier against known targets. */
 function eyecalSession(){
-  const PH = [["on","Look at the lens",3.5],["down","Look down at your keyboard",3.5],["on","Back to the lens",3],["down","Down at the keyboard",3],["side","Look at the left edge of your screen",3],["on","Lens again",3]];
+  const ph = matchMedia("(max-width:820px)").matches;
+  const PH = [["on","Look at the lens",3.5],["down",ph ? "Look down at the table in front of you" : "Look down at your keyboard",3.5],["on","Back to the lens",3],["down",ph ? "Down at the table again" : "Down at the keyboard",3],["side",ph ? "Look well to the left of the phone" : "Look at the left edge of your screen",3],["on","Lens again",3]];
   const s = {kind:"eyecal", t:0, i:0, a:PH.map(() => []), hit:[0,0,0,0,0,0], n:[0,0,0,0,0,0], base:null, cal:null};
   s.step = (m, dt) => {
     s.t += dt; const [want, label, d] = PH[s.i];
-    if (m.face && m.blink < .5 && s.t > 1){
+    if (m.face && (want === "down" || m.blink < .5) && s.t > 1){
       if (s.i < 2) s.a[s.i].push(m);
       else { s.n[s.i]++; if (gazeState(m, s.base, s.cal) === want) s.hit[s.i]++; }
     }
@@ -690,7 +701,7 @@ function handsSession(dur){
 function startRoutine(id, title, steps, mod, data){
   tone(660, .08); result = null;
   runner = {id, title, steps, i:0, left:steps[0].s, mod, data, paused:false, all:steps.reduce((a,x) => a + x.s, 0), skipped:0}; document.body.classList.add("focus"); render();
-  runner.h = setInterval(() => { const r = runner; if (!r || r.paused) return; r.left -= .25; if (r.left <= 0){ r.i++; beep(); if (r.i >= r.steps.length){ clearInterval(r.h); runner = null; document.body.classList.remove("focus"); const done = Math.round(100 * (1 - r.skipped / r.steps.length)); result = {kind:"routine", title, score:done, reward:award(r.mod, done, r.data, null, r.all)}; render(); celebrate(result.reward, 0); return; } r.left = r.steps[r.i].s; render(); return; } paintRunner(); }, 250);
+  runner.h = setInterval(() => { const r = runner; if (!r || r.paused) return; r.left -= .25; if (r.left <= 0){ r.i++; beep(); if (r.i >= r.steps.length){ clearInterval(r.h); runner = null; document.body.classList.remove("focus"); const done = clamp(Math.round(100 * (1 - r.skipped / r.steps.length)), 0, 100); if (done < 50){ result = null; render(); toast("More than half the steps were skipped, so this run does not count"); return; } result = {kind:"routine", title, score:done, reward:award(r.mod, done, r.data, null, r.all)}; render(); celebrate(result.reward, 0); return; } r.left = r.steps[r.i].s; render(); return; } paintRunner(); }, 250);
 }
 function paintRunner(){
   const r = runner; if (!r) return;
@@ -719,7 +730,7 @@ function startBreath(kind, secs){
 let view = "today", mem = null;
 const VIEWS = ["today","eyes","posture","hands","loose","memory","progress"];
 function route(){ const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : "today"; stopAll(); result = null; mem = null; render(); scrollTo({top:0}); }
-function stopAll(){ document.body.classList.remove("focus"); sess = null; recStop(true); camStop(); if (runner){ clearInterval(runner.h); runner = null; } }
+function stopAll(){ RUN++; Cam.starting = false; document.body.classList.remove("focus"); sess = null; recStop(true); camStop(); if (runner){ clearInterval(runner.h); runner = null; } }
 addEventListener("hashchange", route);
 const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F26B1D" d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2 .8-3.3 1.8-4.4.3 1.6 1 2.4 1.9 2.4C11 8 10.500 5 12 2z"/></svg>`;
 function render(){
@@ -914,7 +925,7 @@ function memoryHTML(){
   if (!mem) stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="word">${n} words</div><p class="note" style="margin-top:8px">Longest perfect list: ${S.mem.best || 0} &middot; ${S.mem.runs || 0} runs</p></div></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mstart">Start</button><div class="seg"><button data-act="mlen" data-d="-2">Shorter</button><button data-act="mlen" data-d="2">Longer</button></div></div>`;
   else if (mem.phase === "study") stage = `<div class="pacer"><div style="text-align:center"><div class="tag">Stop ${mem.i + 1} of ${mem.words.length}</div><div class="word">${esc(mem.words[mem.i])}</div></div><i class="prog" style="width:${100 * mem.i / mem.words.length}%"></i></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mnext">${mem.i + 1 < mem.words.length ? "Placed, next" : "Done, test me"}</button></div>`;
   else if (mem.phase === "gap") stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="tag">Count backwards aloud in sevens</div><div class="word">${mem.from}</div></div><span class="cl" id="mClock">0:30</span></div>`;
-  else if (mem.phase === "recall") stage = `<div class="card stack"><label class="tag" for="mAns">Walk the route. One word per line, in order.</label><textarea id="mAns" rows="${Math.min(16, mem.words.length + 1)}" autocomplete="off" spellcheck="false"></textarea><div><button class="btn go" data-act="mcheck">Check</button></div></div>`;
+  else if (mem.phase === "recall") stage = `<div class="card stack"><label class="tag" for="mAns">Walk the route. One word per line, in order.</label><textarea id="mAns" autocorrect="off" autocapitalize="off" spellcheck="false" rows="${Math.min(16, mem.words.length + 1)}" autocomplete="off" spellcheck="false"></textarea><div><button class="btn go" data-act="mcheck">Check</button></div></div>`;
   else stage = `<div class="card stack">${rewardHTML(mem, "memory", "% in order")}${numsHTML([[mem.right + " / " + mem.words.length,"in the right place"],[mem.any,"recalled anywhere"],[(mem.secs / mem.words.length).toFixed(1) + "s","study time per word"],[S.mem.n,"words next time"]])}
       <table><tbody>${mem.words.map((w,i) => `<tr><td>${i+1}</td><td>${esc(w)}</td><td>${mem.ans[i] === w ? "&#10003;" : `<span class="warn">${esc(mem.ans[i] || "blank")}</span>`}</td></tr>`).join("")}</tbody></table>
       <p class="fix">${mem.right === mem.words.length ? "Clean run. The next list is two longer." : mem.right / mem.words.length < .6 ? "The misses are usually weak images, not weak memory. Make each one bigger, stranger and in motion, interacting with the place." : "Close. Revisit the stops you missed and exaggerate the image."}</p>
@@ -940,7 +951,7 @@ function memStart(){
 }
 function memGap(){
   mem.secs = (Date.now() - mem.t0) / 1000; mem.phase = "gap"; mem.from = 300 + Math.floor(Math.random() * 600); mem.left = 30; render();
-  mem.h = setInterval(() => { if (!mem || mem.phase !== "gap"){ clearInterval(mem && mem.h); return; } mem.left -= 1; const c = $("#mClock"); if (c) c.textContent = mmss(mem.left); if (mem.left <= 0){ clearInterval(mem.h); beep(); mem.phase = "recall"; render(); const a = $("#mAns"); a && a.focus(); } }, 1000);
+  const me = mem, h = mem.h = setInterval(() => { if (mem !== me || me.phase !== "gap"){ clearInterval(h); return; } mem.left -= 1; const c = $("#mClock"); if (c) c.textContent = mmss(mem.left); if (mem.left <= 0){ clearInterval(mem.h); beep(); mem.phase = "recall"; render(); const a = $("#mAns"); a && a.focus(); } }, 1000);
 }
 function memCheck(){
   const norm = s => s.trim().toLowerCase(); mem.ans = ($("#mAns").value || "").split("\n").map(norm);
@@ -963,6 +974,7 @@ function progressHTML(){
     ${eh.length > 1 ? `<div class="card stack" style="--mc:var(--eyes)"><div class="tag">Eyes: looks down per minute (lower is better)</div>${chart(eh.map(x => x.dpm), {max:Math.max(10, ...eh.map(x => x.dpm))})}<span class="note">This is the habit itself. The lens percentage follows it.</span></div>` : ""}
     <div class="card stack"><div class="tag">Measurement quality</div><p class="note">${S.cal && S.cal.acc != null ? "Gaze: " + S.cal.acc + "% agreement in the accuracy test on " + S.cal.at + "." : "Gaze: not calibrated. Run the test on the Eyes page."}<br>${S.post ? "Posture: calibrated on " + S.post.at + (S.post.sNeck ? ", tall and slumped." : ", tall only.") : "Posture: not calibrated."}${hist("side").length ? " Side-on: " + hist("side").length + " measures." : ""}<br>Hands and face check need no calibration. All camera numbers are estimates from a webcam: trust the trend over weeks more than any single run.</p></div>
   </div>
+  <div style="margin-top:16px">${syncCard()}</div>
   <div class="card stack" style="margin-top:16px"><div class="tag">Badges &middot; ${got.length} of ${BADGES.length}</div><div class="badges">${BADGES.map(b => `<div class="badge ${got.includes(b[0]) ? "got" : ""}"><b>${esc(b[1])}</b>${esc(b[2])}</div>`).join("")}</div></div>`;
 }
 
@@ -982,16 +994,16 @@ document.addEventListener("click", e => {
   else if (a === "sound"){ S.sound = !S.sound; save(); if (!sess && !runner) render(); else { el.textContent = S.sound ? "Sound on" : "Sound off"; } if (S.sound) tone(660, .1); }
   else if (a === "sens"){ S.sens = +el.dataset.i; save(); if (!sess && !runner) render(); }
   else if (a === "seek"){ const v = $("#replay"); if (v && replay && isFinite(v.duration)){ const b = el.getBoundingClientRect(); v.currentTime = replay.off + (e.clientX - b.left) / b.width * Math.max(0, v.duration - replay.off); v.play().catch(()=>{}); } }
-  else if (a === "rep"){ S.ladder.push({d:today(), r:S.rung, a0:+$("#a0").value, a1:+$("#a1").value}); const d = day(); d.eyes = Object.assign(d.eyes || {}, {reps:((d.eyes || {}).reps || 0) + 1}); S.xp += 5; S.bestStreak = Math.max(S.bestStreak || 0, streak()); save(); tone(784, .15); toast("Rep logged, +5 XP"); if (!sess) render(); }
+  else if (a === "rep"){ S.ladder.push({d:today(), r:S.rung, a0:+$("#a0").value, a1:+$("#a1").value}); const d = day(); d.eyes = Object.assign(d.eyes || {}, {reps:((d.eyes || {}).reps || 0) + 1}); S.xp += 5; litToday(); save(); tone(784, .15); toast("Rep logged, +5 XP"); if (!sess) render(); }
   else if (a === "climb"){ S.rung = Math.min(10, S.rung + 1); S.xp += 25; save(); fanfare(true); confetti(80); toast("Rung " + S.rung + ", +25 XP"); render(); }
   else if (a === "setrung"){ S.rung = +el.dataset.i; save(); render(); }
   else if (a === "proutine") startRoutine("post", "Posture routine", POSTURE_ROUTINE(week()), "posture", {routine:1});
   else if (a === "preset") startRoutine("reset", "Reset", RESET, "posture", {resets:(((S.days[today()]||{}).posture||{}).resets || 0) + 1});
   else if (a === "pmr") startRoutine("pmr", "Tense and release", pmrSteps(el.dataset.k === "full" ? PMR_FULL : PMR_SHORT), "loose", {pmr:1});
   else if (a === "breath") startBreath(el.dataset.k, +el.dataset.s);
-  else if (a === "rskip"){ if (runner){ runner.skipped++; runner.left = 0; } }
+  else if (a === "rskip"){ if (runner && runner.left > 0){ runner.skipped++; runner.left = 0; } }
   else if (a === "rstop"){ stopAll(); render(); }
-  else if (a === "tcheck"){ const v = ["tj","ts","th"].map(id => +$("#" + id).value); const d = day(); d.loose = d.loose || {}; (d.loose.checks = d.loose.checks || []).push(v); (S.hist.tense = S.hist.tense || []).push({d:today(), s:Math.round(100 - 10 * mean(v))}); S.xp += 3; save(); tone(784, .15); toast("Logged, +3 XP. Now one long exhale."); if (!sess && !runner) render(); }
+  else if (a === "tcheck"){ const v = ["tj","ts","th"].map(id => +$("#" + id).value); const d = day(); d.loose = d.loose || {}; (d.loose.checks = d.loose.checks || []).push(v); (S.hist.tense = S.hist.tense || []).push({d:today(), s:Math.round(100 - 10 * mean(v))}); S.xp += 3; const fz = litToday(); save(); tone(784, .15); toast(fz ? "Logged, +3 XP. Streak freeze earned." : "Logged, +3 XP. Now one long exhale."); if (!sess && !runner) render(); }
   else if (a === "gnext"){ handsHTML.i = (handsHTML.i || 0) + 1; if (!sess) render(); }
   else if (a === "mstart") memStart();
   else if (a === "mnext"){ tone(700, .05); if (mem.i + 1 < mem.words.length){ mem.i++; render(); } else memGap(); }
@@ -1003,6 +1015,80 @@ document.addEventListener("input", e => { if (e.target.type === "range"){ const 
 document.addEventListener("loadedmetadata", e => { const v = e.target; if (v.id === "replay" && !isFinite(v.duration)){ v.currentTime = 1e9; v.addEventListener("timeupdate", function f(){ v.removeEventListener("timeupdate", f); v.currentTime = 0; }); } }, true);
 document.addEventListener("error", e => { if (e.target.id === "replay"){ const b = $("#replayBox"); if (b) b.hidden = true; } }, true);
 addEventListener("pagehide", stopAll);
+/* ============ cloud sync (installed app only) ============ */
+/* Progress is copied to a private node in the Firebase project the CRM already uses: personal/<uid>/reps, readable and writable only by the signed-in Google account. Calibration, strictness and sound stay on the device, because they depend on its camera. */
+const FB = {apiKey:"AIzaSyAEWlsy09Xhw0XMcTauGw9Hw_2lSn_GlYI", authDomain:"kinetix-crm.firebaseapp.com", databaseURL:"https://kinetix-crm-default-rtdb.firebaseio.com", projectId:"kinetix-crm", appId:"1:237587368689:web:057f7df683ca5bfa463750"};
+const Sync = {on:localStorage.getItem("reps.sync") === "1", ready:false, user:null, ref:null, state:"off", at:0, h:0, busy:false};
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+const paintSync = () => { if (view === "progress" && !sess && !runner) render(); };
+function mergeState(local, remote){
+  const N = (local.t || 0) >= (remote.t || 0) ? local : remote, O = N === local ? remote : local, out = JSON.parse(JSON.stringify(N));
+  out.days = out.days || {};
+  for (const [k, od] of Object.entries(O.days || {})){ const nd = out.days[k]; if (!nd){ out.days[k] = od; continue; }
+    for (const [m, v] of Object.entries(od)){ if (m === "sec"){ nd.sec = Math.max(nd.sec || 0, v || 0); continue; } if (!nd[m] || ((v && v.at) || 0) > ((nd[m] && nd[m].at) || 0)) nd[m] = v; } }
+  out.hist = out.hist || {};
+  for (const [k, h] of Object.entries(O.hist || {})){ const cur = out.hist[k] || [], seen = new Set(cur.map(x => JSON.stringify(x))), add = (h || []).filter(x => !seen.has(JSON.stringify(x)));
+    out.hist[k] = add.length ? cur.concat(add).map((x, i) => [x, i]).sort((p, q) => (p[0].d < q[0].d ? -1 : p[0].d > q[0].d ? 1 : p[1] - q[1])).map(p => p[0]) : cur; }
+  const lseen = new Set((out.ladder || []).map(x => JSON.stringify(x))); out.ladder = (out.ladder || []).concat((O.ladder || []).filter(x => !lseen.has(JSON.stringify(x)))).sort((p, q) => p.d < q.d ? -1 : p.d > q.d ? 1 : 0);
+  out.xp = Math.max(out.xp || 0, O.xp || 0); out.rung = Math.max(out.rung || 1, O.rung || 1); out.bestStreak = Math.max(out.bestStreak || 0, O.bestStreak || 0);
+  if (((O.mem || {}).runs || 0) > ((out.mem || {}).runs || 0)) out.mem = O.mem;
+  out.frozen = Object.assign({}, O.frozen, out.frozen);
+  ["cal","post","sens","sound"].forEach(k => { out[k] = local[k]; });
+  out.t = Math.max(local.t || 0, remote.t || 0);
+  return out;
+}
+async function syncLoad(){
+  if (Sync.ready) return true;
+  try {
+    Sync.state = "connecting"; paintSync();
+    if (!window.firebase) for (const m of ["app","auth","database"]) await loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-" + m + "-compat.js");
+    if (!firebase.apps.length) firebase.initializeApp(FB);
+    const auth = firebase.auth(); auth.getRedirectResult().catch(() => {});
+    auth.onAuthStateChanged(u => { Sync.user = u; if (u){ Sync.ref = firebase.database().ref("personal/" + u.uid + "/reps"); Sync.on = true; localStorage.setItem("reps.sync", "1"); syncNow(); } else { Sync.ref = null; Sync.state = "signedout"; paintSync(); } });
+    Sync.ready = true; return true;
+  } catch(e){ Sync.state = "offline"; paintSync(); return false; }
+}
+function syncSignIn(){
+  const auth = firebase.auth(), p = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(p).catch(e => { if (String(e && e.code).includes("popup-blocked") || String(e && e.code).includes("operation-not-supported")) auth.signInWithRedirect(p); else { Sync.state = "signedout"; toast("Sign-in did not complete"); paintSync(); } });
+}
+async function syncNow(){
+  if (!Sync.ref || Sync.busy) return; Sync.busy = true;
+  try {
+    Sync.state = "syncing"; paintSync();
+    const late = new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 12000));
+    const snap = await Promise.race([Sync.ref.once("value"), late]), remote = snap.val();
+    if (remote && remote.json){ const R = JSON.parse(remote.json); S = mergeState(S, R); migrate(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+    await Promise.race([Sync.ref.set({json:JSON.stringify(S), t:S.t || 0}), late]);
+    Sync.state = "ok"; Sync.at = Date.now();
+    if (!sess && !runner && !mem) render();
+  } catch(e){ Sync.state = /permission/i.test(String((e && (e.code || e.message)) || "")) ? "denied" : "offline"; paintSync(); }
+  Sync.busy = false;
+}
+const syncSoon = () => { if (Sync.ref){ clearTimeout(Sync.h); Sync.h = setTimeout(syncNow, 3000); } };
+function syncCard(){
+  const st = Sync.state, u = Sync.user, when = Sync.at ? new Date(Sync.at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "";
+  const line = {off:"Off. Your progress is stored on this device only.", connecting:"Connecting...", signedout:"Sign in with your Google account to keep progress in step across phone and computer.", syncing:"Syncing...", ok:"In sync" + (when ? ", last at " + when : "") + ".", offline:"No connection right now. Progress is saved on this device and goes up the next time the app is open and online.", denied:"The cloud refused the write. The database rule for personal data has not been activated yet."}[st];
+  return `<div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Sync across devices</div><span class="pill ${st === "ok" ? "up" : st === "denied" ? "dn" : ""}">${st === "ok" ? "On" : st === "off" || st === "signedout" ? "Off" : st === "denied" ? "Blocked" : "..."}</span></div>
+    <p class="note">${line}${u ? " Signed in as " + esc(u.email || "") + "." : ""} Streak, XP, scores and history sync. Calibration stays per device.</p>
+    <div class="row">${st === "off" ? `<button class="btn sm" data-act="syncon">Turn on sync</button>` : ""}${Sync.ready && !u && st !== "connecting" ? `<button class="btn sm" data-act="syncin">Sign in with Google</button>` : ""}${u ? `<button class="btn sm" data-act="syncnow">Sync now</button><button class="btn alt sm" data-act="syncout">Sign out</button>` : ""}</div></div>`;
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el) return; const a = el.dataset.act;
+  if (a === "syncon") syncLoad();
+  else if (a === "syncin") syncSignIn();
+  else if (a === "syncnow") syncNow();
+  else if (a === "syncout"){ localStorage.removeItem("reps.sync"); Sync.on = false; firebase.auth().signOut(); }
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Sync.ref) syncNow(); });
+addEventListener("online", () => { if (Sync.ref) syncNow(); else if (Sync.on) syncLoad(); });
+if (Sync.on) syncLoad();
+
+let wakeL = null;
+setInterval(() => { const want = !!(sess || runner || Cam.starting || (mem && mem.phase === "gap")) && !document.hidden;
+  if (want && !wakeL && navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { wakeL = l; l.addEventListener("release", () => { if (wakeL === l) wakeL = null; }); }).catch(() => {});
+  else if (!want && wakeL){ wakeL.release().catch(() => {}); wakeL = null; } }, 1500);
+document.addEventListener("visibilitychange", () => { if (document.hidden){ if (sess || runner){ stopAll(); render(); toast("Stopped, because the app went to the background"); } } else if (!sess && !runner && !Cam.starting && !mem){ settle(); render(); } });
 { const n = settle(); route(); if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); if (n) toast(n + " streak freeze" + (n > 1 ? "s" : "") + " used. Your streak is safe."); }
 initCloud();
 </script>
