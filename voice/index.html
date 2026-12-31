@@ -426,7 +426,7 @@ const Mic = {
       this.buf = new Float32Array(this.an.fftSize); this.fr = new Float32Array(this.an.frequencyBinCount);
       this.an2 = this.ctx.createAnalyser(); this.an2.fftSize = 4096; src.connect(this.an2);
       this.raw = new Float32Array(this.an2.fftSize); this.dec = new Float32Array(this.an2.fftSize / 2);
-      this.noise = -60; this.nb = []; this.ok = true;
+      this.noise = -60; this.nb = []; this.sm = null; this.t0 = performance.now(); this.ok = true;
     } catch (e) { this.ok = false; }
     return this.ok;
   },
@@ -465,14 +465,17 @@ const Mic = {
     const db = Math.max(-100, 10 * Math.log10(sum / this.buf.length + 1e-12));
     // Background level: the quietest moment of the last six seconds. Speech has gaps that fall back to it.
     // Readings of pure digital silence (before the microphone delivers sound) are ignored.
-    if (db > -95) {
-      const now = performance.now();
-      if (!this.nb.length || now - this.nb[this.nb.length - 1].t > 500) { this.nb.push({ t: now, v: db }); if (this.nb.length > 12) this.nb.shift(); }
-      else { const b = this.nb[this.nb.length - 1]; if (db < b.v) b.v = db; }
+    const now = performance.now();
+    if (db > -95 && now - this.t0 > 300) {   // the first moments after the microphone opens are not reliable
+      // Smoothed over about a tenth of a second first, so one stray quiet reading does not drag the level down.
+      const sm = this.sm = this.sm == null ? db : 0.85 * this.sm + 0.15 * db;
+      if (!this.nb.length || now - this.nb[this.nb.length - 1].t > 500) { this.nb.push({ t: now, v: sm }); if (this.nb.length > 12) this.nb.shift(); }
+      else { const b = this.nb[this.nb.length - 1]; if (sm < b.v) b.v = sm; }
       let lo = 0; for (const b of this.nb) if (b.v < lo) lo = b.v;
-      // It drops at once, rises slowly with the room, and holds during one long unbroken sound such as a held note.
-      // It is never taken to be louder than -42 dB, so opening the microphone in mid-sound cannot set it to voice level.
-      this.noise = Math.min(-42, Math.max(-85, this.nb.length < 2 || lo < this.noise ? lo : lo - this.noise < 15 ? Math.min(lo, this.noise + 0.05) : this.noise));
+      // It drops at once and rises slowly, but never above -50 dB: a room is quieter than that, a held note is not,
+      // so one long unbroken sound cannot pass for background.
+      const aim = Math.min(lo, -50);
+      this.noise = Math.max(-85, this.nb.length < 2 || aim < this.noise ? aim : Math.min(aim, this.noise + 0.05));
     }
     const loud = db > Math.max(this.noise + 10, -55);
     // Pitch is read from a longer stretch at half the sample rate, so that low voices have enough cycles in view.
@@ -761,7 +764,7 @@ function crisp() {
     ui.body.innerHTML = `<h3 id="ph"></h3><p class="cue" id="cue"></p><div class="passage pace" id="pp"></div>
       <p class="small muted">${ui.mic ? 'Read aloud and stay with the highlight. The app listens for how hard your consonants hit, how clearly syllables separate, and whether you keep the pace.' : 'Stay with the highlight. The microphone is off, so this is not scored.'}</p>`;
     ui.foot.innerHTML = '<button class="btn wide" id="skip">Skip this pass</button>';
-    let p = -1, t = 0, idx = -1, spans = [], m8 = null, ear = null, text = '';
+    let p = -1, t = 0, idx = -1, spans = [], m8 = null, ear = null, text = '', mr = null; const chunks = [];
     const res = [];
     const fresh = () => ({ lo: [], hi: [], syl: syllables(), talk: 0, last: 0, end: 0 });
     // What one pass measured.
@@ -770,8 +773,13 @@ function crisp() {
       const q = (a, f) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * f)];
       res[p] = { cons: Math.round((q(m8.hi, 0.95) - q(m8.lo, 0.75)) * 10) / 10, depth: Math.round(m8.syl.depth * 10) / 10, lag: Math.round((m8.last - m8.end) * 10) / 10, rate: Math.round(m8.syl.n / m8.talk * 60) };
     };
-    const finish = () => {
+    const finish = async () => {
       if (ear) { text = ear.stop(); ear = null; }
+      if (mr) {
+        const m = mr; mr = null;
+        await new Promise(r => { m.onstop = r; try { m.stop(); } catch (err) { r(); } });
+        if (res[1] && words(text).length < PASS[1].toks.length * 0.3) text = (await written(new Blob(chunks, { type: m.mimeType || 'audio/mp4' }), lang, ui)) || text;
+      }
       const got = res.filter(Boolean);
       if (!ui.mic) return ui.end({ lang, passes: 2, ...NOMIC });
       if (!got.length) { toast('Did not hear you reading, not counted'); return ui.end(null); }
@@ -792,17 +800,21 @@ function crisp() {
       const pp = $('#pp'); pp.className = 'passage pace' + (PASS[p].hit ? ' hit' : '');
       pp.innerHTML = PASS[p].toks.map(w => `<span>${PASS[p].hit ? mark(w) : esc(w)}</span>`).join(' ');
       spans = [...pp.children]; ui.body.scrollTop = 0;
-      if (p === 1 && ui.mic) ear = listen(lang);
+      if (p === 1 && ui.mic) {
+        ear = listen(lang);
+        if (DB.stt && window.MediaRecorder) try { mr = new MediaRecorder(Mic.stream); mr.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); }; mr.start(); } catch (err) { mr = null; }
+      }
     };
-    $('#skip').onclick = () => { m8 = null; next(); };
+    $('#skip').onclick = () => { if (p >= PASS.length) return; m8 = null; next(); };
     next();
+    if (ui.mic) sttWarm();   // load the speech model during the first pass, so it is ready after the second
     return {
       tick(dt, m) {
         if (p >= PASS.length) return;
         t += dt;
         if (ui.mic && m8 && t > 0) {
           m8.syl.feed(m.db, Mic.noise);
-          if (m.db > Mic.noise + 8) { const b = Mic.split(); m8.lo.push(b.lo); m8.hi.push(b.hi); m8.talk += dt; m8.last = t; }
+          if (m.db > Mic.noise + 10) { const b = Mic.split(); m8.lo.push(b.lo); m8.hi.push(b.hi); m8.talk += dt; m8.last = t; }
         }
         const i = Math.floor(t * PASS[p].wpm / 60);
         if (i >= spans.length) {
@@ -881,7 +893,7 @@ async function project(seconds = 90) {
         t += dt; $('#c').textContent = clock(seconds - t);
         if (ui.mic) {
           const rel = m.db - DB.base; setMeter(rel);
-          if (m.db > Mic.noise + 8 && rel > -8) {
+          if (m.db > Mic.noise + 10 && rel > -8) {
             talk += dt; rels.push(rel);
             if (rel >= 4 && rel <= 14) zs += dt;
             $('#hint').textContent = rel > 14 ? 'Ease off, that is louder than you need.' : rel < 4 ? 'More breath behind it.' : 'Good. Hold that level.';
@@ -974,7 +986,7 @@ function recorder(kind, lang) {
     feed(dt, m) {
       sec += dt;
       if (um(dt, m)) { hes++; hesAt.push(Math.max(0, Math.round((sec - 0.4) * 10) / 10)); }
-      const loud = m.db > Mic.noise + 8;
+      const loud = m.db > Mic.noise + 10;
       if (loud) { talk += dt; dbs.push(m.db); if (quiet > 0.6) pauses++; quiet = 0; if (m.voiced) { hzs.push(m.hz); cls.push(m.clar); } }
       else quiet += dt;
       syl.feed(m.db, Mic.noise);
@@ -1010,16 +1022,78 @@ function review(c) {
   const at = c.hesAt || [];
   return `<audio controls preload="metadata" data-clip="${c.id}" style="width:100%"></audio>
     ${at.length ? `<div class="jumps" data-jumps="${c.id}">${at.map(t => `<button class="btn" data-at="${t}">${clock(t)}</button>`).join('')}</div><p class="small muted">Tap a time to hear what was counted as a hesitation sound.</p>` : ''}
-    ${c.text ? `<p class="tscript">${markFillers(c.text, c.lang)}</p>` : ''}`;
+    ${c.text ? `<p class="tscript">${markFillers(c.text, c.lang)}</p>` : DB.stt && c.blob ? `<button class="btn" data-stt="${c.id}" style="min-height:36px;padding:6px 10px">Write down what I said</button>` : ''}`;
 }
 function bindReview(root, clips) {
   for (const a of root.querySelectorAll('audio[data-clip]')) { const c = clips.find(x => x.id === +a.dataset.clip); if (c && c.blob) a.src = URL.createObjectURL(c.blob); }
+  for (const b of root.querySelectorAll('[data-stt]')) b.onclick = async () => {
+    const c = clips.find(x => x.id === +b.dataset.stt); if (!c) return;
+    b.disabled = true; b.textContent = 'Writing it down';
+    try { c.text = await Stt.text(c.blob, c.lang); await idb.put(c); b.outerHTML = `<p class="tscript">${markFillers(c.text || '(nothing heard)', c.lang)}</p>`; }
+    catch (err) { b.disabled = false; b.textContent = 'Failed, try again'; }
+  };
   for (const j of root.querySelectorAll('[data-jumps]')) j.onclick = e => {
     const b = e.target.closest('[data-at]'), a = root.querySelector(`audio[data-clip="${j.dataset.jumps}"]`); if (!b || !a) return;
     try { a.currentTime = Math.max(0, +b.dataset.at - 1); } catch (err) {}
     a.play().catch(() => {});
   };
 }
+/* ---------- Transcription on the phone ---------- */
+// A speech model that is downloaded once (about 80 MB) and then runs on this phone, in the background.
+const Stt = {
+  w: null, n: 0, jobs: {}, onProg: null,
+  call(msg) {
+    if (!this.w) {
+      this.w = new Worker('stt.js', { type: 'module' });
+      this.w.onmessage = e => {
+        const d = e.data;
+        if (d.type === 'progress') { if (this.onProg) this.onProg(d.pct); return; }
+        const j = this.jobs[d.id]; if (!j) return;
+        delete this.jobs[d.id]; d.ok ? j.res(d) : j.rej(new Error(d.error));
+      };
+      this.w.onerror = e => { e.preventDefault(); for (const k in this.jobs) this.jobs[k].rej(new Error('could not start')); this.jobs = {}; this.w = null; };
+    }
+    return new Promise((res, rej) => { const id = ++this.n; this.jobs[id] = { res, rej }; this.w.postMessage({ id, ...msg }); });
+  },
+  load(onProg) { this.onProg = onProg || null; return this.call({ cmd: 'load' }); },
+  async text(blob, lang) { return (await this.call({ cmd: 'text', audio: await pcm16k(blob), lang })).text; },
+};
+// A recording as plain sound samples at 16,000 a second, which is what the speech model reads.
+async function pcm16k(blob) {
+  const ctx = Mic.ctx || (Mic.ctx = new (window.AudioContext || window.webkitAudioContext)());
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 16000), 16000), src = off.createBufferSource();
+  src.buffer = buf; src.connect(off.destination); src.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+// One-time download, with a progress bar. Resolves true when transcription is ready.
+function sttSetup() {
+  return run('Transcription', ui => {
+    ui.body.className = 'body mid';
+    ui.body.innerHTML = `<h1>Write down what you say</h1><p>The app can transcribe your recordings on this phone, so it can count filler words, measure words per minute and check which words came out clearly.</p>
+      <p class="muted">One download of about 80 MB, best on Wi-Fi. After that it works offline, and your recordings never leave the phone.</p>
+      <div class="pbar" style="width:100%"><i id="dl" style="width:0"></i></div><p class="small muted" id="dlt"></p>`;
+    ui.foot.innerHTML = '<button class="btn primary wide" id="go">Download</button><button class="btn wide" id="no">Not now</button>';
+    $('#no').onclick = () => ui.end(false);
+    $('#go').onclick = async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Downloading'; $('#dlt').textContent = 'Starting';
+      try {
+        await Stt.load(pct => { const i = $('#dl'); if (i) { i.style.width = pct + '%'; $('#dlt').textContent = pct + '%'; } });
+        DB.stt = 1; save(); toast('Transcription is ready'); ui.end(true);
+      } catch (err) { if (b.isConnected) { b.disabled = false; b.textContent = 'Try again'; $('#dlt').textContent = 'Download failed: ' + err.message + '. Check the connection.'; } }
+    };
+    return {};
+  }, false);
+}
+// Transcribes a recording while a waiting screen shows. Returns '' when transcription is off or fails.
+async function written(blob, lang, ui) {
+  if (!DB.stt || !blob) return '';
+  ui.body.className = 'body mid'; ui.foot.innerHTML = '';
+  ui.body.innerHTML = '<h2>Writing down what you said</h2><p class="muted">This takes a few seconds and happens on your phone.</p>';
+  try { return await Promise.race([Stt.text(blob, lang), new Promise(r => setTimeout(() => r(''), 150000))]); }
+  catch (err) { toast('Transcription failed: ' + err.message); return ''; }
+}
+const sttWarm = () => { if (DB.stt) Stt.load().catch(() => {}); };
 // Counts the filler words in a text.
 function fillers(text, lang) {
   const ws = words(text), hay = ' ' + ws.join(' ') + ' ';
@@ -1075,9 +1149,10 @@ function noFiller() {
     let rec = null, t = -1, shown = 0, ear = null;
     const fin = async () => {
       const r = rec, tt = t; rec = null; t = -1;
-      const text = ear ? ear.stop() : '';
+      let text = ear ? ear.stop() : '';
       const clip = await r.stop(true);
       if (!clip || tt < SEC * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
+      if (words(text).length < 20) text = (await written(clip.blob, lang, ui)) || text;
       if (text) { clip.text = text; try { await idb.put(clip); } catch (err) {} }
       const f = fillers(text, lang), tx = f.words >= 20 ? { ...f, wpm: Math.round(f.words / tt * 60) } : null;
       if (tx) { DB.fill.push({ d: today(), lang, n: tx.n, per: tx.per, wpm: tx.wpm, top: tx.found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save(); }
@@ -1095,6 +1170,7 @@ function noFiller() {
     $('#go').onclick = e => {
       rec = recorder('free', lang);
       if (!rec) { toast('This needs the microphone'); return; }
+      sttWarm();
       t = 0; e.currentTarget.textContent = 'Finish'; e.currentTarget.className = 'btn wide'; e.currentTarget.onclick = fin;
       ear = listen(lang, tx => { const el = $('#lt'); if (el) el.textContent = tx.split(' ').slice(-14).join(' '); });
     };
@@ -1115,11 +1191,11 @@ function weeklyClip() {
     ui.body.innerHTML = `<div class="clock num" id="c">${clock(SEC)}</div><p class="cue">Talk for one minute: your week, or your introduction. Same distance from the phone each time.</p>${micNote(ui.mic)}`;
     ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start recording</button>';
     let rec = null, t = -1, ear = null;
-    const fin = async () => { const r = rec; rec = null; t = -1; const text = ear ? ear.stop() : ''; const clip = await r.stop(true); if (clip && text) { clip.text = text; try { await idb.put(clip); } catch (err) {} } ui.end(clip || (toast('Too short, not saved'), null)); };
+    const fin = async () => { const r = rec; rec = null; t = -1; let text = ear ? ear.stop() : ''; const clip = await r.stop(true); if (clip && words(text).length < 20) text = (await written(clip.blob, clip.lang, ui)) || text; if (clip && text) { clip.text = text; try { await idb.put(clip); } catch (err) {} } ui.end(clip || (toast('Too short, not saved'), null)); };
     $('#go').onclick = e => {
       rec = recorder('weekly', langFor());
       if (!rec) { toast('Recording needs the microphone'); return; }
-      t = 0; e.currentTarget.textContent = 'Stop and save'; e.currentTarget.onclick = fin; ear = listen(langFor());
+      t = 0; e.currentTarget.textContent = 'Stop and save'; e.currentTarget.onclick = fin; ear = listen(langFor()); sttWarm();
     };
     return { tick(dt, m) { if (t < 0 || !rec) return; t += dt; rec.feed(dt, m); $('#c').textContent = clock(SEC - t); if (t >= SEC) { beep(); fin(); } } };
   });
@@ -1146,7 +1222,7 @@ function markPassage(text, flags) {
 const EX = { straw: () => straw(60), sustain, crisp, project: () => project(90), finish: () => finish(3) };
 function resultLines(id, r) {
   if (id === 'sustain' && r.jit != null) return `<p class="small muted num">Jitter ${r.jit}% &middot; shimmer ${r.shim}% &middot; ${r.steady} of ${r.reps.length} notes steady</p>`;
-  if (id === 'crisp' && r.score != null) return `<p class="small muted">${r.heard == null ? 'Measured by sound. ' : ''}Consonant strength compares the hiss and click of consonants with the vowels around them. Exaggerate more and it rises.</p>`;
+  if (id === 'crisp' && r.score != null) return `<p class="small muted">${r.heard == null ? 'Measured by sound. Switch on transcription under Guide to also check which words came out clearly. ' : 'Words understood: your reading was transcribed and compared with the text. '}Consonant strength compares the hiss and click of consonants with the vowels around them. Exaggerate more and it rises.</p>`;
   if (r.score == null) return '<p class="muted">Done without the microphone, so not scored.</p>';
   return '';
 }
@@ -1246,6 +1322,7 @@ function vExtras() {
       <li>One point per sentence, then pause</li><li>Say figures and names more slowly than feels natural</li></ul>
       ${last.length ? `<p class="small muted">Last ${last.length} sentences: pitch fell in ${last.filter(x => x.fall <= -1).length}, volume held in ${last.filter(x => x.hold > -5).length}.</p>` : ''}</div>`;
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
+    if (b.dataset.x === 'nofill' && DB.stt == null && !DB.sttAsked) { DB.sttAsked = 1; save(); await sttSetup(); }
     const r = await X.find(x => x[0] === b.dataset.x)[3](); Mic.off();
     if (r) { DB.xp += 5; if (b.dataset.x === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
     if (r && r.hes != null) {
@@ -1385,6 +1462,8 @@ function vGuide() {
       <p class="small muted">Often-quoted reference values for a healthy voice on a studio recording: jitter under about 1%, shimmer under about 4%, HNR above about 20 dB. A phone in a normal room reads worse than that, so follow your own trend, measured in the same quiet place, and do not compare against the reference.</p>
       <p class="small muted">Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</p>
       <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button>${(DB.sr || 0) >= 2 ? '<button class="btn" id="srOn">Try live transcript again</button>' : ''}</div></div>
+    <div class="card"><h2>Transcription</h2><p>${DB.stt ? 'Switched on. Recordings are written down on this phone, for filler words, words per minute and the word check in crisp reading.' : 'Lets the app write down what you say, on this phone: filler words by name, words per minute, and which words came out clearly in crisp reading.'}</p>
+      <div class="row"><button class="btn ${DB.stt ? '' : 'primary'}" id="sttBtn">${DB.stt ? 'Switch off' : 'Download (about 80 MB)'}</button></div></div>
     <div class="card"><h2>Filler detection</h2><p class="muted">How readily a held sound counts as "um" or "äh". If the No-filler minute misses yours, choose High. If it counts normal words, choose Low.</p>
       <div class="seg" id="sens">${['Low', 'Normal', 'High'].map((n, i) => `<button data-s="${i}" aria-pressed="${(DB.sens == null ? 1 : DB.sens) === i}">${n}</button>`).join('')}</div></div>
     <div class="card"><h2>Your data</h2><p>Scores, streak and recordings are stored on this phone only and saved after every exercise. ${Object.keys(DB.days).filter(isPart).length} practice days saved so far.</p>
@@ -1403,6 +1482,7 @@ function vGuide() {
   a.onclick = () => { DB.remind = fix(); save(); setTimeout(() => tab === 'guide' && show(), 800); };
   view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
   if ($('#srOn')) $('#srOn').onclick = () => { DB.sr = 0; save(); toast('Live transcript switched back on'); show(); };
+  $('#sttBtn').onclick = async () => { if (DB.stt) { DB.stt = 0; save(); } else await sttSetup(); show(); };
   $('#sens').onclick = e => { const b = e.target.closest('button'); if (b) { DB.sens = +b.dataset.s; save(); show(); } };
   $('#bak').onclick = () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], { type: 'application/json' }));
