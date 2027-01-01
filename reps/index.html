@@ -44,7 +44,12 @@ header{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:14px
 .brand{display:inline-flex;align-items:center;min-height:44px;font-family:var(--display);font-weight:800;font-size:30px;line-height:1;text-transform:uppercase;letter-spacing:.02em;text-decoration:none;color:inherit}
 .chips{display:flex;gap:8px;margin-left:auto;align-items:center}
 .chip{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;padding:4px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+a.chip{text-decoration:none;color:inherit;min-height:44px}a.chip.ice{color:var(--posture)}a.chip:active{opacity:.6}
 .chip svg{width:16px;height:16px}
+.streakbig{display:flex;align-items:center;gap:10px}.streakbig svg{width:44px;height:44px}.streakbig b{font-family:var(--display);font-size:52px;line-height:1;font-weight:800}
+.lvbar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.lvbar i{display:block;height:100%;background:var(--xp)}
+.xpl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px}.xpl b{text-align:right}
+[id^="p"].card{scroll-margin-top:12px}
 .chip .bar{width:54px;height:7px;border-radius:4px;background:var(--line);overflow:hidden}
 .chip .bar i{display:block;height:100%;background:var(--xp)}
 nav{display:flex;gap:2px;flex-wrap:wrap;width:100%}
@@ -210,8 +215,9 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
 .chip.ice{border-color:var(--posture);color:var(--posture)}
 @media (orientation:landscape) and (max-height:500px){.focus #stageWrap:has(.kp){flex-direction:row;gap:12px;align-items:stretch}.focus #stageWrap:has(.kp) .kp{margin:0;max-width:44%;gap:5px}.focus #stageWrap:has(.kp) .kp button{padding:4px 0;font-size:22px}.focus #stageWrap:has(.kp)>.row{display:none}.mq{padding:10px 14px 34px}.ma{font-size:40px}}
 @media (max-height:640px){.kp{gap:5px}.kp button{padding:5px 0;font-size:24px}.mq{align-content:start}}
-@media (max-width:820px){.brand{font-size:24px}.chip{font-size:14px;padding:3px 9px}header{flex-wrap:nowrap}.two{grid-template-columns:1fr}nav{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding-bottom:max(14px,env(safe-area-inset-bottom))}nav a{padding:10px 0 6px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:700;border-radius:0}nav svg{display:block}nav a[aria-current="page"]{background:transparent;color:var(--eyes,var(--ink));box-shadow:inset 0 3px 0 currentColor}.wrap{padding-bottom:140px}#toast{bottom:100px}.hero{grid-template-columns:1fr;gap:14px}.node{grid-template-columns:52px 1fr;}.node .dot{width:52px;height:52px;font-size:24px}.node .r{grid-column:2;text-align:left}}
+@media (max-width:820px){.brand{font-size:24px;white-space:nowrap}.chips{gap:6px}.chip .bar{width:40px}.xpn{display:none}.chip{font-size:14px;padding:3px 9px}header{flex-wrap:nowrap}.two{grid-template-columns:1fr}nav{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding-bottom:max(14px,env(safe-area-inset-bottom))}nav a{padding:10px 0 6px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:700;border-radius:0}nav svg{display:block}nav a[aria-current="page"]{background:transparent;color:var(--eyes,var(--ink));box-shadow:inset 0 3px 0 currentColor}.wrap{padding-bottom:140px}#toast{bottom:100px}.hero{grid-template-columns:1fr;gap:14px}.node{grid-template-columns:52px 1fr;}.node .dot{width:52px;height:52px;font-size:24px}.node .r{grid-column:2;text-align:left}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:360px){.chip .bar{display:none}}
 </style>
 </head>
 <body>
@@ -862,7 +868,10 @@ function startBreath(kind, secs){
 /* ============ shared view parts ============ */
 let view = "today", mem = null;
 const VIEWS = ["today","practice","table","eyes","posture","hands","loose","memory","math","progress","settings"];
-function route(){ const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : "today"; stopAll(); result = null; mem = null; mth = null; render(); scrollTo({top:0}); prewarm(); }
+let jump = "";
+function jumpTo(){ const el = jump && $("#" + jump); jump = ""; if (el) el.scrollIntoView({block:"start"}); }
+document.addEventListener("click", e => { const a = e.target.closest("[data-jump]"); if (!a) return; jump = a.dataset.jump; if (view === "progress") jumpTo(); });
+function route(){ const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : "today"; stopAll(); result = null; mem = null; mth = null; render(); scrollTo({top:0}); jumpTo(); prewarm(); }
 function stopAll(){ RUN++; Cam.starting = false; document.body.classList.remove("focus"); sess = null; recStop(true); camStop(); if (runner){ clearInterval(runner.h); runner = null; } }
 addEventListener("hashchange", route);
 addEventListener("resize", () => { if (view === "table") tableShow(); });
@@ -872,7 +881,7 @@ function render(){
   const tab = MOD[view] || view === "table" ? "practice" : view;
   document.querySelectorAll("#nav a").forEach(a => a.getAttribute("href") === "#" + tab ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
   const lv = level(S.xp);
-  $("#chips").innerHTML = `${S.freezes ? `<span class="chip ice" title="A freeze covers one missed day">${S.freezes} freeze${S.freezes > 1 ? "s" : ""}</span>` : ""}<span class="chip" title="Day streak">${FLAME}${streak()}</span><span class="chip" title="${lv.into} of ${lv.need} XP to level ${lv.n + 1}">Lv ${lv.n}<span class="bar"><i style="width:${100 * lv.into / lv.need}%"></i></span>${S.xp} XP</span>`;
+  $("#chips").innerHTML = `${S.freezes ? `<a class="chip ice" href="#progress" data-jump="pStreak" aria-label="Streak freezes, see details">&#10052;&#xFE0E; ${S.freezes}</a>` : ""}<a class="chip" href="#progress" data-jump="pStreak" aria-label="Day streak ${streak()}, see details">${FLAME}${streak()}</a><a class="chip" href="#progress" data-jump="pLevel" aria-label="Level ${lv.n}, ${S.xp} XP, see details">Lv ${lv.n}<span class="bar"><i style="width:${100 * lv.into / lv.need}%"></i></span><span class="xpn">${S.xp} XP</span></a>`;
   document.documentElement.style.setProperty("--mc", MOD[view] ? `var(--${view})` : "var(--on)");
   $("#main").innerHTML = ({today:todayHTML, eyes:eyesHTML, posture:postureHTML, hands:handsHTML, loose:looseHTML, memory:memoryHTML, math:mathHTML, progress:progressHTML, practice:practiceHTML, settings:settingsHTML, table:() => ""})[view]();
   if (MOD[view] && !sess && !runner && !(mth && !mth.done)) $("#main").insertAdjacentHTML("afterbegin", `<a class="back" href="#practice">&lsaquo; All drills</a>`);
@@ -918,23 +927,26 @@ function nextHTML(mod, again){
 }
 
 /* ============ today ============ */
+const last56 = () => [...Array(56)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - 55 + i); return dstr(x); });
+const weekHTML = () => `<div class="week">${[...Array(7)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) + i); const k = dstr(x); return `<div class="${isPart(k) ? "f" : S.frozen[k] ? "z" : ""} ${k === today() ? "t" : ""}"><i>${S.frozen[k] && !isPart(k) ? "&#10052;" : "&#10003;"}</i>${"MTWTFSS"[i]}</div>`; }).join("")}</div>`;
+const heatHTML = () => `<div class="heat">${last56().map(k => `<i data-n="${MODK.filter(m => doneOn(S.days[k], m)).length}" title="${k}"></i>`).join("")}</div>`;
 function todayHTML(){
   const d = S.days[today()] || {}, wk = week(), rung = LADDER[S.rung - 1], done = MODK.filter(doneToday).length, nx = MODK.find(m => !doneToday(m)), lv = level(S.xp);
   const info = {eyes:() => d.eyes && d.eyes.top != null ? d.eyes.top : d.eyes && d.eyes.pct, posture:() => d.posture && d.posture.top, hands:() => d.hands && d.hands.top, loose:() => null, memory:() => d.memory && d.memory.top, math:() => d.math && d.math.top};
-  const dates = [...Array(56)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - 55 + i); return dstr(x); });
+  const dates = last56();
   const wkSec = dates.slice(-7).reduce((a,k) => a + ((S.days[k] || {}).sec || 0), 0), got = badgeIds();
   return `<section class="hero">${ring(100 * done / MODK.length, done + "/" + MODK.length, "today")}
-    <div><div class="tag">Week ${wk} of 8 &middot; level ${lv.n} &middot; ${lv.need - lv.into} XP to level ${lv.n + 1}</div><h1>${done === MODK.length ? "Done for today." : done ? "Keep going." : "Six reps. Eight minutes."}</h1>
+    <div><div class="tag">Level ${lv.n} &middot; ${lv.need - lv.into} XP to level ${lv.n + 1}</div><h1>${done === MODK.length ? "Done for today." : done ? "Keep going." : "Six reps. Eight minutes."}</h1>
     <p class="lede" style="margin:8px 0 14px">${done === MODK.length ? "All six logged. Take one of them into a real conversation: the mission below." : "Each of these is a motor habit. Habits change through short daily practice with feedback, so every drill here gives you a number to beat."}</p>
     ${nx ? `<a class="btn go" style="--mc:var(--${nx})" href="#${nx}">${done ? "Continue" : "Start"}: ${esc(MOD[nx].t)}</a>` : `<a class="btn alt" href="#progress">See your progress</a>`}
-    <div class="week">${[...Array(7)].map((_,i) => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) + i); const k = dstr(x); return `<div class="${isPart(k) ? "f" : S.frozen[k] ? "z" : ""} ${k === today() ? "t" : ""}"><i>${S.frozen[k] && !isPart(k) ? "&#10052;" : "&#10003;"}</i>${"MTWTFSS"[i]}</div>`; }).join("")}</div></div></section>
+    ${weekHTML()}</div></section>
   <div class="path">${MODK.map((m,i) => { const sc = info[m](), dn = doneToday(m); return `<a class="node ${dn ? "done" : ""} ${m === nx ? "next" : ""}" style="--mc:var(--${m})" href="#${m}"><span class="dot">${dn ? "&#10003;" : i + 1}</span><span><b>${esc(MOD[m].t)}</b><span class="sub">${esc(MOD[m].sub)}</span></span>
       <span class="r">${dn ? (sc != null ? starsHTML(sc) + `<br><span class="note">${sc} ${m === "eyes" ? "% on lens" : "score"}</span>` : `<span class="pill">Done</span>`) : m === nx ? `<span class="pill now">Up next</span>` : `<span class="note">${hist(m === "loose" ? "face" : m).length ? "best " + bestOf(m === "loose" ? "face" : m) : "new"}</span>`}</span></a>`; }).join("")}</div>
   <div class="two">
     <div class="card mission stack"><div class="tag">Today's mission in the wild &middot; eye contact rung ${S.rung} of 10</div><h3>${esc(rung[0])}</h3><p>${esc(rung[1])}</p><div class="row"><a class="btn sm" href="#eyes">Log a rep, +5 XP</a><span class="note">${S.ladder.filter(x => x.d === today()).length} logged today</span></div>
       <p class="note" style="margin:0"><b>On the street, level ${(S.street && S.street.lv) || 1}: ${esc(STREET[((S.street && S.street.lv) || 1) - 1][0])}.</b> ${esc(STREET[((S.street && S.street.lv) || 1) - 1][1])}</p><a class="btn alt sm" href="#eyes" style="align-self:flex-start;margin-top:8px">Log the walk</a></div>
     <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Last 8 weeks</div><span class="note">${Math.round(wkSec / 60)} min this week &middot; best streak ${Math.max(S.bestStreak || 0, streak())}</span></div>
-      <div class="heat">${dates.map(k => `<i data-n="${MODK.filter(m => doneOn(S.days[k], m)).length}" title="${k}"></i>`).join("")}</div>
+      ${heatHTML()}
       <div class="row" style="justify-content:space-between"><span class="note">${got.length} of ${BADGES.length} badges</span><a class="btn alt sm" href="#progress">Progress and badges</a></div></div>
   </div>`;
 }
@@ -1005,7 +1017,7 @@ function postureHTML(){
   <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${runner ? runnerHTML() : live || (result && result.kind === "posture" && !result.fail) ? "" : idle(S.post ? "Posture check" : "Set your tall posture first", S.post ? "Sit as you normally do and talk or read for a minute. The dashed line shows where your ears sit when you are tall. Or leave desk watch running in a visible window while you work: it beeps after ten seconds of slumping." : "Sit back so head and both shoulders are in view. First you hold tall for five seconds, then you slump the way you usually do for five. The app sets its alarm line between the two.", (S.post ? `<button class="btn go" data-act="pcheck">Check, 60 seconds</button><button class="btn alt" data-act="pwatch">Desk watch, 25 minutes</button>` : "") + `<button class="btn alt" data-act="pside">Side-on measure</button>` + `<button class="btn ${S.post ? "alt" : "go"}" data-act="pcal">${S.post ? "Recalibrate" : "Calibrate, 10 seconds"}</button>`)}</div>
       <div class="card stack"><div class="tag">How accurate is this</div><p class="note">${S.post ? (S.post.sNeck ? "Calibrated on " + S.post.at.slice(5) + " from your own tall and slumped posture." : "Calibrated on tall only. Recalibrate to add your slump and make the alarm line personal.") : "Not calibrated yet."} A front camera sees how far your head sinks toward your shoulders and how close you lean. It cannot see forward head from the front, which is what the weekly side-on measure is for. Recalibrate when you change chair or camera position.</p>${sensHTML()}</div></div>
   <div class="stack">
-    <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Daily routine &middot; week ${wk} &middot; about ${mins} minutes</div><span class="pill ${dn ? "up" : "now"}">${dn ? "Done today" : "Open today"}</span></div>
+    <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Daily routine &middot; plan week ${wk} of 8 &middot; about ${mins} minutes</div><span class="pill ${dn ? "up" : "now"}">${dn ? "Done today" : "Open today"}</span></div>
       <ul class="plain">${steps.map(s => `<li><b>${esc(s.n)}.</b> ${esc(s.cue)}</li>`).join("")}</ul>
       <div class="row"><button class="btn ${dn ? "alt" : "go"}" data-act="proutine" ${runner ? "disabled" : ""}>Start, ${mins} minutes</button><button class="btn alt" data-act="proutine" data-k="full" ${runner ? "disabled" : ""}>Full, ${fullMin} min</button><button class="btn alt" data-act="preset" ${runner ? "disabled" : ""}>30-second reset</button></div>
       <p class="note">${nR} routines so far. Five days a week. Do the reset every 30 to 45 minutes of sitting.</p></div>
@@ -1198,7 +1210,7 @@ function mathHTML(){
   </div></div>`;
 }
 /* ============ practice hub and settings ============ */
-const APP_VERSION = "1.5";
+const APP_VERSION = "1.6";
 const applyTheme = () => { const r = document.documentElement; if (S.theme === "light" || S.theme === "dark") r.dataset.theme = S.theme; else delete r.dataset.theme;
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = getComputedStyle(r).getPropertyValue("--ground").trim() || m.content; };
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme()); } catch(e){}
@@ -1328,7 +1340,12 @@ function progressHTML(){
   const delta = k => { const v = hist(k).map(x => x.s); if (v.length < 4) return ""; const c = Math.round(mean(v.slice(-3)) - mean(v.slice(0,3))); return `<span class="pill ${c >= 0 ? "up" : "dn"}">${c >= 0 ? "+" : ""}${c}</span>`; };
   const eh = hist("eyes").filter(x => x.dpm != null).slice(-30);
   return `<section class="head"><h2>Progress</h2><p class="lede">Every number here is measured against your own earlier runs. The change figure compares the average of your last three sessions with your first three.</p></section>
-  <div class="card" style="margin-top:20px">${numsHTML([[lv.n, "level, " + (lv.need - lv.into) + " XP to next"],[S.xp, "XP in total"],[streak(), "day streak"],[Math.max(S.bestStreak || 0, streak()), "best streak"],[days, "days practised"],[Math.round(sec / 60), "minutes logged"],[S.ladder.length, "real-world reps"],[S.rung + "/10", "ladder rung"]])}</div>
+  <div class="two" style="margin-top:20px">
+    <div class="card stack" id="pStreak"><div class="tag">Streak</div><div class="streakbig">${FLAME}<b>${streak()}</b><span>day${streak() === 1 ? "" : "s"} in a row<br><span class="note">best ${Math.max(S.bestStreak || 0, streak())}</span></span></div>${weekHTML()}${heatHTML()}
+      <p class="note">${isPart(today()) ? "Today counts." : "Finish one drill today to " + (streak() ? "keep it." : "start one.")} Any one drill keeps the day. Darker squares mean more drills that day, over the last 8 weeks. Every seventh day in a row earns a freeze, which covers one missed day. You hold ${S.freezes || 0} of 2.</p></div>
+    <div class="card stack" id="pLevel"><div class="tag">Level</div><div class="streakbig"><b>${lv.n}</b><span>${S.xp} XP in total<br><span class="note">${lv.need - lv.into} XP to level ${lv.n + 1}</span></span></div><div class="lvbar"><i style="width:${100 * lv.into / lv.need}%"></i></div>
+      <div class="xpl"><span>Finish a drill</span><b>10 XP</b><span>Your score, a tenth of it</span><b>up to 10</b><span>First time that day</span><b>+10</b><span>New personal best</span><b>+10</b><span>All six in one day</span><b>+30</b><span>Real conversation rep</span><b>+5</b></div></div></div>
+  <div class="card" style="margin-top:16px">${numsHTML([[days, "days practised"],[Math.round(sec / 60), "minutes logged"],[S.ladder.length, "real-world reps"],[S.rung + "/10", "ladder rung"]])}</div>
   <div class="pgrid">${series.map(([k, m, t]) => `<div class="card stack" style="--mc:var(--${m})"><div class="row" style="justify-content:space-between"><div class="tag">${t}</div>${delta(k)}</div>${chart(hist(k).slice(-40).map(x => x.s))}<span class="note">${hist(k).length} sessions${hist(k).length ? " \u00b7 best " + bestOf(k) + " \u00b7 last " + hist(k)[hist(k).length - 1].s : ""}</span></div>`).join("")}
     ${eh.length > 1 ? `<div class="card stack" style="--mc:var(--eyes)"><div class="tag">Eyes: looks down per minute (lower is better)</div>${chart(eh.map(x => x.dpm), {max:Math.max(10, ...eh.map(x => x.dpm))})}<span class="note">This is the habit itself. The lens percentage follows it.</span></div>` : ""}
     <div class="card stack"><div class="tag">Measurement quality</div><p class="note">${S.cal && S.cal.acc != null ? "Gaze: " + S.cal.acc + "% agreement in the accuracy test on " + S.cal.at + "." : "Gaze: not calibrated. Run the test on the Eyes page."}<br>${S.post ? "Posture: calibrated on " + S.post.at + (S.post.sNeck ? ", tall and slumped." : ", tall only.") : "Posture: not calibrated."}${hist("side").length ? " Side-on: " + hist("side").length + " measures." : ""}<br>Hands and face check need no calibration. All camera numbers are estimates from a webcam: trust the trend over weeks more than any single run.</p></div>
