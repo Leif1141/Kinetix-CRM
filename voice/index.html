@@ -48,10 +48,22 @@ h3 { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: u
 .app { height: 100%; display: flex; flex-direction: column; max-width: 640px; margin: 0 auto; }
 .view {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; align-content: start; gap: 16px;
-  padding: calc(18px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
+  padding: 6px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
 }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: calc(4px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); }
+.bar b { font-weight: 800; font-size: 17px; letter-spacing: -.01em; }
+.bar button { width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; border-radius: 12px; color: var(--muted); }
+.set { gap: 0; padding: 4px 16px; }
+.set .li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.set .li:first-child { border-top: 0; }
+.set .li > div:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.set .li small, .set > p { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.set > p { padding: 0 0 12px; }
+.set .btn { min-height: 40px; padding: 8px 14px; }
+.set .wide { margin: 0 0 12px; }
 .tabs { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
-.tabs button { padding: 12px 2px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.tabs button { padding: 8px 2px 7px; font-size: 11px; font-weight: 600; color: var(--muted); display: grid; justify-items: center; gap: 2px; }
+.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tabs button[aria-current="page"] { color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
 
 .card { background: var(--surface); border: 1.5px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 10px; }
@@ -207,13 +219,14 @@ audio { width: 100%; height: 40px; }
 </head>
 <body>
 <div class="app">
+  <header class="bar"><b>Voice</b><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></header>
   <main class="view" id="view"></main>
   <nav class="tabs" id="tabs" aria-label="Sections">
-    <button data-tab="today">Today</button>
-    <button data-tab="extras">Extras</button>
-    <button data-tab="weekly">Weekly</button>
-    <button data-tab="progress">Progress</button>
-    <button data-tab="guide">Guide</button>
+    <button data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Today</button>
+    <button data-tab="extras"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Extras</button>
+    <button data-tab="weekly"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Weekly</button>
+    <button data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Progress</button>
+    <button data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9M12 17h.01"/></svg>Guide</button>
   </nav>
 </div>
 <div id="runHost"></div>
@@ -851,7 +864,7 @@ function calibrate() {
   return run('Set your talking level', ui => {
     ui.body.className = 'body mid';
     ui.body.innerHTML = `<p class="cue" id="cue">Count out loud from one to ten at your normal conversation volume, phone at arm's length.</p>
-      <div class="clock num" id="c">0:05</div><p class="small muted">This becomes the reference for "louder than talking". You can redo it under Guide.</p>`;
+      <div class="clock num" id="c">0:05</div><p class="small muted">This becomes the reference for "louder than talking". You can redo it in Settings.</p>`;
     ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start counting</button>';
     let t = -1, dbs = [], tries = 0;
     $('#go').onclick = e => { t = 0; dbs = []; e.currentTarget.disabled = true; e.currentTarget.textContent = 'Listening'; };
@@ -1208,9 +1221,9 @@ function spoken(sp, lang, expected) {
   return { ...f, text: sp.text, skip, exact: sp.timed };
 }
 function speechHTML(s, lang) {
-  if (!s) return DB.stt ? '' : '<p class="small muted">Switch on transcription under Guide to see your filler words here after every exercise.</p>';
+  if (!s) return DB.stt ? '' : '<p class="small muted">Switch on transcription in Settings to see your filler words here after every exercise.</p>';
   return `<div class="spk"><p><b>${s.n ? `Fillers and stumbles: ${s.n}` : 'No fillers or stumbles'}</b>${s.n ? ' &middot; ' + s.found.map(x => `${esc(x[0])}: ${x[1]}`).join(' &middot; ') : ''}</p>
-    <p class="tscript">${markFillers(s.text, lang, s.skip)}</p>${s.exact ? '' : '<p class="small muted">This transcript leaves "um" and "uh" out. The precise model under Guide, Transcription writes them down.</p>'}</div>`;
+    <p class="tscript">${markFillers(s.text, lang, s.skip)}</p>${s.exact ? '' : '<p class="small muted">This transcript leaves "um" and "uh" out. The precise model in Settings writes them down.</p>'}</div>`;
 }
 // Live transcript from the phone's own speech recognition, where the browser offers it. Free, nothing to set up.
 // It is not available everywhere (on iPhone it can fail in a home-screen app), so everything that uses it
@@ -1309,7 +1322,7 @@ async function takeCard(r) {
   chime();
   await card(`${scoreHTML(r.title, r, r.prev, r.best)}
     <p>${parts.length ? parts.join(' &middot; ') : 'No fillers found.'}</p>
-    <p class="small muted">${r.exact ? 'Counted from the word-for-word transcript below.' : r.tx ? '"Um" and "äh" are counted by sound, words such as "like" from the transcript. The precise model under Guide, Transcription hears far more of them.' : 'Counted by sound only, so treat it as an estimate. Switch on transcription under Guide for every filler by name.'}</p>
+    <p class="small muted">${r.exact ? 'Counted from the word-for-word transcript below.' : r.tx ? '"Um" and "äh" are counted by sound, words such as "like" from the transcript. The precise model in Settings hears far more of them.' : 'Counted by sound only, so treat it as an estimate. Switch on transcription in Settings for every filler by name.'}</p>
     ${review(r.clip)}<p class="small muted">${r.short ? 'A short take: reviewed here, not added to your score history. ' : ''}Kept under Weekly, Recordings.</p>`, 'Continue', false, host => bindReview(host, [r.clip]));
 }
 const weeklyClip = () => talkTake('Weekly recording', 60, 'weekly', '<p class="cue">Talk for one minute: your week, or your introduction. Same distance from the phone each time.</p>');
@@ -1335,7 +1348,7 @@ function markPassage(text, flags) {
 const EX = { straw: () => straw(60), sustain, crisp, project: () => project(90), finish: () => finish(3) };
 function resultLines(id, r) {
   if (id === 'sustain' && r.jit != null) return `<p class="small muted num">Jitter ${r.jit}% &middot; shimmer ${r.shim}% &middot; ${r.steady} of ${r.reps.length} notes steady</p>`;
-  if (id === 'crisp' && r.score != null) return `<p class="small muted">${r.heard == null ? 'Measured by sound. Switch on transcription under Guide to also check which words came out clearly. ' : 'Words understood: your reading was transcribed and compared with the text. '}Consonant strength compares the hiss and click of consonants with the vowels around them. Exaggerate more and it rises.</p>`;
+  if (id === 'crisp' && r.score != null) return `<p class="small muted">${r.heard == null ? 'Measured by sound. Switch on transcription in Settings to also check which words came out clearly. ' : 'Words understood: your reading was transcribed and compared with the text. '}Consonant strength compares the hiss and click of consonants with the vowels around them. Exaggerate more and it rises.</p>`;
   if (r.score == null) return '<p class="muted">Done without the microphone, so not scored.</p>';
   return '';
 }
@@ -1400,7 +1413,7 @@ function vToday() {
   const doneN = STEPS.filter(s => d[s.id]).length, left = STEPS.filter(s => !d[s.id]).reduce((s, x) => s + x.mins, 0), nextId = (STEPS.find(s => !d[s.id]) || {}).id;
   const C = 2 * Math.PI * 33;
   view.innerHTML = `
-    <div class="hdr"><div><h3>${niceDate(today())}${DB.start ? ` &middot; day ${n}` : ''}</h3><h1>Voice</h1></div>
+    <div class="hdr"><div><h3>${niceDate(today())}${DB.start ? ` &middot; day ${n}` : ''}</h3><h1>Today</h1></div>
       <div class="row">${DB.freezes ? `<span class="pill ice">${DB.freezes} freeze${DB.freezes > 1 ? 's' : ''}</span>` : ''}<span class="flame ${lit ? '' : 'off'}" role="img" aria-label="${k} day streak">${FLAME}<b class="num">${k}</b></span></div></div>
     ${weekStrip()}
     <div class="card hero">
@@ -1535,7 +1548,7 @@ function vProgress() {
     <div class="kpis"><div class="kpi"><b>${k}</b><span>day streak</span></div><div class="kpi"><b>${Math.max(DB.best, k)}</b><span>best streak</span></div><div class="kpi"><b>${DB.xp}</b><span>XP</span></div></div>
     <div class="card"><h2>Score history</h2>${hist.length ? `<table class="tight"><tr><th>Date</th>${['Glide', 'Hold', 'Crisp', 'Loud', 'End'].map(n => `<th class="r">${n}</th>`).join('')}<th class="r">Day</th></tr>
       ${hist.map(d => `<tr><td>${asDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>${STEPS.map(x => { const e = DB.days[d][x.id]; return `<td class="r">${e ? (e.score != null ? e.score : 'done') : '-'}</td>`; }).join('')}<td class="r"><b>${dayScore(d) != null ? dayScore(d) : '-'}</b></td></tr>`).join('')}</table>` : '<p class="muted">Your scores appear here after the first exercise.</p>'}
-      <p class="small muted">Every result is saved on this phone as soon as an exercise ends. Scores are out of 100. A backup is under Guide.</p></div>
+      <p class="small muted">Every result is saved on this phone as soon as an exercise ends. Scores are out of 100. A backup is in Settings.</p></div>
     <div class="card"><h2>Milestones</h2><div class="badges">${MILES.map(m => `<div class="badge ${Math.max(DB.best, k) >= m ? 'got' : ''}"><i>${m}</i>days</div>`).join('')}</div></div>
     <div class="card"><h2>8 weeks</h2><div class="grid56">${Array.from({ length: PLAN_DAYS }, (_, i) => { const d = shift(start, i); return `<i class="${isFull(d) ? 'full' : isPart(d) ? 'part' : DB.frozen[d] ? 'ice' : ''}${d === today() ? ' now' : ''}"></i>`; }).join('')}</div>
       <p class="small muted">Filled: all five. Tinted: at least one. Blue: streak freeze. Voice training takes about 6 to 8 weeks to show.</p></div>
@@ -1558,10 +1571,6 @@ function lineChart(cv, pts, unit) {
 function vGuide() {
   view.innerHTML = `
     <h1>Guide</h1>
-    <div class="card"><h2>Daily reminder</h2>
-      <p class="muted">Adds a repeating event with an alert to your phone's Calendar, linked to this app. Pick a time, tap Add to Calendar, then confirm in the sheet that opens. Needs a connection.</p>
-      <div class="row"><input type="time" id="rt" value="${DB.remind || '07:30'}" step="1800" aria-label="Reminder time"><a class="btn primary" id="rAdd" href="#" target="_blank" rel="noopener" style="flex:1">Add to Calendar</a></div>
-      <p class="small muted">${DB.remind ? `Added for ${DB.remind}. To change the time, delete the old "Voice practice" event in Calendar first. ` : ''}Times are in half-hour steps from 05:00 to 23:00. The alert comes every day at that time, whether or not you have practised.</p></div>
     <div class="card"><h2>How each exercise works</h2><div class="row">${STEPS.map(s => `<button class="btn" data-how="${s.id}">${s.name}</button>`).join('')}</div></div>
     <div class="card"><h2>For your triggers</h2><ul class="plain">
       <li><b>Flights:</b> sip water regularly and go easy on alcohol</li>
@@ -1576,16 +1585,47 @@ function vGuide() {
       <li><b>Filler words</b> in dictated speech, under Weekly</li></ul>
       <p class="small muted">Often-quoted reference values for a healthy voice on a studio recording: jitter under about 1%, shimmer under about 4%, HNR above about 20 dB. A phone in a normal room reads worse than that, so follow your own trend, measured in the same quiet place, and do not compare against the reference.</p>
       <p class="small muted">Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</p>
-      <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button>${(DB.sr || 0) >= 2 ? '<button class="btn" id="srOn">Try live transcript again</button>' : ''}</div></div>
-    <div class="card"><h2>Transcription</h2><p>${DB.stt ? (ENG() === 'v' ? 'Switched on, precise model. Recordings are written down word for word on this phone, with every "um" and repeated word.' : 'Switched on, small model. It writes recordings down on this phone but leaves "um" and "uh" out, so get the precise model for filler counts.') : 'Lets the app write down what you say, on this phone, word for word: every "um" and filler by name and time, words per minute, and which words came out clearly in crisp reading.'}</p>
-      <div class="row">${DB.stt && ENG() !== 'v' ? '<button class="btn primary" id="sttUp">Get the precise model (about 370 MB)</button>' : ''}<button class="btn ${DB.stt ? '' : 'primary'}" id="sttBtn">${DB.stt ? 'Switch off' : 'Download'}</button></div></div>
-    <div class="card"><h2>Filler detection</h2><p class="muted">How readily a held sound counts as "um" or "äh". If the No-filler minute misses yours, choose High. If it counts normal words, choose Low.</p>
-      <div class="seg" id="sens">${['Low', 'Normal', 'High'].map((n, i) => `<button data-s="${i}" aria-pressed="${(DB.sens == null ? 1 : DB.sens) === i}">${n}</button>`).join('')}</div></div>
-    <div class="card"><h2>Your data</h2><p>Scores, streak and recordings are stored on this phone only and saved after every exercise. ${Object.keys(DB.days).filter(isPart).length} practice days saved so far.</p>
-      <p class="small muted">Deleting the app from the Home Screen deletes them. A backup file keeps scores and streak (not recordings) and can be restored here.</p>
-      <div class="row"><button class="btn" id="bak">Save a backup</button><label class="btn" style="display:inline-flex;align-items:center;justify-content:center">Restore<input type="file" id="res" accept="application/json,.json" hidden></label></div></div>
+      <p class="small muted">Reminder, talking level, transcription and backup are in Settings, the cog at the top right.</p></div>
     <div class="card"><h2>Streak rules</h2><ul class="plain"><li>One exercise a day keeps your streak</li><li>All five make a perfect day, with bonus XP</li><li>Every 7 days you earn a streak freeze, two at most. It covers one missed day automatically</li></ul></div>`;
-  const rt = $('#rt'), a = $('#rAdd');
+  view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
+}
+
+/* ---------- Settings: a sheet opened with the cog at the top right ---------- */
+const APP_VERSION = 12;
+function settings() {
+  const host = $('#runHost'), q = x => host.querySelector(x), sens = DB.sens == null ? 1 : DB.sens, exact = ENG() === 'v';
+  host.innerHTML = `<div class="run" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="top"><h1 style="flex:1">Settings</h1><button class="btn" id="sDone" style="min-height:40px;padding:8px 16px">Done</button></div>
+    <div class="body">
+      <h3>Practice</h3>
+      <div class="card set">
+        <div class="li"><div><b>Language today</b><small>Switches between English and German each day.</small></div>${langSeg(langFor())}</div>
+        <div class="li"><div><b>Talking level</b><small>${DB.base == null ? 'Not set yet. Projection measures against it.' : 'Set. Reset it if you change room or where the phone sits.'}</small></div><button class="btn" id="cal">${DB.base == null ? 'Set' : 'Reset'}</button></div>
+      </div>
+      <h3>Daily reminder</h3>
+      <div class="card set">
+        <div class="li"><div><b>Time</b><small>${DB.remind ? `Added for ${DB.remind}.` : 'Half-hour steps, 05:00 to 23:00.'}</small></div><input type="time" id="rt" value="${DB.remind || '07:30'}" step="1800" aria-label="Reminder time"></div>
+        <a class="btn primary wide" id="rAdd" href="#" target="_blank" rel="noopener">Add to Calendar</a>
+        <p>Adds a repeating event with an alert to your phone's Calendar, linked to this app. Confirm it in the sheet that opens. To change the time later, delete the old "Voice practice" event in Calendar first.</p>
+      </div>
+      <h3>Transcription and fillers</h3>
+      <div class="card set">
+        <div class="li"><div><b>Write down what I say</b><small>${DB.stt ? (exact ? 'On, word for word, with every "um" and repeated word. Runs on this phone.' : 'On, small model. It leaves "um" and "uh" out.') : 'Off. Needed for fillers by name, words per minute and the word check in crisp reading.'}</small></div><button class="btn ${DB.stt ? '' : 'primary'}" id="sttBtn">${DB.stt ? 'Switch off' : 'Download'}</button></div>
+        ${DB.stt && !exact ? '<div class="li"><div><b>Precise model</b><small>Hears "um" and "uh". One download of about 370 MB.</small></div><button class="btn primary" id="sttUp">Get</button></div>' : ''}
+        <div class="li"><div><b>Live "um" counter</b><small>How readily a held sound counts while you talk.</small></div><div class="seg" id="sens">${['Low', 'Normal', 'High'].map((n, i) => `<button data-s="${i}" aria-pressed="${sens === i}">${n}</button>`).join('')}</div></div>
+        ${(DB.sr || 0) >= 2 && !DB.stt ? '<div class="li"><div><b>Phone live transcript</b><small>Was switched off after it returned nothing.</small></div><button class="btn" id="srOn">Try again</button></div>' : ''}
+      </div>
+      <h3>Your data</h3>
+      <div class="card set">
+        <div class="li"><div><b>${Object.keys(DB.days).filter(isPart).length} practice days saved</b><small>Scores, streak and recordings are stored on this phone only and saved after every exercise. Deleting the app from the Home Screen deletes them.</small></div></div>
+        <div class="li"><div><b>Backup</b><small>Scores and streak, not recordings.</small></div><div class="row" style="flex-wrap:nowrap"><button class="btn" id="bak">Save</button><label class="btn" style="display:inline-flex;align-items:center;justify-content:center">Restore<input type="file" id="res" accept="application/json,.json" hidden></label></div></div>
+      </div>
+      <h3>About</h3>
+      <div class="card set"><div class="li"><div><b>Voice, version ${APP_VERSION}</b><small>Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</small></div></div></div>
+    </div></div>`;
+  q('#sDone').onclick = () => { host.innerHTML = ''; show(); };
+  q('#lang').onclick = e => { const b = e.target.closest('button'); if (b) { DB.lang[today()] = b.dataset.l; save(); settings(); } };
+  const rt = q('#rt'), a = q('#rAdd');
   const fix = () => {
     let [h, m] = (rt.value || '07:30').split(':').map(Number);
     if (m >= 45) { h++; m = 0; } else m = m >= 15 ? 30 : 0;
@@ -1594,27 +1634,27 @@ function vGuide() {
     a.href = `remind/${hh}${mm}.ics`; return `${hh}:${mm}`;
   };
   rt.oninput = fix; fix();
-  a.onclick = () => { DB.remind = fix(); save(); setTimeout(() => tab === 'guide' && show(), 800); };
-  view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
-  if ($('#srOn')) $('#srOn').onclick = () => { DB.sr = 0; save(); toast('Live transcript switched back on'); show(); };
-  $('#sttBtn').onclick = async () => { if (DB.stt) { DB.stt = 0; save(); } else await sttSetup(); show(); };
-  if ($('#sttUp')) $('#sttUp').onclick = async () => { await sttSetup(); show(); };
-  $('#sens').onclick = e => { const b = e.target.closest('button'); if (b) { DB.sens = +b.dataset.s; save(); show(); } };
-  $('#bak').onclick = () => {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], { type: 'application/json' }));
-    a.download = `voice-backup-${today()}.json`; a.click(); toast('Backup file created');
+  a.onclick = () => { DB.remind = fix(); save(); setTimeout(() => q('#sDone') && settings(), 800); };
+  q('#cal').onclick = async () => { if (!(await Mic.on())) return toast('Allow the microphone first'); const r = await calibrate(); Mic.off(); if (r != null) toast('Talking level set'); settings(); };
+  q('#sttBtn').onclick = async () => { if (DB.stt) { DB.stt = 0; save(); } else await sttSetup(); settings(); };
+  if (q('#sttUp')) q('#sttUp').onclick = async () => { await sttSetup(); settings(); };
+  if (q('#srOn')) q('#srOn').onclick = () => { DB.sr = 0; save(); toast('Live transcript switched back on'); settings(); };
+  q('#sens').onclick = e => { const b = e.target.closest('button'); if (b) { DB.sens = +b.dataset.s; save(); settings(); } };
+  q('#bak').onclick = () => {
+    const f = document.createElement('a'); f.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], { type: 'application/json' }));
+    f.download = `voice-backup-${today()}.json`; f.click(); toast('Backup file created');
   };
-  $('#res').onchange = async e => {
+  q('#res').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
       const d = JSON.parse(await f.text());
       if (!d || typeof d.days !== 'object') throw 0;
       if (Object.keys(DB.days).length && !confirm('Replace the progress on this phone with the backup?')) return;
-      DB = Object.assign(DB, d); save(); toast('Backup restored'); show();
+      DB = Object.assign(DB, d); save(); toast('Backup restored'); settings();
     } catch (err) { toast('That file is not a Voice backup'); }
   };
-  $('#cal').onclick = async () => { if (!(await Mic.on())) return toast('Allow the microphone first'); const r = await calibrate(); Mic.off(); if (r != null) toast('Talking level set'); show(); };
 }
+$('#gear').onclick = settings;
 
 /* ---------- Start ---------- */
 const used = settle();
