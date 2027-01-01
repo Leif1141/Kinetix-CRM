@@ -361,7 +361,8 @@ addEventListener('unhandledrejection', e => toast('Error: ' + ((e.reason && e.re
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2800); }
 const day = (d = today()) => DB.days[d] || (DB.days[d] = {});
 const isFull = d => { const x = DB.days[d]; return !!x && STEPS.every(s => x[s.id]); };
-const isPart = d => { const x = DB.days[d]; return !!x && STEPS.some(s => x[s.id]); };
+// A day counts once anything was practised: one of the five daily exercises, an extra or the weekly recording.
+const isPart = d => { const x = DB.days[d]; return (!!x && (STEPS.some(s => x[s.id]) || !!x.extra)) || Object.values(DB.last || {}).some(l => l.d === d); };
 function dayNo() { if (!DB.start) return 1; return daysBetween(DB.start, today()) + 1; }
 // Languages alternate by programme day; a manual choice for a day wins.
 function langFor(d = today()) { return DB.lang[d] || ((DB.start ? daysBetween(DB.start, d) : 0) % 2 === 0 ? 'en' : 'de'); }
@@ -1534,7 +1535,7 @@ function vExtras() {
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     if (b.dataset.x === 'nofill' && ((DB.stt == null && !DB.sttAsked) || (DB.stt && DB.eng == null && !DB.engAsked))) { DB.sttAsked = DB.engAsked = 1; save(); await sttSetup(); }
     const id = b.dataset.x, r = await X.find(x => x[0] === id)[3]();
-    if (r) { DB.xp += 5; if (id === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
+    if (r) { DB.xp += 5; day().extra = (day().extra || 0) + 1; if (id === 'warm') day().warm = (day().warm || 0) + 1; DB.best = Math.max(DB.best, streak()); save(); toast('Logged, +5 XP'); }
     if (r && r.clip) await takeCard(r, id);
     else if (r && id === 'finish5') {
       const sp = spoken(await Talk.wait(holdScreen), langFor(), L.sentences.join(' '));
@@ -1573,7 +1574,7 @@ async function vWeekly() {
     <div class="card"><h2>Recordings</h2>${clips.length ? '' : '<p class="muted">Nothing recorded yet. Weekly recordings and "Speak freely" are kept here, on this phone only.</p>'}
       <div id="clips">${clips.map(c => `<div class="rec"><div class="row between"><b>${niceDate(c.date)} &middot; ${c.kind === 'weekly' ? 'Weekly' : c.text != null || c.hesAt ? 'Talk' : 'Speak freely'}</b><button class="btn" data-del="${c.id}" style="min-height:36px;padding:6px 10px">Delete</button></div>
         ${review(c)}<span class="small muted num">${stat(c)}</span></div>`).join('')}</div></div>`;
-  $('#rec').onclick = async () => { const r = await weeklyClip(); if (r) await takeCard(r); Talk.cancel(); Mic.off(); show(); };
+  $('#rec').onclick = async () => { const r = await weeklyClip(); if (r) { day().extra = (day().extra || 0) + 1; DB.best = Math.max(DB.best, streak()); save(); await takeCard(r); } Talk.cancel(); Mic.off(); show(); };
   bindLang(l => { wkLang = l; show(); });
   $('#cnt').onclick = () => {
     const got = $('#dic').value.trim();
