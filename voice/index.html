@@ -219,15 +219,20 @@ audio { width: 100%; height: 40px; }
 .verdict b.no { color: var(--warn); }
 .demo { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; }
 .demo svg { display: block; width: 100%; height: auto; }
-.move svg { max-width: 240px; margin: 0 auto; }
-.move .lipv { animation: lipv .07s linear infinite alternate; } @keyframes lipv { from { transform: translateY(-1.6px); } to { transform: translateY(1.6px); } }
+.move svg { max-width: 260px; margin: 0 auto; }
+.move .lipu { animation: lipu .09s linear infinite alternate; } .move .lipl { animation: lipl .09s linear infinite alternate; }
+@keyframes lipu { from { transform: translate(0, 0); } to { transform: translate(4px, -4px); } } @keyframes lipl { from { transform: translate(4px, 4px); } to { transform: translate(0, 0); } }
+.move .puff path { animation: puff 1s linear infinite; opacity: 0; } .move .puff path:nth-child(2) { animation-delay: .33s; } .move .puff path:nth-child(3) { animation-delay: .66s; }
+@keyframes puff { 0% { transform: translateX(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateX(46px); opacity: 0; } }
+.move .brr { animation: brr .12s linear infinite alternate; } @keyframes brr { from { transform: translateX(-1.5px); } to { transform: translateX(1.5px); } }
+.move .humw { animation: humw .5s ease-in-out infinite alternate; } @keyframes humw { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
 .move .air path { animation: air .9s linear infinite; opacity: 0; } .move .air path:nth-child(2) { animation-delay: .3s; } .move .air path:nth-child(3) { animation-delay: .6s; }
 @keyframes air { 0% { transform: translateY(-8px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(10px); opacity: 0; } }
 .move .jaw { animation: jaw 1.5s linear infinite; } @keyframes jaw { 0% { transform: translate(0, 0); } 25% { transform: translate(9px, 6px); } 50% { transform: translate(0, 13px); } 75% { transform: translate(-9px, 6px); } 100% { transform: translate(0, 0); } }
 .move .mo { transform-box: fill-box; transform-origin: center; animation: mo 1.5s ease-in-out infinite; } @keyframes mo { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1.5); } }
-.move .orbit { transform-origin: 100px 114px; animation: orbit 3.3s linear infinite; } .move.rev .orbit { animation-direction: reverse; }
+.move .orbit { transform-origin: 100px 118px; animation: orbit 3.3s linear infinite; } .move.rev .orbit { animation-direction: reverse; }
 .move .tip { transform: translate(0, -15px); } @keyframes orbit { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .move .lipv { animation: none; } }
+
 .steps { display: flex; gap: 8px; justify-content: center; } .steps i { width: 26px; height: 6px; border-radius: 3px; background: var(--line); } .steps i.done { background: var(--accent); } .steps i.now { background: var(--ink); }
 .shtx { max-height: 38vh; overflow-y: auto; position: relative; font-size: 19px; line-height: 1.7; } .shtx span { color: var(--muted); } .shtx span.on { color: var(--ink); font-weight: 700; }
 .demo .words { font-size: 30px; font-weight: 600; text-align: center; padding: 18px 0; display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
@@ -1147,24 +1152,24 @@ function vowelWords(fr) {
 function pairs() {
   const lang = langFor(), P = PAIRS[lang];
   return run('Word pairs', ui => {
-    let i = -1, on = false, fr = [], spoke = false, quiet = 0, wait = 0, good = 0, judged = 0, mr = null, chunks = [], mine = null;
+    let i = -1, on = false, fr = [], spoke = false, quiet = 0, wait = 0, good = 0, judged = 0, pts = 0, mr = null, chunks = [], mine = null;
     const recStop = () => new Promise(res => { if (!mr || mr.state === 'inactive') return res(null); const m = mr; mr = null; m.onstop = () => res(chunks.length ? new Blob(chunks, { type: m.mimeType || 'audio/mp4' }) : null); try { m.stop(); } catch (e) { res(null); } });
     const listen = () => {
-      fr = []; spoke = false; quiet = 0; wait = 0; on = ui.mic && P[i][2] === 'len';
+      fr = []; spoke = false; quiet = 0; wait = 0; on = ui.mic;
       if (on && window.MediaRecorder) { recStop(); chunks = []; try { mr = new MediaRecorder(Mic.stream); mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); }; mr.start(); } catch (e) { mr = null; } }
       if (on && $('#st')) $('#st').textContent = 'Listening';
     };
     const next = () => {
       i++; Clip.stop(); recStop();
-      if (i >= P.length) return ui.end(judged ? { good, judged, ...rate([['Pairs kept apart', `${good} of ${judged}`, good / judged * 100, 1]]) } : { ...NOMIC });
-      const [a, b, kind] = P[i], clip = `pair/${lang}_${i}`, live = kind === 'len' && ui.mic; Clip.pre(clip);
+      if (i >= P.length) return ui.end(judged ? { good, judged, ...rate([['Long and short vowel kept apart', `${good} of ${judged} pairs`, pts / judged, 1]]) } : { ...NOMIC });
+      const [a, b, kind] = P[i], clip = `pair/${lang}_${i}`, live = ui.mic; Clip.pre(clip);
       ui.body.innerHTML = `<h3>Pair ${i + 1} of ${P.length}</h3><div class="passage" style="font-size:30px;font-weight:800;text-align:center">${esc(a)} &nbsp;&middot;&nbsp; ${esc(b)}</div>
         <button class="btn" id="hear" style="justify-self:start">Hear both</button>
-        <p class="cue" id="cue">${kind === 'len' ? `Say "${esc(a)}", pause, then "${esc(b)}".` : 'Listen, then copy. Say both a few times.'}</p>
+        <p class="cue" id="cue">Say "${esc(a)}", pause, then "${esc(b)}".</p>
         ${live ? '<div class="meter"><div class="lvl" id="lv"></div></div><p class="small muted" id="st">Listening</p>' : ''}
-        <p class="muted">${kind === 'len' ? `"${esc(a)}" has the long vowel, "${esc(b)}" the short one. The app records you and times the vowel of each word.` : 'The difference between these two cannot be measured reliably on a phone, so judge it by ear against the recording.'}</p>
+        <p class="muted">${kind === 'len' ? `"${esc(a)}" has the long vowel, "${esc(b)}" the short one. The app records you and times the vowel of each word.` : 'You are recorded, then you compare yourself with the model by ear. The difference between these two cannot be measured reliably on a phone, so this pair gets no score.'}</p>
         <div id="out" class="verdict"></div>${micNote(ui.mic)}`;
-      ui.foot.innerHTML = `<button class="btn ${live ? '' : 'primary'} wide" id="nx">${live ? 'Skip' : i === P.length - 1 ? 'Finish' : 'Next pair'}</button>`;
+      ui.foot.innerHTML = `<button class="btn ${live ? '' : 'primary'} wide" id="nx">${live ? (kind === 'len' ? 'Skip' : i === P.length - 1 ? 'Finish' : 'Next pair') : i === P.length - 1 ? 'Finish' : 'Next pair'}</button>`;
       $('#nx').onclick = next;
       $('#hear').onclick = async e => {
         const btn = e.currentTarget; on = false; btn.disabled = true; if ($('#st')) $('#st').textContent = 'Playing the recording';
@@ -1175,18 +1180,28 @@ function pairs() {
       };
       listen();
     };
+    const again = (a, b, undo) => { if (undo) undo(); $('#out').innerHTML = ''; $('#cue').textContent = `Say "${a}", pause, then "${b}".`; ui.foot.innerHTML = `<button class="btn wide" id="nx">${P[i][2] === 'len' ? 'Skip' : i === P.length - 1 ? 'Finish' : 'Next pair'}</button>`; $('#nx').onclick = next; listen(); };
+    const mineBtn = async at => { const blob = await recStop(); if (blob && at === i && $('#me')) { if (mine) URL.revokeObjectURL(mine); mine = URL.createObjectURL(blob); $('#me').disabled = false; $('#me').onclick = () => Clip.play('', 1, mine); } };
+    // Pairs that cannot be measured: the take is kept for listening back against the model.
+    const heardOnly = () => {
+      on = false; const [a, b] = P[i];
+      $('#cue').textContent = 'Recorded. Now compare.'; if ($('#st')) $('#st').textContent = 'Recorded';
+      $('#out').innerHTML = `<b></b><span>Play the model, then yourself. Listen for the one sound that differs between "${esc(a)}" and "${esc(b)}".</span>`;
+      ui.foot.innerHTML = `<button class="btn wide" id="me" disabled>Hear yourself</button><button class="btn wide" id="ag">Say them again</button><button class="btn primary wide" id="nx">${i === P.length - 1 ? 'Finish' : 'Next pair'}</button>`;
+      $('#nx').onclick = next; $('#ag').onclick = () => again(a, b); beep(700, 90); mineBtn(i);
+    };
     const verdict = async w => {
+      if (P[i][2] !== 'len') return heardOnly();
       on = false; judged++;
-      const [a, b] = P[i], x = w[0].v, y = w[1].v, ok = x >= y * 1.2; if (ok) good++;
+      const [a, b] = P[i], x = w[0].v, y = w[1].v, ok = x >= y * 1.2, sc = Math.round(Math.max(0, Math.min(1, (x / y - 0.8) / 0.7)) * 100); if (ok) good++; pts += sc;
       const s = v => (Math.round(v * 100) / 100).toFixed(2) + ' s', at = i;
-      $('#cue').textContent = ok ? 'Clearly different.' : 'They came out almost the same.'; if ($('#st')) $('#st').textContent = 'Recorded';
+      $('#cue').textContent = `${ok ? 'Clearly different.' : 'They came out almost the same.'} Score ${sc} of 100.`; if ($('#st')) $('#st').textContent = 'Recorded';
       $('#out').innerHTML = `<b class="${ok ? 'ok' : 'no'}">${esc(a)}</b><span>vowel ${s(x)}</span><b class="${ok ? 'ok' : 'no'}">${esc(b)}</b><span>vowel ${s(y)}</span>
         <b></b><span>${ok ? `"${esc(a)}" was ${Math.round(x / y * 10) / 10} times as long. That is the difference a listener hears.` : x < y * 0.95 ? `"${esc(a)}" came out shorter than "${esc(b)}". Stretch the vowel in "${esc(a)}" and cut "${esc(b)}" short.` : `A listener could hear either word. Hold the vowel in "${esc(a)}" about half as long again, and clip "${esc(b)}".`}</span>`;
       ui.foot.innerHTML = `<button class="btn wide" id="me" disabled>Hear yourself</button><button class="btn wide" id="ag">Say them again</button><button class="btn primary wide" id="nx">${i === P.length - 1 ? 'Finish' : 'Next pair'}</button>`;
       $('#nx').onclick = next; beep(ok ? 880 : 520, 110);
-      $('#ag').onclick = () => { judged--; if (ok) good--; $('#out').innerHTML = ''; $('#cue').textContent = `Say "${a}", pause, then "${b}".`; ui.foot.innerHTML = '<button class="btn wide" id="nx">Skip</button>'; $('#nx').onclick = next; listen(); };
-      const blob = await recStop();
-      if (blob && at === i && $('#me')) { if (mine) URL.revokeObjectURL(mine); mine = URL.createObjectURL(blob); $('#me').disabled = false; $('#me').onclick = () => Clip.play('', 1, mine); }
+      $('#ag').onclick = () => again(a, b, () => { judged--; pts -= sc; if (ok) good--; });
+      mineBtn(at);
     };
     next();
     return {
@@ -1209,14 +1224,28 @@ function pairs() {
 }
 
 /* ---------- Extras: loosen up, shown move by move ---------- */
-const FACE = inner => `<svg viewBox="0 0 200 170" role="img" aria-hidden="true"><circle cx="100" cy="82" r="68" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="76" cy="62" r="5" fill="currentColor"/><circle cx="124" cy="62" r="5" fill="currentColor"/>${inner}</svg>`;
+const FACE = inner => `<svg viewBox="0 0 200 170" role="img" aria-hidden="true"><circle cx="100" cy="82" r="68" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="76" cy="60" r="5" fill="currentColor"/><circle cx="124" cy="60" r="5" fill="currentColor"/><path d="M100 70 v16 q0 5 6 5" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>${inner}</svg>`;
+// Each move: name, steps, what it should feel like, drawing.
 const MOVES = [
-  ['Lip trill', 'Lips loosely together. Blow so they flutter like a motorboat, and hum underneath. Slide the hum up and down.', 'If they will not flutter, press a finger lightly into each cheek.',
-    FACE('<g class="lipv"><path d="M78 112 Q100 104 122 112" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M78 114 Q100 122 122 114" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></g><g class="air" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"><path d="M88 134 q4 6 0 12 q-4 6 0 12"/><path d="M100 134 q4 6 0 12 q-4 6 0 12"/><path d="M112 134 q4 6 0 12 q-4 6 0 12"/></g>')],
-  ['Chew', 'Chew as if on a large piece of toffee. Big, slow circles with the jaw, lips soft. Add a hum: "mmm-nyum".', 'Let the jaw drop further than feels polite.',
-    FACE('<g class="jaw"><path d="M60 118 Q100 164 140 118" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/><ellipse class="mo" cx="100" cy="114" rx="20" ry="9" fill="currentColor"/></g>')],
-  ['Tongue circles', 'Mouth closed. Run the tip of your tongue slowly around the outside of your teeth, inside the lips. The direction changes halfway.', 'Slow and wide: you should feel the stretch under the tongue.',
-    FACE('<ellipse cx="100" cy="114" rx="26" ry="13" fill="none" stroke="currentColor" stroke-width="4"/><g class="orbit"><circle cx="100" cy="114" r="9" fill="var(--accent)" class="tip"/></g>')],
+  ['Lip trill', ['Lips together, loose, slightly pushed forward', 'Blow a steady stream of air through them so they flap: "brrrr", like a horse or a motorboat', 'Add a hum underneath and slide it up and down'],
+    'Right when: your lips tickle and the sound keeps going for a few seconds. If they will not flap, push the corners of your mouth in with two fingers and blow more air.',
+    `<svg viewBox="0 0 240 170" role="img" aria-hidden="true">
+      <path d="M96 12 C56 12 34 44 38 82 C40 108 54 122 58 158" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      <path d="M96 12 C122 12 136 30 138 52 L152 80 L139 86 L141 90" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M141 112 L136 124 C128 134 112 136 104 136 L104 158" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="118" cy="56" r="5" fill="currentColor"/>
+      <ellipse class="lipu" cx="150" cy="95" rx="11" ry="5" fill="var(--accent)"/><ellipse class="lipl" cx="150" cy="106" rx="11" ry="5" fill="var(--accent)"/>
+      <g class="puff" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M170 92 q6 8 0 16"/><path d="M170 92 q6 8 0 16"/><path d="M170 92 q6 8 0 16"/></g>
+      <text class="brr" x="176" y="150" font-size="19" font-weight="800" fill="currentColor">brrrr</text>
+      <g class="humw" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"><path d="M78 118 q5 -6 10 0 t10 0 t10 0"/></g>
+      <text x="62" y="146" font-size="13" fill="currentColor">hum</text><text x="150" y="128" font-size="13" fill="currentColor" text-anchor="middle">lips flap</text><text x="200" y="84" font-size="13" fill="currentColor" text-anchor="middle">air out</text>
+    </svg>`],
+  ['Chew', ['Imagine a large piece of toffee in your mouth', 'Chew it slowly in big circles: jaw down, to one side, up, to the other', 'Keep the lips soft and add a hum: "mmm-nyum-nyum"'],
+    'Right when: the jaw drops further than feels polite and the hinge in front of your ears feels loose. Change direction after a few circles.',
+    FACE('<g class="jaw"><path d="M58 116 Q100 166 142 116" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/><ellipse class="mo" cx="100" cy="118" rx="22" ry="9" fill="currentColor"/></g><g class="arr" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"><path d="M160 120 a22 16 0 0 1 -10 26"/><path d="M150 146 l8 -1 M150 146 l2 -8"/></g>')],
+  ['Tongue circles', ['Close your mouth, teeth slightly apart', 'Push the tip of your tongue between lips and teeth, as far out as it goes', 'Draw slow, wide circles around the teeth: the dot shows where the tip is. The direction changes halfway'],
+    'Right when: you feel a stretch under the tongue and your cheek bulges where the tip is. Slow is better than fast.',
+    FACE('<ellipse cx="100" cy="118" rx="27" ry="13" fill="none" stroke="currentColor" stroke-width="4"/><path d="M78 118 h44" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g class="orbit"><circle cx="100" cy="118" r="9" fill="var(--accent)" class="tip"/></g>')],
 ];
 function loosen() {
   const EACH = 20;
@@ -1226,9 +1255,9 @@ function loosen() {
     const done = () => ui.end(t >= MOVES.length * EACH * 0.5 ? { sec: Math.round(t) } : null);
     $('#fin').onclick = done; $('#nxm').onclick = () => { t = Math.min(MOVES.length, k + 1) * EACH; };
     const draw = () => {
-      const [name, how, tip, svg] = MOVES[k];
-      ui.body.innerHTML = `<div class="row between"><h3>Move ${k + 1} of ${MOVES.length}</h3><div class="clock sm num" id="c"></div></div>
-        <div class="demo move m${k}" id="mv">${svg}</div><p class="cue">${name}</p><p>${how}</p><p class="small muted">${tip}</p>
+      const [name, steps, tip, svg] = MOVES[k];
+      ui.body.innerHTML = `<div class="row between"><h3>Move ${k + 1} of ${MOVES.length}: ${name}</h3><div class="clock sm num" id="c"></div></div>
+        <div class="demo move m${k}" id="mv">${svg}</div><ol class="plain">${steps.map(x => `<li>${x}</li>`).join('')}</ol><p class="small muted">${tip}</p>
         <div class="steps">${MOVES.map((_, j) => `<i class="${j < k ? 'done' : j === k ? 'now' : ''}"></i>`).join('')}</div>`;
     };
     return { tick(dt) {
@@ -1247,21 +1276,25 @@ const SHADOW_AT = {"en":[[0.3,3.72,13.63,20.94,23.02,30.53,37.83],[0.3,3.36,10.1
 function shadow() {
   const lang = langFor(), L = TEXT[lang], texts = [L.passage, ...L.more.map(m => m[1])], N = 3, first = (dayNo() - 1) % texts.length;
   return run(`Shadowing: ${L.name}`, ui => {
-    let n = -1, idx = 0, cur = -1, heard = 0, rate = 1, playing = false, over = false;
+    let n = -1, idx = 0, cur = -1, heard = 0, rate = 1, playing = false, over = false, mr = null, chunks = [];
+    // The microphone is recorded while a text plays. Only the last text is kept, for listening back at the end.
+    const rec = () => { if (!ui.mic || !window.MediaRecorder) return; try { if (mr && mr.state !== 'inactive') { mr.onstop = null; mr.stop(); } chunks = []; mr = new MediaRecorder(Mic.stream); mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); }; mr.start(); } catch (e) { mr = null; } };
+    const back = () => new Promise(res => { if (!mr || mr.state === 'inactive') return res(chunks.length ? URL.createObjectURL(new Blob(chunks, { type: (mr && mr.mimeType) || 'audio/mp4' })) : null); const m = mr; m.onstop = () => res(chunks.length ? URL.createObjectURL(new Blob(chunks, { type: m.mimeType || 'audio/mp4' })) : null); try { m.stop(); } catch (e) { res(null); } });
+    const finish = async ok => { over = true; Clip.stop(); const b = await back(); ui.end(ok ? { sec: Math.round(heard), back: b } : null); };
     const el = () => Clip.el;
     const load = () => {
       n++; cur = -1;
-      if (n >= N) { over = true; Clip.stop(); return ui.end({ sec: Math.round(heard) }); }
+      if (n >= N) return finish(true);
       idx = (first + n) % texts.length; Clip.pre(`shadow/${lang}_${(first + n + 1) % texts.length}`);
       const sents = texts[idx].match(/[^.!?]+[.!?]+/g) || [texts[idx]];
       $('#sh').textContent = `Text ${n + 1} of ${N}`; $('#tx').innerHTML = sents.map((x, j) => `<span data-j="${j}">${esc(x.trim())} </span>`).join(''); $('#tx').scrollTop = 0;
-      playing = true; setBtn();
+      playing = true; setBtn(); rec();
       Clip.play(`shadow/${lang}_${idx}`, rate).then(ok => { if (over) return; if (ok) load(); else if (playing) { playing = false; setBtn(); toast('Could not play the sound. Check the connection and the volume'); n--; } });
     };
     const setBtn = () => { const b = $('#pp'); if (b) b.textContent = n < 0 ? 'Start' : playing ? 'Pause' : 'Play'; };
     ui.body.innerHTML = `<div class="row between"><h3 id="sh">${N} short texts, about 2 minutes</h3><button class="pill" id="sp" style="min-height:36px">Normal pace</button></div>
       <p class="cue">Talk along, half a second behind the speaker. Copy the rhythm, the pauses and the way each sentence ends.</p>
-      <div class="passage shtx" id="tx"><span class="muted">The text appears here and the current sentence is marked. Headphones help: you hear the speaker in your ears and yourself in the room.</span></div>`;
+      <div class="passage shtx" id="tx"><span class="muted">The text appears here and the current sentence is marked. Headphones help: you hear the speaker in your ears and yourself in the room.</span></div>${ui.mic ? '<p class="small muted">You are recorded while you talk along. At the end you can listen back to the last text.</p>' : ''}`;
     ui.foot.innerHTML = '<button class="btn primary wide" id="pp">Start</button><button class="btn wide" id="sk">Next text</button><button class="btn wide" id="fin">Finish</button>';
     Clip.pre(`shadow/${lang}_${first}`);
     $('#pp').onclick = () => {
@@ -1271,14 +1304,14 @@ function shadow() {
     };
     $('#sk').onclick = () => { if (n < 0) return load(); Clip.stop(); load(); };
     $('#sp').onclick = e => { rate = rate === 1 ? 0.85 : 1; e.currentTarget.textContent = rate === 1 ? 'Normal pace' : 'Slower pace'; if (el()) el().playbackRate = rate; };
-    $('#fin').onclick = () => { over = true; Clip.stop(); ui.end(heard >= 45 ? { sec: Math.round(heard) } : null); };
+    $('#fin').onclick = () => finish(heard >= 45);
     return { tick(dt) {
       if (n < 0 || !playing || !el() || el().paused) return;
       heard += dt;
       const at = (SHADOW_AT[lang] || [])[idx] || [], t = el().currentTime; let j = -1; while (j + 1 < at.length && at[j + 1] <= t + 0.05) j++;
       if (j !== cur) { cur = j; const box = $('#tx'); box.querySelectorAll('span').forEach(x => x.classList.toggle('on', +x.dataset.j === j)); const x = box.querySelector('.on'); if (x) box.scrollTop = Math.max(0, x.offsetTop - box.offsetTop - box.clientHeight / 3); }
     } };
-  }, false);
+  }, true);
 }
 
 /* ---------- Extras: timed practice and recording ---------- */
@@ -1296,7 +1329,7 @@ function timed(title, seconds, html, record) {
 // Records the open microphone stream and collects figures while it runs. stop(true) saves the clip.
 function recorder(kind, lang) {
   if (!Mic.ok || !window.MediaRecorder) return null;
-  let mr; const chunks = [], hzs = [], dbs = [], cls = [];
+  let mr; const chunks = [], hzs = [], dbs = [], cls = [], sp = [];   // sp: [time, level, vowel band, consonant band] while speaking
   let sec = 0, talk = 0, pauses = 0, quiet = 0, hes = 0; const syl = syllables(); const um = hesitation(), hesAt = [];
   try { mr = new MediaRecorder(Mic.stream); } catch (err) { return null; }
   mr.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
@@ -1307,7 +1340,7 @@ function recorder(kind, lang) {
       sec += dt;
       if (um(dt, m)) { hes++; hesAt.push(Math.max(0, Math.round((sec - 0.4) * 10) / 10)); }
       const loud = m.db > Mic.noise + 10;
-      if (loud) { talk += dt; dbs.push(m.db); if (quiet > 0.6) pauses++; quiet = 0; if (m.voiced) { hzs.push(m.hz); cls.push(m.clar); } }
+      if (loud) { const b = Mic.split(); sp.push([sec, m.db, b.lo, b.hi]); talk += dt; dbs.push(m.db); if (quiet > 0.6) pauses++; quiet = 0; if (m.voiced) { hzs.push(m.hz); cls.push(m.clar); } }
       else quiet += dt;
       syl.feed(m.db, Mic.noise);
     },
@@ -1315,8 +1348,8 @@ function recorder(kind, lang) {
       return new Promise(res => {
         mr.onstop = async () => {
           if (!keep || sec < 5) return res(null);
-          const mid = median(hzs);
-          const clip = { id: Date.now(), date: today(), kind, lang, sec: Math.round(sec), hz: Math.round(mid), talk: Math.round(talk / sec * 100), pauses,
+          const mid = median(hzs), cl = clearness(sp);
+          const clip = { ...cl, id: Date.now(), date: today(), kind, lang, sec: Math.round(sec), hz: Math.round(mid), talk: Math.round(talk / sec * 100), pauses,
             pace: talk > 3 ? Math.round(syl.n / talk * 60) : null, vary: hzs.length > 20 ? Math.round(Math.sqrt(mean(hzs.map(h => semis(h, mid) ** 2))) * 10) / 10 : null,
             clar: cls.length ? Math.round(mean(cls) * 100) : null, hes, hesAt, hpm: Math.round(hes / sec * 600) / 10,
             rel: DB.base != null && dbs.length ? Math.round((mean(dbs) - DB.base) * 10) / 10 : null, blob: new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }) };
@@ -1328,6 +1361,23 @@ function recorder(kind, lang) {
       });
     },
   };
+}
+// Loud and clear, or mumbled. From the readings taken while speaking:
+// loud: share of two-second stretches that reached the talking level set in Projection (within 3 dB).
+// cons: consonant strength as in Crisp reading (sharp sounds against the vowels), in dB.
+// mumAt: starts of two-second stretches that were well below talking level, or a little below it with soft consonants.
+function clearness(sp) {
+  if (sp.length < 60) return {};
+  const qt = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
+  const con = a => qt(a.map(x => x[3]), 0.95) - qt(a.map(x => x[2]), 0.75);
+  const ref = DB.base != null ? DB.base : qt(sp.map(x => x[1]), 0.75), cons = con(sp), mumAt = []; let n = 0, up = 0;
+  for (let t0 = 0; t0 < sp[sp.length - 1][0]; t0 += 2) {
+    const w = sp.filter(x => x[0] >= t0 && x[0] < t0 + 2); if (w.length < 40) continue;   // under about 0.7 s of speech
+    // The talking level is the level the louder quarter of speech reaches, so each stretch is judged the same way.
+    const lvl = qt(w.map(x => x[1]), 0.75), c = con(w); n++; if (lvl >= ref - 3) up++;
+    if (lvl <= ref - 6 || (lvl <= ref - 3 && c <= Math.min(-30, cons - 3))) mumAt.push(Math.round(t0));
+  }
+  return { loud: DB.base != null && n ? Math.round(up / n * 100) : null, cons: Math.round(cons * 10) / 10, mumAt };
 }
 const TOPICS = {
   en: ['What your company does, for someone who has never heard of it', 'The best decision you made this year', 'A place you would send a friend to visit, and why', 'What you would change about your industry', 'Your plan for the next three months'],
@@ -1342,6 +1392,7 @@ function review(c) {
   const at = c.fillAt || c.hesAt || [];
   return `<audio controls preload="metadata" data-clip="${c.id}" style="width:100%"></audio>
     ${at.length ? `<div class="jumps" data-jumps="${c.id}">${at.map(t => `<button class="btn" data-at="${t}">${clock(t)}</button>`).join('')}</div><p class="small muted">Tap a time to hear what was counted.</p>` : ''}
+    ${(c.mumAt || []).length ? `<p class="small"><b>Mumbled</b>, tap to hear:</p><div class="jumps" data-jumps="${c.id}">${c.mumAt.map(t => `<button class="btn" data-at="${t + 1}">${clock(t)}</button>`).join('')}</div>` : ''}
     ${c.text ? `<p class="tscript">${markFillers(c.text, c.lang)}</p>` : DB.stt && c.blob ? `<button class="btn" data-stt="${c.id}" style="min-height:36px;padding:6px 10px">Write down what I said</button>` : ''}`;
 }
 function bindReview(root, clips) {
@@ -1613,6 +1664,8 @@ function takeResult(title, clip, sp, lang, tt) {
   const parts = [['Fillers', `${total} (${perMin} a minute)`, ramp(perMin, 10, 0), 6]];
   if (tx) parts.push(['Pace', `${tx.wpm} words a minute`, tx.wpm < 120 ? ramp(tx.wpm, 70, 120) : ramp(tx.wpm, 210, 160), 2]);
   else if (clip.pace) parts.push(['Pace', `about ${clip.pace} syllables a minute`, clip.pace < 180 ? ramp(clip.pace, 100, 180) : ramp(clip.pace, 330, 260), 2]);
+  if (clip.loud != null) parts.push(['Loud enough', `${clip.loud}% of the time at your talking level`, ramp(clip.loud, 40, 95), 3]);
+  if (clip.cons != null) parts.push(['Clear, not mumbled', `${(clip.mumAt || []).length} mumbled stretch${(clip.mumAt || []).length === 1 ? '' : 'es'}, consonants ${clip.cons} dB`, 0.5 * ramp(clip.cons, CR.cons[0], CR.cons[1]) + 0.5 * ramp((clip.mumAt || []).length / Math.max(1, tt / 2), 0.3, 0), 3]);
   if (clip.vary != null) parts.push(['Lively pitch', `varies by ${clip.vary} semitones`, ramp(clip.vary, 0.8, 3), 2]);
   parts.push(['Speaking, not stalling', `${clip.talk}% of the time, ${clip.pauses} pauses`, ramp(clip.talk, 35, 70), 1]);
   const nf = DB.nf || (DB.nf = []), prev = nf.length ? nf[nf.length - 1].s : null, best = nf.length ? Math.max(...nf.map(x => x.s)) : null, r8 = rate(parts);
@@ -1622,7 +1675,12 @@ function takeResult(title, clip, sp, lang, tt) {
 // What to change next time, from what the take shows. At most three points.
 function advice(r) {
   const c = r.clip || {}, lang = c.lang || 'en', out = [], f = r.tx ? r.tx.found : [], at = (c.fillAt || c.hesAt || []).slice().sort((a, b) => a - b), sec = c.sec || 0;
-  if (!r.total) return ['A clean take. Next time keep it clean on a harder topic, or at a slightly faster pace.'];
+  const mum = c.mumAt || [];
+  if (mum.length) out.push(`${mum.length} mumbled stretch${mum.length > 1 ? 'es' : ''}, about ${mum.length * 2} s: your volume dropped${c.cons != null && c.cons < -28 ? ' and the consonants went soft' : ''}. Tap the times under "Mumbled" to hear them, then say those sentences again at full volume.`);
+  if (c.loud != null && c.loud < 60) out.push(`You were at your talking level only ${c.loud}% of the time. Speak to someone at the far end of the table, and keep that level to the last word of the sentence.`);
+  else if (c.cons != null && c.cons < -30) out.push('Your consonants were soft, which is what makes speech sound mumbled. Open your mouth wider and finish the last sound of each word: t, d, k, s.');
+  else if (c.loud == null && c.cons != null) out.push('Do Projection once to set your talking level. After that every take is also scored for loudness.');
+  if (!r.total) return out.length ? out.slice(0, 3) : ['A clean take. Next time keep it clean on a harder topic, or at a slightly faster pace.'];
   const top = f[0];
   if (top && UMS.includes(top[0])) out.push(`"${esc(top[0])}" was your most common filler (${top[1]}). Close your mouth where it would come and leave a silent second instead.`);
   else if (top && top[0] === REPEAT) out.push(`You restarted a word ${top[1]} time${top[1] > 1 ? 's' : ''}. Finish the sentence in your head first, then say it in one go.`);
@@ -1640,7 +1698,7 @@ function advice(r) {
   if (at.length && sec >= 20) { let run = 0, p = 0; for (const t of at.concat(sec)) { run = Math.max(run, t - p); p = t; } out.push(`Longest stretch without a filler: ${Math.round(run)} s of ${Math.round(sec)} s.`); }
   if (r.tx && r.tx.wpm > 175) out.push(`${r.tx.wpm} words a minute leaves no time to think. Slow down and the fillers drop.`);
   if (!out.length) out.push('Where a filler would come, stop and say nothing for a second. A pause sounds confident.');
-  return out.slice(0, 3);
+  return out.slice(0, 4);
 }
 function takeHTML(r, gone) {
   const named = r.tx ? r.tx.found.filter(x => !UMS.includes(x[0])) : [], heard = r.exact ? r.ums : Math.max(r.ums, r.hes);
@@ -1827,8 +1885,8 @@ function vExtras() {
     ['finish5', 'Strong finish, long', '5 sentences', () => finish(5)],
   ];
   view.innerHTML = `
-    <h1>Extras</h1><p class="muted">Optional practice when you have more time. The daily session stays at about six minutes.</p>
-    <div class="card path">${X.map(([id, name, sub]) => { const l = (DB.last || {})[id], sc = l && lastScore(l); return `<div class="node two"><button class="nmain" data-x="${id}"><span class="dot">+</span><span><b>${name}</b><small>${sub}</small></span>${l ? '' : '<small class="muted">Start</small>'}</button>${l ? `<button class="pill gold num" data-last="${id}" aria-label="Last result of ${name}" style="min-height:36px">${sc != null ? sc : 'Last'} &rsaquo;</button>` : ''}</div>`; }).join('')}</div>
+    <h1>Extras</h1><p class="muted">Optional practice when you have more time. A tick marks what you have done today.</p>
+    <div class="card path">${X.map(([id, name, sub]) => { const l = (DB.last || {})[id], sc = l && lastScore(l); const did = (day().xs || {})[id] || (l && l.d === today()); return `<div class="node two ${did ? 'done' : ''}"><button class="nmain" data-x="${id}"><span class="dot"${did ? ' role="img" aria-label="Done today"' : ''}>${did ? '&#10003;' : '+'}</span><span><b>${name}</b><small>${sub}</small></span>${l ? '' : '<small class="muted">Start</small>'}</button>${l ? `<button class="pill gold num" data-last="${id}" aria-label="Last result of ${name}" style="min-height:36px">${sc != null ? sc : 'Last'} &rsaquo;</button>` : ''}</div>`; }).join('')}</div>
     <div class="card"><div class="row between"><h2>Clarity: ${L.name}</h2>${langSeg(lang)}</div>
       <ul class="plain">${L.focus.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
       <p><b>Pairs, tap to hear:</b></p><div class="row">${L.pairs.map(x => `<button class="pill" data-say="${esc(x)}" style="min-height:36px">${esc(x)}</button>`).join('')}</div><p><b>Drill:</b> ${esc(L.twister)}. Slowly first, speed up only while it stays clean.</p></div>
@@ -1845,8 +1903,9 @@ function vExtras() {
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     if (b.dataset.x === 'nofill' && ((DB.stt == null && !DB.sttAsked) || (DB.stt && DB.eng == null && !DB.engAsked))) { DB.sttAsked = DB.engAsked = 1; save(); await sttSetup(); }
     const id = b.dataset.x, r = await X.find(x => x[0] === id)[3]();
-    if (r) { DB.xp += 5; day().extra = (day().extra || 0) + 1; if (id === 'warm') day().warm = (day().warm || 0) + 1; DB.best = Math.max(DB.best, streak()); save(); toast('Logged, +5 XP'); }
+    if (r) { DB.xp += 5; day().extra = (day().extra || 0) + 1; (day().xs = day().xs || {})[id] = 1; if (id === 'warm') day().warm = (day().warm || 0) + 1; DB.best = Math.max(DB.best, streak()); save(); toast('Logged, +5 XP'); }
     if (r && r.clip) await takeCard(r, id);
+    else if (r && r.back) { await card(`<h1>Listen back</h1><p class="muted">Your last shadowing text as the microphone heard it. Without headphones you hear the speaker and yourself together, which shows how closely you followed. Listen for where you fell behind and how your sentences end.</p><audio controls src="${r.back}" style="width:100%"></audio>`, 'Continue', false); URL.revokeObjectURL(r.back); }
     else if (r && id === 'finish5') {
       const sp = spoken(await Talk.wait(holdScreen), langFor(), L.sentences.join(' '));
       keep(id, { title: 'Strong finish', r, sp, lang: langFor() });
