@@ -1,0 +1,7 @@
+{
+ "companies":[{"id":"inv_c1","kind":"target","name":"Musterwerk Beispiel GmbH","stage":"Identified","touches":{}}],
+ "advisors":[{"id":"inv_a1","kind":"advisor","firm":"Beispiel Beratung","status":"In dialogue","touches":{}}],
+ "people":[{"id":"inv_p1","kind":"person","name":"Erika Beispiel","orgId":"inv_c1","touches":{}}],
+ "threads":[],
+ "dash":{"todos":[],"progress":[],"decisions":[]}
+}
