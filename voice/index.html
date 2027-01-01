@@ -140,6 +140,16 @@ input[type="time"] { font: inherit; color: inherit; background: var(--bg); borde
 .kpi { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; }
 .kpi b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .kpi span { font-size: 12px; color: var(--muted); }
+.cal { display: grid; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); gap: 6px 4px; align-items: center; justify-items: center; font-size: 12px; color: var(--muted); }
+.cal b { font-weight: 700; } .cal span { justify-self: start; font-weight: 600; }
+.cal i, .key i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 600; color: var(--muted); box-sizing: border-box; }
+.cal i svg { width: 15px; height: 15px; display: block; }
+.cal i.some, .key i.some { background: var(--flame-soft); border-color: var(--flame); color: var(--flame); }
+.cal i.full, .key i.full { background: var(--flame); border-color: var(--flame); color: var(--flame-ink); }
+.cal i.ice, .key i.ice { background: var(--ice-soft); border-color: var(--ice); }
+.cal i.out { border-color: transparent; } .cal i.next { border-style: dashed; }
+.cal i.now { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); color: var(--ink); }
+.key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); } .key span { display: inline-flex; align-items: center; gap: 6px; } .key i { width: 14px; height: 14px; border-width: 1.5px; }
 .grid56 { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
 .grid56 i { display: block; height: 0; padding-bottom: calc(100% - 3px); border-radius: 4px; border: 1.5px solid var(--line); box-sizing: content-box; }
 .grid56 i.full { background: var(--flame); border-color: var(--flame); }
@@ -246,6 +256,8 @@ const TEXT = {
     passage: 'The harbour wakes before the town does. By six the first boats have already slipped past the breakwater, and the gulls have started their loud debate above the fish market. A baker props his door open with a wooden crate and the smell of warm bread drifts down the lane. Nobody hurries. The tide table is pinned beside the cafe window, and people check it the way others check the news. By eight the ferry sounds its horn twice, the bridge lifts, and the day is properly under way. Visitors expect noise and crowds, but what they remember is the steady rhythm of the place: ropes, engines, footsteps on wet stone, and a voice calling the catch across the water.',
     focus: ['Final consonants: keep "bad" and "bat", "leave" and "leaf" apart', 'th and v/w: "three" vs "free", "vest" vs "west"', 'Stress: lean on the key word, let the small words shrink'],
     pairs: ['bad / bat', 'leave / leaf', 'three / free', 'vest / west', 'bed / bet', 'thin / fin'],
+    more: [[1, 'The market opens early. Stalls line both sides of the square, and the first customers arrive with empty bags. A woman sells apples from her own trees, red ones and green ones, sorted into wooden boxes. Next to her a man cuts cheese and hands out small pieces to try. Children run between the tables while their parents talk about the weather. Before long the bread is gone and the flower seller has only a few tulips left. At midday the stalls come down, the square is swept, and the town goes quiet again until next week.'], [1, 'The morning train leaves from the far platform. It is never full at this hour, so most people get a seat by the window. Outside, the fields are still grey and the lights of the farms are on. A man opens his laptop, a student sleeps against her bag, and the conductor walks through with a quiet good morning. After a while the river comes into view and the train slows for the long bridge. Then the first houses of the city appear, the doors open, and everybody steps out into the cold air and the noise.'], [2, 'The workshop sits at the end of a cobbled street. Inside, a dozen craftsmen build oak tables and bookshelves by hand, and the smell of fresh sawdust hangs in the air. Each plank is checked, cut, planed and sanded before the joints are glued and clamped overnight. The owner, a quiet grey-haired man, still inspects every finished piece himself. Last spring he bought another lathe and hired several apprentices. Orders now stretch into next August, and customers accept the wait, because the products last for decades and the prices have stayed honest.'], [2, 'Thick fog filled the valley when the climbers left the hut. They crossed the snowfield in silence, roped together, testing each step with their axes. At the ridge the wind picked up and flung ice crystals against their jackets. The guide checked his watch and pointed west, where dark clouds were stacking above the glacier. There was not much time left. The group pressed on, reached the summit before noon, took a quick photograph and turned back at once. By the time the storm broke, they were drinking hot soup behind thick stone walls.'], [3, 'The company is a family business in its third generation and employs several hundred people at two sites. Last year revenue rose sharply, while the operating margin held steady in spite of higher energy prices. Roughly a third of sales comes from export customers, chiefly in Switzerland, Austria and the Netherlands. The management expects further growth, driven by replacement demand and stricter efficiency standards. Three priorities stand out for the coming months: shortening delivery times, strengthening the service business and selecting a successor for the technical director.'], [3, 'Negotiations with the supplier resumed on Wednesday. The purchasing department had prepared a detailed comparison of prices, specifications and delivery schedules, and it presented the results without softening them. Quality complaints had risen throughout the spring, and several shipments arrived incomplete. The supplier acknowledged the problems, promised additional inspections and offered a discount on outstanding orders. Both sides agreed on stricter tolerances, monthly reviews and a clear escalation procedure. Whether the relationship recovers depends on the next three deliveries, which the plant manager intends to check personally.']],
+    long: ['We will sign the contract before the end of the month.', 'I want the revised figures on my desk by Thursday.', 'The offer stands, and the price is not negotiable.', 'We are not going to extend the deadline again.', 'My recommendation is to start with the smaller site.', 'I disagree, and here is the reason.'],
     twister: 'Red lorry, yellow lorry',
     shadow: [['BBC Radio 4', 'https://www.bbc.co.uk/sounds/play/live:bbc_radio_fourfm']],
     sentences: ['We will ship on Friday.', 'I recommend the second option.', 'The numbers do not support that.', 'We need a decision today.', 'That is not what we agreed.', 'I will take that on.', 'Here is what I propose.', 'Let me be clear about the next step.'],
@@ -255,10 +267,19 @@ const TEXT = {
     passage: 'Der Hafen wacht früher auf als die Stadt. Um sechs Uhr sind die ersten Boote schon an der Mole vorbei, und die Möwen streiten laut über dem Fischmarkt. Ein Bäcker stellt eine Holzkiste in die Tür, und der Duft von warmem Brot zieht durch die Gasse. Niemand hat es eilig. Die Gezeitentafel hängt neben dem Fenster des Cafés, und die Leute lesen sie wie andere die Zeitung. Um acht Uhr gibt die Fähre zweimal Signal, die Brücke hebt sich, und der Tag hat richtig begonnen. Besucher erwarten Lärm und Gedränge, aber sie erinnern sich an den ruhigen Takt des Ortes: Taue, Motoren, Schritte auf nassem Stein und eine Stimme, die den Fang über das Wasser ruft.',
     focus: ['Endungen: -en, -em und -er nicht verschlucken, vor allem bei Namen und Zahlen', 'Vokallänge: "Staat" und "Stadt", "Beet" und "Bett"', 'Sauberer Wortanfang: kleiner Absatz vor Vokalen, wie in "ver-antworten"'],
     pairs: ['Staat / Stadt', 'Beet / Bett', 'Miete / Mitte', 'einem / einen', 'ver-antworten', 'be-enden'],
+    more: [[1, 'Der Markt beginnt früh. Auf beiden Seiten des Platzes stehen die Stände, und die ersten Kunden kommen mit leeren Taschen. Eine Frau verkauft Äpfel von ihren eigenen Bäumen, rote und grüne, sortiert in Holzkisten. Neben ihr schneidet ein Mann Käse und reicht kleine Stücke zum Probieren. Kinder laufen zwischen den Tischen, während die Eltern über das Wetter reden. Bald ist das Brot ausverkauft, und die Blumenfrau hat nur noch ein paar Tulpen. Am Mittag werden die Stände abgebaut, der Platz wird gefegt, und die Stadt ist wieder still bis zur nächsten Woche.'], [1, 'Der Frühzug fährt vom hinteren Gleis ab. Um diese Zeit ist er nie voll, und die meisten finden einen Platz am Fenster. Draußen sind die Felder noch grau, und in den Höfen brennt Licht. Ein Mann klappt seinen Rechner auf, eine Studentin schläft an ihrer Tasche, und der Schaffner geht mit einem leisen Guten Morgen durch den Wagen. Nach einer Weile kommt der Fluss in Sicht, und der Zug bremst vor der langen Brücke. Dann tauchen die ersten Häuser der Stadt auf, die Türen öffnen sich, und alle steigen aus in die kalte Luft und den Lärm.'], [2, 'Die Werkstatt liegt am Ende einer gepflasterten Straße. Ein Dutzend Handwerker baut dort Eichentische und Bücherregale von Hand, und der Geruch von frischem Sägemehl hängt in der Luft. Jedes Brett wird geprüft, zugeschnitten, gehobelt und geschliffen, bevor die Verbindungen verleimt und über Nacht gespannt werden. Der Inhaber, ein ruhiger grauhaariger Mann, prüft noch immer jedes fertige Stück selbst. Im Frühjahr hat er eine weitere Drechselbank gekauft und mehrere Lehrlinge eingestellt. Die Aufträge reichen inzwischen bis in den nächsten August, und die Kunden nehmen die Wartezeit hin, weil die Möbel Jahrzehnte halten und die Preise ehrlich geblieben sind.'], [2, 'Dichter Nebel lag im Tal, als die Bergsteiger die Hütte verließen. Schweigend überquerten sie das Schneefeld, am Seil, und prüften jeden Schritt mit dem Pickel. Am Grat frischte der Wind auf und trieb Eiskristalle gegen die Jacken. Der Bergführer sah auf die Uhr und zeigte nach Westen, wo sich dunkle Wolken über dem Gletscher türmten. Viel Zeit blieb ihnen nicht. Die Gruppe ging weiter, erreichte vor Mittag den Gipfel, machte rasch ein Foto und kehrte sofort um. Als das Gewitter losbrach, saßen sie längst bei heißer Suppe hinter dicken Steinmauern.'], [3, 'Das Unternehmen ist ein Familienbetrieb in dritter Generation und beschäftigt mehrere hundert Mitarbeiter an zwei Standorten. Im vergangenen Jahr stieg der Umsatz deutlich, während die operative Marge trotz höherer Energiepreise stabil blieb. Rund ein Drittel des Umsatzes entfällt auf Exportkunden, vor allem in der Schweiz, in Österreich und in den Niederlanden. Die Geschäftsführung erwartet weiteres Wachstum, getragen vom Ersatzbedarf und von strengeren Effizienzvorgaben. Drei Schwerpunkte stehen für die kommenden Monate fest: kürzere Lieferzeiten, ein stärkeres Servicegeschäft und die Auswahl eines Nachfolgers für den technischen Leiter.'], [3, 'Die Verhandlungen mit dem Lieferanten wurden am Mittwoch fortgesetzt. Der Einkauf hatte einen ausführlichen Vergleich von Preisen, Spezifikationen und Lieferterminen vorbereitet und stellte die Ergebnisse ungeschönt vor. Die Qualitätsbeanstandungen hatten im Frühjahr zugenommen, und mehrere Sendungen kamen unvollständig an. Der Lieferant räumte die Schwierigkeiten ein, versprach zusätzliche Prüfungen und bot einen Nachlass auf offene Bestellungen an. Beide Seiten einigten sich auf engere Toleranzen, monatliche Gespräche und ein klares Eskalationsverfahren. Ob sich die Zusammenarbeit erholt, hängt von den nächsten drei Lieferungen ab, die der Werkleiter persönlich prüfen will.']],
+    long: ['Wir unterschreiben den Vertrag noch in diesem Monat.', 'Ich möchte die neuen Zahlen bis Donnerstag sehen.', 'Das Angebot steht, und der Preis ist nicht verhandelbar.', 'Wir verlängern die Frist nicht noch einmal.', 'Ich empfehle, mit dem kleineren Standort zu beginnen.', 'Ich sehe das anders, und zwar aus folgendem Grund.'],
     twister: 'Fischers Fritze fischt frische Fische',
     shadow: [['Tagesschau', 'https://www.tagesschau.de/multimedia/livestreams'], ['Deutschlandfunk', 'https://www.deutschlandfunk.de/live']],
     sentences: ['Wir liefern am Freitag.', 'Ich empfehle die zweite Variante.', 'Die Zahlen stützen das nicht.', 'Wir brauchen heute eine Entscheidung.', 'Das haben wir so nicht vereinbart.', 'Das übernehme ich.', 'Mein Vorschlag ist folgender.', 'Ich fasse den nächsten Schritt zusammen.'],
   },
+};
+
+// Word pairs. 'len': the first word has the longer vowel, which can be measured. 'ear': the difference is in the
+// consonant itself and is left to the ear.
+const PAIRS = {
+  en: [['leave', 'leaf', 'len'], ['bad', 'bat', 'len'], ['bed', 'bet', 'len'], ['prize', 'price', 'len'], ['bag', 'back', 'len'], ['three', 'free', 'ear'], ['vest', 'west', 'ear'], ['thin', 'fin', 'ear']],
+  de: [['Staat', 'Stadt', 'len'], ['Beet', 'Bett', 'len'], ['Miete', 'Mitte', 'len'], ['Hüte', 'Hütte', 'len'], ['Ofen', 'offen', 'len'], ['einem', 'einen', 'ear']],
 };
 
 const FILL = {
@@ -364,6 +385,16 @@ const isFull = d => { const x = DB.days[d]; return !!x && STEPS.every(s => x[s.i
 // A day counts once anything was practised: one of the five daily exercises, an extra or the weekly recording.
 const isPart = d => { const x = DB.days[d]; return (!!x && (STEPS.some(s => x[s.id]) || !!x.extra)) || Object.values(DB.last || {}).some(l => l.d === d); };
 function dayNo() { if (!DB.start) return 1; return daysBetween(DB.start, today()) + 1; }
+// The reading text changes daily and gets harder: levels 1 and 2 in the first two weeks, all three after that,
+// levels 2 and 3 from week five. Every seventh day the same benchmark text
+// comes back, so results on identical words can be compared over the weeks. Scores are percentages, and
+// every text is read at the same pace, so other days compare as well.
+function textFor(lang = langFor(), n = dayNo()) {
+  const T = TEXT[lang];
+  if ((n - 1) % 7 === 0) return { text: T.passage, bench: true, lvl: 0, label: 'Benchmark text' };
+  const stage = Math.floor((n - 1) / 14), pool = T.more.filter(x => stage === 0 ? x[0] <= 2 : stage === 1 ? true : x[0] >= 2), x = pool[(n - Math.ceil(n / 7)) % pool.length];
+  return { text: x[1], bench: false, lvl: x[0], label: `Level ${x[0]} text` };
+}
 // Languages alternate by programme day; a manual choice for a day wins.
 function langFor(d = today()) { return DB.lang[d] || ((DB.start ? daysBetween(DB.start, d) : 0) % 2 === 0 ? 'en' : 'de'); }
 
@@ -751,6 +782,35 @@ function follower() {
   };
 }
 
+// The phone's own voice reads a word or sentence aloud as a model to copy. Resolves when it has finished.
+const Say = {
+  ok: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
+  speak(text, lang, rate = 0.9) {
+    return new Promise(res => {
+      if (!this.ok) return res(false);
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text), tag = lang === 'de' ? 'de-DE' : 'en-GB', norm = v => v.lang.replace('_', '-');
+        const vs = speechSynthesis.getVoices().filter(v => norm(v).startsWith(lang));
+        const v = vs.find(v => norm(v) === tag && /enhanced|premium/i.test(v.name)) || vs.find(v => norm(v) === tag) || vs[0];
+        u.lang = tag; if (v) u.voice = v; u.rate = rate;
+        let done = false; const end = ok => { if (!done) { done = true; res(ok); } };
+        u.onend = () => end(true); u.onerror = () => end(false); setTimeout(() => end(false), 2500 + text.length * 130);
+        speechSynthesis.speak(u);
+      } catch (e) { res(false); }
+    });
+  },
+};
+// The pitch of one spoken sentence as a line, with the last quarter picked out.
+function contour(cv, fr, good) {
+  const v = fr.filter(f => f.hz).map(f => f.hz); if (v.length < 8) return;
+  const { g, w, h } = fitCanvas(cv, 84), mid = median(v), st = v.map(x => Math.max(-7, Math.min(7, semis(x, mid))));
+  const sm = st.map((_, i) => median(st.slice(Math.max(0, i - 3), i + 4))), X = i => 10 + i / (sm.length - 1) * (w - 20), Y = s => h / 2 - s / 7 * (h / 2 - 10), k = Math.floor(sm.length * 0.75);
+  g.clearRect(0, 0, w, h); g.lineWidth = 3; g.lineJoin = g.lineCap = 'round';
+  g.beginPath(); for (let i = 0; i <= k; i++) g.lineTo(X(i), Y(sm[i])); g.strokeStyle = css('--muted'); g.stroke();
+  g.beginPath(); for (let i = k; i < sm.length; i++) g.lineTo(X(i), Y(sm[i])); g.strokeStyle = good ? css('--accent') : css('--flame'); g.lineWidth = 5; g.stroke();
+}
+
 /* ---------- Game 2: hold the note ---------- */
 function sustain() {
   const goal = Math.max(8, Math.min(30, Math.round(bests().note || 8)));
@@ -811,13 +871,13 @@ function sustain() {
 /* ---------- Game 3: crisp reading ---------- */
 // A highlight moves through the paragraph at a slow, fixed pace: once exaggerated, once normal.
 function crisp() {
-  const lang = langFor(), L = TEXT[lang], all = L.passage.split(/\s+/);
+  const lang = langFor(), L = TEXT[lang], TX = textFor(lang), all = TX.text.split(/\s+/);
   // Each pass reads to the end of the sentence that reaches the given number of words: about 25 and 35 seconds.
   const upTo = n => { let i = Math.min(all.length, n) - 1; while (i < all.length - 1 && !/[.!?]$/.test(all[i])) i++; return all.slice(0, i + 1); };
   const PASS = [{ wpm: 105, cue: 'Exaggerate. Big mouth movements, hit every final sound.', hit: true, toks: upTo(40) }, { wpm: 135, cue: 'Now read normally, but keep it crisp.', hit: false, toks: upTo(75) }];
   const mark = w => esc(w).replace(/([^aeiouäöüy\d\W_]+)([^\p{L}]*)$/iu, '<b>$1</b>$2');
   return run(`Crisp reading: ${L.name}`, ui => {
-    ui.body.innerHTML = `<h3 id="ph"></h3><p class="cue" id="cue"></p><div class="passage pace" id="pp"></div>
+    ui.body.innerHTML = `<h3 id="ph"></h3><p class="cue" id="cue"></p><div class="passage pace" id="pp"></div><p class="small muted">${TX.bench ? 'Benchmark text: the same one every seventh day, so you can compare.' : TX.label + '. The text changes daily.'}</p>
       <p class="small muted">${ui.mic ? 'Read aloud and stay with the highlight. The app listens for how hard your consonants hit, how clearly syllables separate, and whether you keep the pace.' : 'Stay with the highlight. The microphone is off, so this is not scored.'}</p>`;
     ui.foot.innerHTML = '<button class="btn wide" id="skip">Skip this pass</button>';
     let p = -1, t = 0, idx = -1, spans = [], m8 = null, t2 = 0;
@@ -845,7 +905,7 @@ function crisp() {
       const text = words(said).filter(w => !um.test(w)).join(' '), orig = sp && sp.timed ? PASS[1].toks : [...(res[0] ? PASS[0].toks : []), ...PASS[1].toks];
       const c = res[1] && words(text).length >= orig.length * 0.3 ? compare(orig.join(' '), text) : null;
       if (c) parts.unshift(['Words understood', `${c.total - Math.min(c.total, c.errors)} of ${c.total}`, ramp(1 - c.errors / c.total, 0.6, 1), 5]);
-      ui.end({ lang, passes: got.length, cons: main.cons, depth: main.depth, lag: main.lag, heard: c ? Math.round((1 - c.errors / c.total) * 100) : null, ...rate(parts) });
+      ui.end({ lang, bench: TX.bench, lvl: TX.lvl, miss: c ? [...new Set(c.missed)].slice(0, 14) : null, passes: got.length, cons: main.cons, depth: main.depth, lag: main.lag, heard: c ? Math.round((1 - c.errors / c.total) * 100) : null, ...rate(parts) });
     };
     const next = () => {
       close(); p++; t = -2; idx = -1; m8 = fresh();
@@ -922,7 +982,7 @@ function calibrate() {
 }
 async function project(seconds = 90) {
   if ((await Mic.on()) && DB.base == null && (await calibrate()) == null) { toast('Talking level not set, so projection did not start'); return null; }
-  const L = TEXT[langFor()], GOAL = 40;
+  const L = { passage: textFor().text }, GOAL = 40;
   return run('Projection', ui => {
     ui.body.innerHTML = `<div class="row between"><div class="clock sm num" id="c">${clock(seconds)}</div><span class="pill gold num" id="zs">0 / ${GOAL}s in zone</span></div>
       ${ui.mic ? `<div class="pbar gold"><i id="pw" style="width:0"></i></div>${meterHTML}<p class="cue" id="hint">Read aloud to a point across the room.</p>` : '<p class="cue">Read aloud to a point across the room. Push from your breath, not your throat.</p>' + micNote(false)}
@@ -967,35 +1027,45 @@ function judge(fr) {
   return { fall: Math.round(fall * 10) / 10, hold: Math.round(hold * 10) / 10, start: Math.round(first * 10) / 10 };
 }
 function finish(count = 3) {
-  const L = TEXT[langFor()], pool = L.sentences.slice().sort(() => Math.random() - 0.5).slice(0, count);
+  const lang0 = langFor(), L = TEXT[lang0], src = dayNo() > 14 ? L.sentences.concat(L.long) : L.sentences, pool = src.slice().sort(() => Math.random() - 0.5).slice(0, count);
   return run('Strong finish', ui => {
-    let i = -1, on = false, t = 0, quiet = 0, fr = [], ticks = 0, said = 0; const falls = [], holds = [];
+    let i = -1, on = false, t = 0, quiet = 0, fr = [], oks = []; const falls = [], holds = [];
     const next = () => {
       i++;
-      if (i >= pool.length) return ui.end(said ? { ticks, of: said * 3, ...(ui.mic && falls.length ? rate([
-        ['Checks passed', `${ticks} of ${said * 3}`, ticks / (said * 3) * 100, 6],
-        ['Pitch drop at the end', `${Math.round(-mean(falls) * 10) / 10} semitones`, ramp(-mean(falls), 0, 3), 2],
-        ['Volume held to the end', `${mean(holds) >= 0 ? '+' : ''}${Math.round(mean(holds) * 10) / 10} dB`, ramp(mean(holds), -9, -1), 2]]) : NOMIC) } : (toast('Nothing said, not counted'), null));
+      const said = ui.mic ? oks.length : i, ticks = oks.flat().filter(Boolean).length, n = k => oks.filter(o => o[k]).length;
+      if (i >= pool.length) return ui.end(said ? { ticks, of: said * 3, said, nS: n(0), nP: n(1), nV: n(2), ...(ui.mic && falls.length ? rate([
+        ['Pitch fell on the last word', `${n(1)} of ${said} sentences`, n(1) / said * 100, 4],
+        ['Volume held to the end', `${n(2)} of ${said} sentences`, n(2) / said * 100, 3],
+        ['Full volume from the first word', `${n(0)} of ${said} sentences`, n(0) / said * 100, 3]]) : NOMIC) } : (toast('Nothing said, not counted'), null));
       ui.body.innerHTML = `<h3>Sentence ${i + 1} of ${pool.length}</h3><div class="passage" style="font-size:24px;font-weight:700">${esc(pool[i])}</div>
-        <p class="cue" id="cue">${ui.mic ? 'Breathe in. Say it when you are ready.' : 'Breathe in, start at full volume, let the pitch fall at the end.'}</p><div id="out" class="verdict"></div>${micNote(ui.mic)}`;
+        ${Say.ok ? '<button class="btn" id="hear" style="justify-self:start">Hear it said well</button>' : ''}
+        <p class="cue" id="cue">${ui.mic ? 'Breathe in. Say it when you are ready.' : 'Breathe in, start at full volume, let the pitch fall at the end.'}</p><canvas id="ct" hidden></canvas><div id="out" class="verdict"></div>${micNote(ui.mic)}`;
+      if ($('#hear')) $('#hear').onclick = async e => {
+        const b = e.currentTarget, was = on; on = false; b.disabled = true; b.textContent = 'Listen: the last word drops';
+        const ok = await Say.speak(pool[i], lang0, 0.85); b.disabled = false; b.textContent = 'Hear it again';
+        if (!ok) toast('This phone gave no voice for that');
+        setTimeout(() => { if (was && !$('#out').innerHTML) { fr = []; t = 0; quiet = 0; on = true; } }, 400);
+      };
       ui.foot.innerHTML = ui.mic ? '<button class="btn wide" id="nx">Skip</button>' : '<button class="btn primary wide" id="nx">Said it</button>';
-      $('#nx').onclick = () => { if (!ui.mic) said++; next(); };
+      $('#nx').onclick = next;
       on = ui.mic; t = 0; quiet = 0; fr = [];
     };
     const show = () => {
       on = false;
       const r = judge(fr);
       if (!r) { $('#cue').textContent = 'Did not catch that. Say the whole sentence a little louder.'; on = true; t = 0; quiet = 0; fr = []; return; }
-      said++; falls.push(r.fall); holds.push(r.hold); DB.drills.push({ d: today(), ...r }); if (DB.drills.length > 200) DB.drills.shift();
-      const ok = [r.start > -3, r.fall <= -1, r.hold > -5]; ticks += ok.filter(Boolean).length;
+      falls.push(r.fall); holds.push(r.hold); DB.drills.push({ d: today(), ...r }); if (DB.drills.length > 200) DB.drills.shift();
+      const ok = [r.start > -3, r.fall <= -1, r.hold > -5]; oks.push(ok);
+      const ct = $('#ct'); ct.hidden = false; contour(ct, fr, ok[1]);
       const line = (good, label, msg) => `<b class="${good ? 'ok' : 'no'}">${label}</b><span>${msg}</span>`;
-      $('#cue').textContent = ok.every(Boolean) ? 'That landed.' : 'Close. Read the notes, then go on.';
+      $('#cue').textContent = ok.every(Boolean) ? 'That landed. The line is your pitch, the thick part is the ending.' : 'Not yet. The line is your pitch: the thick ending should sit lower than the rest.';
       $('#out').innerHTML =
         line(ok[0], 'Start', ok[0] ? 'Full volume from the first word.' : 'You crept in. Breathe first, then start at full volume.') +
         line(ok[1], 'Pitch', ok[1] ? `Fell by ${Math.abs(r.fall)} semitones at the end.` : r.fall > 1 ? 'Rose at the end, which sounds like a question.' : 'Stayed flat. Let it drop on the last word.') +
         line(ok[2], 'Volume', ok[2] ? 'Held to the end.' : `Faded by ${Math.abs(Math.round(r.hold))} dB. Finish at the same volume.`);
-      ui.foot.innerHTML = `<button class="btn primary wide" id="nx">${i === pool.length - 1 ? 'Finish' : 'Next sentence'}</button>`;
-      $('#nx').onclick = next; beep(ok.every(Boolean) ? 880 : 520, 110);
+      ui.foot.innerHTML = `<button class="btn wide" id="ag">Say it again</button><button class="btn primary wide" id="nx">${i === pool.length - 1 ? 'Finish' : 'Next sentence'}</button>`;
+      $('#nx').onclick = next;
+      $('#ag').onclick = () => { oks.pop(); falls.pop(); holds.pop(); $('#out').innerHTML = ''; $('#ct').hidden = true; $('#cue').textContent = 'Breathe in. Say it when you are ready.'; ui.foot.innerHTML = '<button class="btn wide" id="nx">Skip</button>'; $('#nx').onclick = next; fr = []; t = 0; quiet = 0; on = true; }; beep(ok.every(Boolean) ? 880 : 520, 110);
     };
     next();
     return {
@@ -1009,6 +1079,60 @@ function finish(count = 3) {
       },
     };
   }, true, langFor());
+}
+
+/* ---------- Extras: word pairs ---------- */
+// Both words of a pair are said one after the other. For pairs that differ in vowel length the vowel of
+// each word is timed and compared, which needs no speech recognition: single words are too short for that.
+function pairs() {
+  const lang = langFor(), P = PAIRS[lang];
+  return run('Word pairs', ui => {
+    let i = -1, on = false, isl = [], cur = null, quiet = 0, good = 0, judged = 0;
+    const listen = () => { isl = []; cur = null; quiet = 0; on = ui.mic && P[i][2] === 'len'; };
+    const next = () => {
+      i++;
+      if (i >= P.length) return ui.end(judged ? { good, judged, ...rate([['Pairs kept apart', `${good} of ${judged}`, good / judged * 100, 1]]) } : { ...NOMIC });
+      const [a, b, kind] = P[i];
+      ui.body.innerHTML = `<h3>Pair ${i + 1} of ${P.length}</h3><div class="passage" style="font-size:30px;font-weight:800;text-align:center">${esc(a)} &nbsp;&middot;&nbsp; ${esc(b)}</div>
+        ${Say.ok ? '<button class="btn" id="hear" style="justify-self:start">Hear both</button>' : ''}
+        <p class="cue" id="cue">${kind === 'len' ? (ui.mic ? `Say "${esc(a)}", pause, then "${esc(b)}".` : `Say "${esc(a)}", then "${esc(b)}".`) : 'Listen, then copy. Say both a few times.'}</p>
+        <p class="muted">${kind === 'len' ? `"${esc(a)}" has the long vowel, "${esc(b)}" the short one. The app times the vowel of each word.` : 'These two differ in one consonant. That cannot be measured reliably on a phone, so judge it by ear against the model voice.'}</p>
+        <div id="out" class="verdict"></div>${micNote(ui.mic)}`;
+      ui.foot.innerHTML = `<button class="btn ${kind === 'len' && ui.mic ? '' : 'primary'} wide" id="nx">${kind === 'len' && ui.mic ? 'Skip' : i === P.length - 1 ? 'Finish' : 'Next pair'}</button>`;
+      $('#nx').onclick = next;
+      if ($('#hear')) $('#hear').onclick = async e => {
+        const btn = e.currentTarget; on = false; btn.disabled = true;
+        const ok = await Say.speak(a, lang, 0.8) && (await new Promise(r => setTimeout(r, 350)), await Say.speak(b, lang, 0.8));
+        btn.disabled = false; btn.textContent = 'Hear both again'; if (!ok) toast('This phone gave no voice for that');
+        setTimeout(() => { if (!$('#out').innerHTML) listen(); }, 400);
+      };
+      listen();
+    };
+    const verdict = () => {
+      on = false; judged++;
+      const [a, b] = P[i], x = isl[0].v, y = isl[1].v, ok = x >= y * 1.2; if (ok) good++;
+      const s = v => (Math.round(v * 100) / 100).toFixed(2) + ' s';
+      $('#cue').textContent = ok ? 'Clearly different.' : 'They came out almost the same.';
+      $('#out').innerHTML = `<b class="${ok ? 'ok' : 'no'}">${esc(a)}</b><span>vowel ${s(x)}</span><b class="${ok ? 'ok' : 'no'}">${esc(b)}</b><span>vowel ${s(y)}</span>
+        <b></b><span>${ok ? `"${esc(a)}" was ${Math.round(x / y * 10) / 10} times as long. That is the difference a listener hears.` : x < y * 0.95 ? `"${esc(a)}" came out shorter than "${esc(b)}". Stretch the vowel in "${esc(a)}" and cut "${esc(b)}" short.` : `A listener could hear either word. Hold the vowel in "${esc(a)}" about half as long again, and clip "${esc(b)}".`}</span>`;
+      ui.foot.innerHTML = `<button class="btn wide" id="ag">Say them again</button><button class="btn primary wide" id="nx">${i === P.length - 1 ? 'Finish' : 'Next pair'}</button>`;
+      $('#nx').onclick = next; beep(ok ? 880 : 520, 110);
+      $('#ag').onclick = () => { judged--; if (ok) good--; $('#out').innerHTML = ''; $('#cue').textContent = `Say "${a}", pause, then "${b}".`; ui.foot.innerHTML = '<button class="btn wide" id="nx">Skip</button>'; $('#nx').onclick = next; listen(); };
+    };
+    next();
+    return {
+      tick(dt, m) {
+        if (!on) return;
+        if (m.db > Mic.noise + 12) { (cur = cur || []).push([dt, Mic.split().lo]); quiet = 0; }
+        else {
+          quiet += dt;
+          // The vowel of a word: the time its vowel band stays within 10 dB of its loudest moment.
+          if (cur && quiet > 0.3) { const pk = Math.max(...cur.map(x => x[1])), v = cur.filter(x => x[1] > pk - 10).reduce((a, x) => a + x[0], 0); if (v >= 0.06) isl.push({ v }); cur = null; }
+          if (isl.length >= 2 && quiet > 0.6) verdict();
+        }
+      },
+    };
+  });
 }
 
 /* ---------- Extras: timed practice and recording ---------- */
@@ -1426,7 +1550,20 @@ function markPassage(text, flags) {
 const EX = { straw: () => straw(60), sustain, crisp, project: () => project(90), finish: () => finish(3) };
 function resultLines(id, r) {
   if (id === 'sustain' && r.jit != null) return `<p class="small muted num">Jitter ${r.jit}% &middot; shimmer ${r.shim}% &middot; ${r.steady} of ${r.reps.length} notes steady</p>`;
-  if (id === 'crisp' && r.score != null) return `<p class="small muted">${r.heard == null ? 'Measured by sound. Switch on transcription in Settings to also check which words came out clearly. ' : 'Words understood: your reading was transcribed and compared with the text. '}Consonant strength compares the hiss and click of consonants with the vowels around them. Exaggerate more and it rises.</p>`;
+  if (id === 'crisp' && r.score != null) {
+    const low = r.parts.filter(x => x[0] !== 'Words understood').sort((a, b) => a[2] - b[2])[0];
+    const tip = { 'Consonant strength': 'Your consonants were soft. Hit the last sound of each word: t, k, p, s and the German -en.', 'Syllables kept apart': 'Syllables ran together. Open your mouth wider on the vowels and give each syllable its own beat.', 'Kept the pace': 'You left the highlight. Stay on the highlighted word, even when it feels slow.' }[low && low[2] < 75 ? low[0] : ''];
+    const old = Object.keys(DB.days).sort().filter(d => d < today() && DB.days[d].crisp && DB.days[d].crisp.bench && DB.days[d].crisp.score != null).pop();
+    return `<div class="card tips"><h3>To work on</h3><ul class="plain">
+      ${r.heard != null && r.heard < 50 ? '<li>Fewer than half the words were understood. Read more slowly and more loudly first; single words matter after that.</li>' : r.miss && r.miss.length ? `<li><b>Not understood:</b> ${r.miss.map(esc).join(', ')}. Say each one slowly three times, finishing the last sound.</li>` : r.heard != null ? '<li>Every word was understood.</li>' : ''}
+      ${tip ? `<li>${tip}</li>` : '<li>Sound, syllables and pace were all solid. Keep the same clarity at normal speed.</li>'}</ul></div>
+      <p class="small muted">${r.bench ? `Benchmark text${old ? `: last time ${DB.days[old].crisp.score} (${niceDate(old)})` : ', first reading. It returns every seventh day'}.` : r.lvl ? `Level ${r.lvl} text.` : ''} ${r.heard == null ? 'Measured by sound. Switch on transcription in Settings to also see which words were not understood.' : 'Your reading was written down and compared with the text.'}</p>`;
+  }
+  if (id === 'finish' && r.said && r.score != null) {
+    const bad = [[r.nP, 'your pitch stayed level or rose at the end, which sounds unsure or like a question. Let the last word drop, as if you were putting something down'], [r.nV, 'your voice faded before the end. Keep the breath going through the last word'], [r.nS, 'you started quietly. Breathe in first and give the first word full volume']].filter(x => x[0] < r.said).sort((a, b) => a[0] - b[0])[0];
+    return `<div class="card tips"><h3>What this means</h3><ul class="plain"><li>A sentence lands when it starts at full volume, keeps that volume, and drops in pitch on the last word.</li>
+      <li>${bad ? `On ${r.said - bad[0]} of ${r.said} sentence${r.said > 1 ? 's' : ''} ${bad[1]}.` : 'All of them landed. Use the same ending in your next call.'}</li></ul></div>`;
+  }
   if (r.score == null) return '<p class="muted">Done without the microphone, so not scored.</p>';
   return '';
 }
@@ -1437,7 +1574,7 @@ async function doStep(id) {
   const r = await EX[id]();
   if (!r) { Talk.cancel(); return null; }
   // What was said in the speaking exercises, with fillers counted against the text that was on screen.
-  const lang = langFor(), T = TEXT[lang], reads = { crisp: T.passage, project: T.passage, finish: T.sentences.join(' ') };
+  const lang = langFor(), T = TEXT[lang], reads = { crisp: textFor(lang).text, project: textFor(lang).text, finish: T.sentences.concat(T.long).join(' ') };
   const sp = reads[id] ? spoken(await Talk.wait(holdScreen), lang, reads[id]) : null;
   Talk.cancel();
   if (sp) r.sp = { n: sp.n, found: sp.found };
@@ -1479,10 +1616,11 @@ async function doRoutine() {
 let tab = 'today', wkLang = null;
 const view = $('#view');
 function show(t) {
+  const y = !t || t === tab ? view.scrollTop : 0;
   tab = t || tab;
   for (const b of document.querySelectorAll('#tabs button')) b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   ({ today: vToday, extras: vExtras, weekly: vWeekly, progress: vProgress, guide: vGuide })[tab]();
-  view.scrollTop = 0;
+  view.scrollTop = y;
 }
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.tab); };
 const langSeg = lang => `<div class="seg" id="lang"><button data-l="en" aria-pressed="${lang === 'en'}">English</button><button data-l="de" aria-pressed="${lang === 'de'}">Deutsch</button></div>`;
@@ -1518,6 +1656,7 @@ function vExtras() {
     ['shadow', 'Shadowing', '4 min: talk along with a clear speaker', () => timed(`Shadowing: ${L.name}`, 240, `<p class="cue">Play a clear speaker and talk along half a second behind, copying rhythm and pauses.</p><p>${L.shadow.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' &middot; ')}</p><p class="small muted">These open in the browser and need a connection. Use headphones. Offline, shadow any saved podcast.</p>`)],
     ['free', 'Speak freely', '2 min, recorded: your 60-second introduction', () => talkTake('Speak freely', 120, 'free', '<p class="cue">Explain something you really have to say. One point per sentence, then pause.</p>')],
     ['nofill', 'No-filler minute', '1 min: transcribes you and counts every filler word', () => { const T = TOPICS[langFor()]; return talkTake('No-filler minute', 60, 'free', `<h3>Talk about</h3><p class="cue" style="font-size:22px">${esc(T[Math.floor(Math.random() * T.length)])}</p>`); }],
+    ['pairs', 'Word pairs', `${PAIRS[lang][0][0]} / ${PAIRS[lang][0][1]}: hear it, say it, get checked`, pairs],
     ['finish5', 'Strong finish, long', '5 sentences', () => finish(5)],
   ];
   view.innerHTML = `
@@ -1525,12 +1664,13 @@ function vExtras() {
     <div class="card path">${X.map(([id, name, sub]) => { const l = (DB.last || {})[id], sc = l && lastScore(l); return `<div class="node two"><button class="nmain" data-x="${id}"><span class="dot">+</span><span><b>${name}</b><small>${sub}</small></span>${l ? '' : '<small class="muted">Start</small>'}</button>${l ? `<button class="pill gold num" data-last="${id}" aria-label="Last result of ${name}" style="min-height:36px">${sc != null ? sc : 'Last'} &rsaquo;</button>` : ''}</div>`; }).join('')}</div>
     <div class="card"><div class="row between"><h2>Clarity: ${L.name}</h2>${langSeg(lang)}</div>
       <ul class="plain">${L.focus.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
-      <p><b>Pairs:</b> ${L.pairs.map(esc).join(', ')}</p><p><b>Drill:</b> ${esc(L.twister)}. Slowly first, speed up only while it stays clean.</p></div>
+      <p><b>Pairs, tap to hear:</b></p><div class="row">${L.pairs.map(x => `<button class="pill" data-say="${esc(x.replace(' / ', '. ').replace(/-/g, ''))}." style="min-height:36px">${esc(x)}</button>`).join('')}</div><p><b>Drill:</b> ${esc(L.twister)}. Slowly first, speed up only while it stays clean.</p></div>
     <div class="card"><h2>To sound more authoritative</h2><ul class="plain">
       <li>Breathe in before you speak, and start at full volume</li><li>Finish sentences at the same volume, with your pitch falling</li>
       <li>Slow down, and pause instead of saying "um"</li><li>Do not force your voice lower: that strains it</li>
       <li>One point per sentence, then pause</li><li>Say figures and names more slowly than feels natural</li></ul>
       ${last.length ? `<p class="small muted">Last ${last.length} sentences: pitch fell in ${last.filter(x => x.fall <= -1).length}, volume held in ${last.filter(x => x.hold > -5).length}.</p>` : ''}</div>`;
+  view.querySelectorAll('[data-say]').forEach(b => b.onclick = async () => { if (!(await Say.speak(b.dataset.say, lang, 0.8))) toast('This phone gave no voice for that'); });
   view.querySelectorAll('[data-last]').forEach(b => b.onclick = async () => { if (await lastCard(b.dataset.last)) view.querySelector(`[data-x="${b.dataset.last}"]`).click(); });
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     if (b.dataset.x === 'nofill' && ((DB.stt == null && !DB.sttAsked) || (DB.stt && DB.eng == null && !DB.engAsked))) { DB.sttAsked = DB.engAsked = 1; save(); await sttSetup(); }
@@ -1611,8 +1751,12 @@ function vProgress() {
   const start = DB.start || today(), k = streak(), dates = Object.keys(DB.days).sort();
   const series = f => dates.map(d => ({ d, v: f(DB.days[d]) })).filter(p => p.v != null && p.v > 0);
   const hist = dates.filter(d => isPart(d)).slice(-14).reverse();
+  // Eight calendar weeks from the Monday of the week the programme started.
+  const mon = shift(start, -((asDate(start).getDay() + 6) % 7));
+  const cal = Array.from({ length: PLAN_DAYS }, (_, k) => { const d = shift(mon, k); return { d, in: d >= start, st: isFull(d) ? 'full' : isPart(d) ? 'some' : DB.frozen[d] ? 'ice' : '' }; });
   const charts = [
     ['Daily score', '', dates.map(d => ({ d, v: dayScore(d) })).filter(x => x.v != null)],
+    ['Crisp reading on the benchmark text', '', dates.map(d => ({ d, v: DB.days[d].crisp && DB.days[d].crisp.bench ? DB.days[d].crisp.score : null })).filter(x => x.v != null)],
     ['Crisp reading: consonant strength', ' dB', dates.map(d => ({ d, v: DB.days[d].crisp && DB.days[d].crisp.cons })).filter(x => x.v != null)],
     ['No-filler minute: fillers a minute', '', (DB.nf || []).map(x => ({ d: x.d, v: x.pm }))],
     ['Longest steady note', 's', series(x => x.sustain && x.sustain.best)],
@@ -1631,8 +1775,11 @@ function vProgress() {
       ${hist.map(d => `<tr><td>${asDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>${STEPS.map(x => { const e = DB.days[d][x.id]; return `<td class="r">${e ? (e.score != null ? e.score : 'done') : '-'}</td>`; }).join('')}<td class="r"><b>${dayScore(d) != null ? dayScore(d) : '-'}</b></td></tr>`).join('')}</table>` : '<p class="muted">Your scores appear here after the first exercise.</p>'}
       <p class="small muted">Every result is saved on this phone as soon as an exercise ends. Scores are out of 100. A backup is in Settings.</p></div>
     <div class="card"><h2>Milestones</h2><div class="badges">${MILES.map(m => `<div class="badge ${Math.max(DB.best, k) >= m ? 'got' : ''}"><i>${m}</i>days</div>`).join('')}</div></div>
-    <div class="card"><h2>8 weeks</h2><div class="grid56">${Array.from({ length: PLAN_DAYS }, (_, i) => { const d = shift(start, i); return `<i class="${isFull(d) ? 'full' : isPart(d) ? 'some' : DB.frozen[d] ? 'ice' : ''}${d === today() ? ' now' : ''}"></i>`; }).join('')}</div>
-      <p class="small muted">Filled: all five. Tinted: at least one. Blue: streak freeze. Voice training takes about 6 to 8 weeks to show.</p></div>
+    <div class="card"><h2>Your 8 weeks</h2><p class="muted">Week ${Math.min(8, Math.floor(daysBetween(mon, today()) / 7) + 1)} of 8 &middot; practised on ${cal.filter(c => c.in && c.st).length} of ${cal.filter(c => c.in && c.d <= today()).length} days so far</p>
+      <div class="cal"><span></span>${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<b>${x}</b>`).join('')}
+        ${cal.map((c, k) => `${k % 7 ? '' : `<span>Wk ${k / 7 + 1}</span>`}<i class="${c.in ? c.st : 'out'}${c.d === today() ? ' now' : ''}${c.in && c.d > today() ? ' next' : ''}">${c.st === 'full' || c.st === 'some' ? CHECK : c.in ? asDate(c.d).getDate() : ''}</i>`).join('')}</div>
+      <div class="key"><span><i class="full"></i>all five</span><span><i class="some"></i>some practice</span><span><i class="ice"></i>streak freeze</span><span><i></i>missed or still to come</span></div>
+      <p class="small muted">Voice training takes about 6 to 8 weeks to show.</p></div>
     ${charts.map(([name, unit, pts], i) => pts.length > 1 ? `<div class="card"><h2>${name}</h2><canvas id="ch${i}"></canvas>${NOTE[name] ? `<p class="small muted">${NOTE[name]}</p>` : ''}</div>` : '').join('')}
     ${charts.some(c => c[2].length < 2) ? `<div class="card"><h2>Still to come</h2><p class="muted">A chart appears once there are two days of results: ${charts.filter(c => c[2].length < 2).map(c => c[0].toLowerCase()).join(', ')}.</p></div>` : ''}`;
   charts.forEach(([, unit, pts], i) => { if (pts.length > 1) lineChart($('#ch' + i), pts, unit); });
@@ -1659,7 +1806,7 @@ function vGuide() {
       <li><b>Exercise:</b> breathe through your nose when you can, then drink and hum gently afterwards</li>
       <li><b>Quiet days:</b> the 2-minute Quick warm-up under Extras before your first call</li>
       <li><b>When it is hoarse:</b> rest it, and avoid both whispering and loud talking</li></ul></div>
-    <div class="card"><h2>Streak rules</h2><ul class="plain"><li>One exercise a day keeps your streak</li><li>All five make a perfect day, with bonus XP</li><li>Every 7 days you earn a streak freeze, two at most. It covers one missed day automatically</li></ul></div>`;
+`;
   view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
 }
 
@@ -1680,6 +1827,7 @@ const Get = {
 };
 function settings() {
   const host = $('#runHost'), q = x => host.querySelector(x), sens = DB.sens == null ? 1 : DB.sens, exact = ENG() === 'v';
+  const y0 = Get.open() ? q('.body').scrollTop : 0;
   host.innerHTML = `<div class="run" role="dialog" aria-modal="true" aria-label="Settings">
     <div class="top"><h1 style="flex:1">Settings</h1><button class="btn" id="sDone" style="min-height:40px;padding:8px 16px">Done</button></div>
     <div class="body">
@@ -1708,6 +1856,7 @@ function settings() {
         <div class="li"><div><b>Backup</b><small>Scores and streak, not recordings.</small></div><div class="row" style="flex-wrap:nowrap"><button class="btn" id="bak">Save</button><label class="btn" style="display:inline-flex;align-items:center;justify-content:center">Restore<input type="file" id="res" accept="application/json,.json" hidden></label></div></div>
       </div>
     </div></div>`;
+  q('.body').scrollTop = y0;
   q('#sDone').onclick = () => { host.innerHTML = ''; show(); };
   q('#lang').onclick = e => { const b = e.target.closest('button'); if (b) { DB.lang[today()] = b.dataset.l; save(); settings(); } };
   const rt = q('#rt'), a = q('#rAdd');
