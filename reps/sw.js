@@ -1,5 +1,5 @@
 // Offline cache for Daily reps. Bump VERSION when any file here changes.
-const VERSION = 'reps-v7';
+const VERSION = 'reps-v8';
 const MODEL_CACHE = 'reps-models-1';
 const SHELL = ['./', 'index.html', 'stt.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 // The camera models are large and never change, so they are fetched once and then served from the cache.
