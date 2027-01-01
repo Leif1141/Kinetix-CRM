@@ -141,6 +141,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; }
 td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
 textarea { width: 100%; min-height: 130px; font: inherit; color: inherit; background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; }
 .passage { background: var(--bg); border-radius: 10px; padding: 12px; font-size: 17px; line-height: 1.6; }
+.spk { text-align: left; width: 100%; }
 .tscript { text-align: left; line-height: 1.6; max-height: 32vh; overflow: auto; }
 .tscript mark { background: var(--accent-soft); color: var(--bad); font-weight: 700; border-radius: 4px; padding: 0 3px; }
 .jumps { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 8px 0; }
@@ -309,15 +310,6 @@ const KEY = 'voice:v1';
 let DB = { start: null, days: {}, base: null, lang: {}, drills: [], dict: [], hes: [], fill: [], seen: {}, intro: false, freezes: 0, frozen: {}, best: 0, xp: 0, remind: null };
 try { Object.assign(DB, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
-// The precise speech model needs a lot of memory. If the app was closed by the phone while that model was at work
-// (the note below is still there), and that happens twice, fall back to the small model.
-try {
-  if (localStorage.getItem('voice:busy')) {
-    localStorage.removeItem('voice:busy'); DB.crash = (DB.crash || 0) + 1;
-    if (DB.crash >= 2 && DB.eng === 'v') { DB.eng = 'w'; DB.engFail = 1; DB.crash = 0; setTimeout(() => toast('The precise speech model did not run on this phone. Using the small one.'), 1500); }
-    save();
-  }
-} catch (e) {}
 const idb = (() => {
   let p = null;
   const open = () => p || (p = new Promise((res, rej) => {
@@ -436,7 +428,7 @@ const Mic = {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
       if (this.ctx.state !== 'running') await this.ctx.resume();
-      const src = this.ctx.createMediaStreamSource(this.stream);
+      const src = this.src = this.ctx.createMediaStreamSource(this.stream);
       this.an = this.ctx.createAnalyser(); this.an.fftSize = 2048;
       this.an.smoothingTimeConstant = 0.2; src.connect(this.an);
       this.buf = new Float32Array(this.an.fftSize); this.fr = new Float32Array(this.an.frequencyBinCount);
@@ -607,12 +599,13 @@ const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).
 let prog = null;
 const X_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
 const topBar = () => `<div class="top"><button class="x" id="rExit" aria-label="Close">${X_SVG}</button>${prog ? `<div class="pbar"><i style="width:${Math.round(prog.i / prog.n * 100)}%"></i></div><span class="small muted num">${prog.i + 1}/${prog.n}</span>` : ''}</div>`;
-function run(title, setup, mic = true) {
+function run(title, setup, mic = true, talk = null) {
   return new Promise(async resolve => {
     const host = $('#runHost');
     host.innerHTML = `<div class="run" role="dialog" aria-modal="true" aria-label="${esc(title)}">${topBar()}<h2>${esc(title)}</h2><div class="body" id="rBody"></div><div class="row" id="rFoot"></div></div>`;
     const body = $('#rBody'), foot = $('#rFoot');
     if (mic) await Mic.on();
+    if (talk && Mic.ok) Talk.start(talk); else if (mic) sttWarm();
     keepAwake(true);
     let raf = 0, last = performance.now(), ended = false;
     const end = val => { if (ended) return; ended = true; cancelAnimationFrame(raf); host.innerHTML = ''; keepAwake(false); resolve(val); };
@@ -658,7 +651,7 @@ function straw(seconds = 60, title = 'Straw glides') {
     ui.foot.innerHTML = '<button class="btn wide" id="fin">Finish</button>';
     let t = 0, base = ui.mic ? null : 1, pre = [], lo = Infinity, hi = 0, got = 0, of = 0, last = 0, cur = null, lastY = 0, combo = 0, top = 0; const hit = {}, trail = [];
     const done = () => {
-      if (t < seconds * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
+      if (t < Math.min(15, seconds * 0.5)) { toast('Keep going a little longer to get a score'); return; }
       const range = hi > lo ? Math.round(semis(hi, lo)) : 0;
       ui.end({ sec: Math.round(t), range, coins: got, of, combo: top, ...(ui.mic && of ? rate([
         ['Coins collected', `${got} of ${of}`, got / of * 100, 6],
@@ -780,7 +773,7 @@ function crisp() {
     ui.body.innerHTML = `<h3 id="ph"></h3><p class="cue" id="cue"></p><div class="passage pace" id="pp"></div>
       <p class="small muted">${ui.mic ? 'Read aloud and stay with the highlight. The app listens for how hard your consonants hit, how clearly syllables separate, and whether you keep the pace.' : 'Stay with the highlight. The microphone is off, so this is not scored.'}</p>`;
     ui.foot.innerHTML = '<button class="btn wide" id="skip">Skip this pass</button>';
-    let p = -1, t = 0, idx = -1, spans = [], m8 = null, ear = null, text = '', mr = null; const chunks = [];
+    let p = -1, t = 0, idx = -1, spans = [], m8 = null, t2 = 0;
     const res = [];
     const fresh = () => ({ lo: [], hi: [], syl: syllables(), talk: 0, last: 0, end: 0 });
     // What one pass measured.
@@ -790,22 +783,20 @@ function crisp() {
       res[p] = { cons: Math.round((q(m8.hi, 0.95) - q(m8.lo, 0.75)) * 10) / 10, depth: Math.round(m8.syl.depth * 10) / 10, lag: Math.round((m8.last - m8.end) * 10) / 10, rate: Math.round(m8.syl.n / m8.talk * 60) };
     };
     const finish = async () => {
-      if (ear) { text = ear.stop(); ear = null; }
-      if (mr) {
-        const m = mr; mr = null;
-        await new Promise(r => { m.onstop = r; try { m.stop(); } catch (err) { r(); } });
-        if (res[1] && words(text).length < PASS[1].toks.length * 0.3) text = (await written(new Blob(chunks, { type: m.mimeType || 'audio/mp4' }), lang, ui)) || text;
-      }
+      const sp = ui.mic ? await Talk.wait(ui) : null;
       const got = res.filter(Boolean);
       if (!ui.mic) return ui.end({ lang, passes: 2, ...NOMIC });
-      if (!got.length) { toast('Did not hear you reading, not counted'); return ui.end(null); }
+      if (!got.length) { toast('Did not hear you reading, so there is no score'); return ui.end(null); }
       const main = res[1] || res[0], ref = res[1] && res[0] ? res[0] : null;
       const cons = ref ? 0.5 * ramp(main.cons, CR.cons[0], CR.cons[1]) + 0.5 * ramp(main.cons - ref.cons, -8, -1) : ramp(main.cons, CR.cons[0], CR.cons[1]);
       const parts = [
         ['Consonant strength', ref ? `${main.cons} dB (exaggerated: ${ref.cons})` : `${main.cons} dB`, cons, 4],
         ['Syllables kept apart', `${main.depth} dB dip between syllables`, ramp(main.depth, CR.depth[0], CR.depth[1]), 3],
         ['Kept the pace', Math.abs(main.lag) < 0.75 ? 'finished with the highlight' : `finished ${Math.abs(main.lag)} s ${main.lag < 0 ? 'early' : 'late'}`, ramp(Math.abs(main.lag), 4, 0.75), 2]];
-      const c = res[1] && words(text).length >= PASS[1].toks.length * 0.3 ? compare(PASS[1].toks.join(' '), text) : null;
+      // The second pass is checked word by word. Without word times the whole reading is compared with both passes.
+      const um = new RegExp(`^(${UMW[lang]})$`), said = sp ? (sp.timed ? sp.words.filter(w => w[1] >= t2 - 0.3).map(w => w[0]).join(' ') : sp.text) : '';
+      const text = words(said).filter(w => !um.test(w)).join(' '), orig = sp && sp.timed ? PASS[1].toks : [...(res[0] ? PASS[0].toks : []), ...PASS[1].toks];
+      const c = res[1] && words(text).length >= orig.length * 0.3 ? compare(orig.join(' '), text) : null;
       if (c) parts.unshift(['Words understood', `${c.total - Math.min(c.total, c.errors)} of ${c.total}`, ramp(1 - c.errors / c.total, 0.6, 1), 5]);
       ui.end({ lang, passes: got.length, cons: main.cons, depth: main.depth, lag: main.lag, heard: c ? Math.round((1 - c.errors / c.total) * 100) : null, ...rate(parts) });
     };
@@ -816,14 +807,10 @@ function crisp() {
       const pp = $('#pp'); pp.className = 'passage pace' + (PASS[p].hit ? ' hit' : '');
       pp.innerHTML = PASS[p].toks.map(w => `<span>${PASS[p].hit ? mark(w) : esc(w)}</span>`).join(' ');
       spans = [...pp.children]; ui.body.scrollTop = 0;
-      if (p === 1 && ui.mic) {
-        ear = listen(lang);
-        if (DB.stt && window.MediaRecorder) try { mr = new MediaRecorder(Mic.stream); mr.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); }; mr.start(); } catch (err) { mr = null; }
-      }
+      if (p === 1 && ui.mic) t2 = Talk.now();
     };
     $('#skip').onclick = () => { if (p >= PASS.length) return; m8 = null; next(); };
     next();
-    if (ui.mic) sttWarm();   // load the speech model during the first pass, so it is ready after the second
     return {
       tick(dt, m) {
         if (p >= PASS.length) return;
@@ -847,7 +834,7 @@ function crisp() {
         if (i % 6 === 0) spans[i].scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' });
       },
     };
-  });
+  }, true, lang);
 }
 // What counts as nothing and as full marks: consonant band against vowel band in dB, and the dip between syllables in dB.
 const CR = { cons: [-38, -18], depth: [5, 13] };
@@ -896,7 +883,7 @@ async function project(seconds = 90) {
     ui.foot.innerHTML = '<button class="btn wide" id="fin">Finish</button>';
     let t = 0, talk = 0, zs = 0; const rels = [];
     const done = () => {
-      if (t < seconds * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
+      if (t < Math.min(15, seconds * 0.5)) { toast('Keep going a little longer to get a score'); return; }
       const inZone = talk ? Math.round(zs / talk * 100) : null, avg = rels.length ? Math.round(mean(rels) * 10) / 10 : null, sd = rels.length ? Math.sqrt(mean(rels.map(x => (x - avg) ** 2))) : 0;
       ui.end({ sec: Math.round(t), zs: Math.round(zs), inZone, avg, ...(ui.mic ? rate([
         ['Time in the zone', `${Math.round(zs)} of ${GOAL} s`, ramp(zs, 0, GOAL), 4],
@@ -919,7 +906,7 @@ async function project(seconds = 90) {
         if (t >= seconds) { beep(); done(); }
       },
     };
-  });
+  }, true, langFor());
 }
 
 /* ---------- Game 5: strong finish ---------- */
@@ -974,7 +961,7 @@ function finish(count = 3) {
         if ((any && quiet > 0.9) || t > 8) show();
       },
     };
-  });
+  }, true, langFor());
 }
 
 /* ---------- Extras: timed practice and recording ---------- */
@@ -1030,8 +1017,8 @@ const TOPICS = {
   de: ['Was Ihre Firma macht, für jemanden, der sie nicht kennt', 'Die beste Entscheidung dieses Jahres', 'Ein Ort, den Sie einem Freund empfehlen, und warum', 'Was Sie an Ihrer Branche ändern würden', 'Ihr Plan für die nächsten drei Monate'],
 };
 // Listen-back block for a recording: player, a jump button per hesitation sound heard, transcript with fillers marked.
-function markFillers(text, lang) {
-  const alt = FILL[lang].slice().sort((a, b) => b.length - a.length).join('|') + '|' + UMW[lang];
+function markFillers(text, lang, skip = []) {
+  const alt = FILL[lang].filter(f => !skip.includes(f)).sort((a, b) => b.length - a.length).join('|') + '|' + UMW[lang];
   return esc(text).replace(new RegExp(`(^|[^\\p{L}])(${alt})(?=$|[^\\p{L}])`, 'giu'), '$1<mark>$2</mark>');
 }
 function review(c) {
@@ -1045,7 +1032,7 @@ function bindReview(root, clips) {
   for (const b of root.querySelectorAll('[data-stt]')) b.onclick = async () => {
     const c = clips.find(x => x.id === +b.dataset.stt); if (!c) return;
     b.disabled = true; b.textContent = 'Writing it down';
-    try { c.text = await Stt.text(c.blob, c.lang); timesFrom(c); await idb.put(c); b.outerHTML = `<p class="tscript">${markFillers(c.text || '(nothing heard)', c.lang)}</p>`; }
+    try { const d = await Stt.full(c.blob, c.lang); c.text = d.text; timesFrom(c, d.words); await idb.put(c); b.outerHTML = `<p class="tscript">${markFillers(c.text || '(nothing heard)', c.lang)}</p>`; }
     catch (err) { b.disabled = false; b.textContent = 'Failed, try again'; }
   };
   for (const j of root.querySelectorAll('[data-jumps]')) j.onclick = e => {
@@ -1059,31 +1046,36 @@ function bindReview(root, clips) {
 // about 370 MB) writes down every "um" and times each word; the small one ('w', about 80 MB) leaves them out.
 const ENG = () => DB.eng === 'v' ? 'v' : 'w';
 const Stt = {
-  w: null, n: 0, jobs: {}, onProg: null, onStep: null, last: null,
-  call(msg) {
+  w: null, n: 0, jobs: {}, onProg: null, one: false,
+  // If a job fails while the model runs on several processor cores (a phone can refuse the shared memory that
+  // needs), the worker is started again on one core and every open job is sent once more.
+  call(msg, again) {
+    return this.post(msg).catch(async err => {
+      if (again) throw err;
+      // A failed download is simply tried once more. Anything else, on several cores, is taken as the cores.
+      if (/fetch|network|load file|\(\d{3}\)/i.test(err.message)) await new Promise(r => setTimeout(r, 2000));
+      else if (!self.crossOriginIsolated) throw err;
+      else if (!this.one) { this.one = true; const w = this.w, open = this.jobs; this.w = null; this.jobs = {}; if (w) w.terminate(); for (const k in open) open[k].rej(err); }
+      return this.call(msg, true);
+    });
+  },
+  post(msg) {
     if (!this.w) {
       this.w = new Worker('stt.js', { type: 'module' });
       this.w.onmessage = e => {
         const d = e.data;
         if (d.type === 'progress') { if (this.onProg) this.onProg(d.pct); return; }
-        if (d.type === 'step') { if (this.onStep) this.onStep(d.i, d.n); return; }
+        if (d.type === 'step') return;
         const j = this.jobs[d.id]; if (!j) return;
-        delete this.jobs[d.id]; this.busy(-1); d.ok ? j.res(d) : j.rej(new Error(d.error));
+        delete this.jobs[d.id]; d.ok ? j.res(d) : j.rej(new Error(d.error));
       };
-      this.w.onerror = e => { e.preventDefault(); for (const k in this.jobs) this.jobs[k].rej(new Error('could not start')); this.jobs = {}; this.w = null; this.busy(0); };
+      this.w.onerror = e => { e.preventDefault(); for (const k in this.jobs) this.jobs[k].rej(new Error('could not start')); this.jobs = {}; this.w = null; };
     }
-    this.busy(1);
-    return new Promise((res, rej) => { const id = ++this.n; this.jobs[id] = { res, rej }; this.w.postMessage({ id, ...msg }); });
+    return new Promise((res, rej) => { const id = ++this.n; this.jobs[id] = { res, rej }; this.w.postMessage({ id, one: !!this.one, ...msg }); });
   },
-  // A note that the model is at work. If the app is thrown out of memory mid-way the note is still there on the
-  // next start, and after two such starts the app goes back to the small model.
-  open: 0,
-  busy(d) { this.open = d ? Math.max(0, this.open + d) : 0; try { this.open ? localStorage.setItem('voice:busy', '1') : localStorage.removeItem('voice:busy'); } catch (e) {} },
   load(onProg, eng) { this.onProg = onProg || null; return this.call({ cmd: 'load', eng: eng || ENG() }); },
   async full(blob, lang) {
-    const d = await this.call({ cmd: 'text', audio: await pcm16k(blob), lang, eng: ENG() });
-    if (DB.crash) { DB.crash = 0; save(); }
-    return this.last = d;
+    return this.call({ cmd: 'text', audio: await pcm16k(blob), lang, eng: ENG() });
   },
   async text(blob, lang) { return (await this.full(blob, lang)).text; },
 };
@@ -1100,7 +1092,7 @@ function sttSetup() {
   return run('Transcription', ui => {
     ui.body.className = 'body mid';
     ui.body.innerHTML = `<h1>Write down every word</h1><p>The app can transcribe your recordings on this phone, word for word, with every "um", "uh" and repeated word and the moment each was said. It also gives words per minute and shows which words came out clearly.</p>
-      <p class="muted">One download of about 370 MB, on Wi-Fi. After that it works offline, and your recordings never leave the phone. Writing down a minute of speech takes about a minute.</p>
+      <p class="muted">One download of about 370 MB, on Wi-Fi. After that it works offline, and your recordings never leave the phone. Your speech is written down while you talk, so the result shows a few seconds after you stop.</p>
       <div class="pbar" style="width:100%"><i id="dl" style="width:0"></i></div><p class="small muted" id="dlt"></p>`;
     ui.foot.innerHTML = `<button class="btn primary wide" id="go">Download</button>${DB.stt ? '' : '<button class="btn wide" id="sm">Small version (80 MB, does not hear "um")</button>'}<button class="btn wide" id="no">Not now</button>`;
     $('#no').onclick = () => ui.end(false);
@@ -1108,29 +1100,87 @@ function sttSetup() {
       const b = e.currentTarget, label = b.textContent; ui.foot.querySelectorAll('button').forEach(x => x.disabled = true); b.textContent = 'Downloading'; $('#dlt').textContent = 'Starting';
       try {
         await Stt.load(pct => { const i = $('#dl'); if (i) { i.style.width = pct + '%'; $('#dlt').textContent = pct + '%'; } }, eng);
-        DB.stt = 1; DB.eng = eng; DB.crash = 0; save(); toast('Transcription is ready'); ui.end(true);
+        DB.stt = 1; DB.eng = eng; save(); toast('Transcription is ready'); ui.end(true);
       } catch (err) { if (b.isConnected) { ui.foot.querySelectorAll('button').forEach(x => x.disabled = false); b.textContent = label; $('#dlt').textContent = 'Download failed: ' + err.message + '. Check the connection and try again.'; } }
     };
     $('#go').onclick = get('v'); if ($('#sm')) $('#sm').onclick = get('w');
     return {};
   }, false);
 }
-// Transcribes a recording while a waiting screen shows. Returns '' when transcription is off or fails.
-async function written(blob, lang, ui) {
-  if (!DB.stt || !blob) return '';
-  ui.body.className = 'body mid'; ui.foot.innerHTML = '';
-  ui.body.innerHTML = `<h2>Writing down what you said</h2><p class="muted">${ENG() === 'v' ? 'Word for word, on your phone. This takes about as long as the recording. Keep the app open.' : 'This takes a few seconds and happens on your phone.'}</p><p class="small muted" id="wst"></p>`;
-  Stt.onStep = (i, n) => { const el = $('#wst'); if (el && n > 1) el.textContent = `Part ${i} of ${n}`; };
-  try { return await Promise.race([Stt.text(blob, lang), new Promise(r => setTimeout(() => r(''), 600000))]); }
-  catch (err) { toast('Transcription failed: ' + err.message); return ''; }
-  finally { Stt.onStep = null; }
-}
+// Everything said in an exercise is captured here as plain sound samples and written down while you are still
+// talking, so only the last few seconds are left to do when you stop. Without a speech model on the phone it
+// falls back to the phone's own live transcript where that exists.
+const Talk = {
+  on: false, res: null, node: null, jobs: [], ear: null,
+  start(lang) {
+    this.cancel(); this.res = null; this.err = null;
+    if (!Mic.ok || !Mic.src) return false;
+    const ctx = Mic.ctx, r = ctx.sampleRate / 16000;
+    Object.assign(this, { on: true, lang, live: !!DB.stt, cur: new Float32Array(16000 * 26), len: 0, base: 0, acc: 0, cnt: 0, ph: 0, chk: 0 });
+    if (this.live) sttWarm(); else this.ear = listen(lang);
+    const sp = this.node = ctx.createScriptProcessor(4096, 1, 1), mute = this.mute = ctx.createGain(); mute.gain.value = 0;
+    sp.onaudioprocess = e => {
+      if (!this.on) return;
+      const x = e.inputBuffer.getChannelData(0);
+      for (let i = 0; i < x.length; i++) {
+        this.acc += x[i]; this.cnt++; this.ph++;
+        if (this.ph >= r) { this.ph -= r; if (this.len < this.cur.length) this.cur[this.len++] = this.acc / this.cnt; this.acc = this.cnt = 0; }
+      }
+      if (this.live && this.len - this.chk >= 4000) { this.chk = this.len; this.cut(false); }
+    };
+    Mic.src.connect(sp); sp.connect(mute); mute.connect(ctx.destination);
+    return true;
+  },
+  now() { return this.node ? (this.base + this.len) / 16000 : 0; },
+  // Hands a finished stretch to the speech model: at a pause once 6 seconds are in, or at the quietest moment by 22.
+  // Short stretches keep the wait after stopping short: only what was said since the last pause is left to do.
+  cut(all) {
+    const W = 3200, n = this.len, e = a => { let q = 0; for (let j = a; j < a + W; j++) q += this.cur[j] * this.cur[j]; return q; };
+    let at = -1;
+    if (all) at = n;
+    else if (n >= 6 * 16000) {
+      let peak = 0; for (let a = 0; a + W <= n; a += W) peak = Math.max(peak, e(a));
+      if (e(n - W) < peak / 300) at = n - W / 2;
+      else if (n >= 22 * 16000) { let best = Infinity; for (let a = 10 * 16000; a + W <= n; a += W / 2) { const v = e(a); if (v < best) { best = v; at = a + W / 2; } } }
+    }
+    if (at < 0) return;
+    const piece = this.cur.slice(0, at), off = this.base / 16000;
+    this.cur.copyWithin(0, at, n); this.len = n - at; this.base += at; this.chk = this.len;
+    if (piece.length >= 8000 && this.live) this.jobs.push(Stt.call({ cmd: 'text', audio: piece, lang: this.lang, eng: ENG() }).then(d => ({ ...d, off }), err => { this.err = err; return null; }));
+  },
+  halt() {
+    if (this.node) { try { Mic.src.disconnect(this.node); this.node.disconnect(); this.mute.disconnect(); } catch (e) {} this.node.onaudioprocess = null; this.node = null; }
+    this.on = false;
+  },
+  cancel() { if (this.ear) { this.ear.stop(); this.ear = null; } this.halt(); this.jobs = []; },
+  // Stops listening and resolves with what was said: { text, words: [[word, start, end]], sec, timed }. While the
+  // last stretch is written down, a short note shows in the given screen (or the screen the given function makes).
+  async wait(ui) {
+    if (this.res || !this.node) return this.res;
+    const sec = this.now(); this.cut(true); this.halt();
+    let text = this.ear ? this.ear.stop() : ''; this.ear = null; const timed = [];
+    if (this.jobs.length) {
+      const note = setTimeout(() => {
+        const u = typeof ui === 'function' ? ui() : ui; if (!u || !u.body.isConnected) return;
+        u.body.className = 'body mid'; u.foot.innerHTML = ''; u.body.innerHTML = '<h2>Writing down the last part</h2><p class="muted">On your phone. A few seconds.</p>';
+      }, 350);
+      const out = (await Promise.all(this.jobs)).filter(Boolean); clearTimeout(note);
+      if (!out.length && this.err) toast('Could not write this down: ' + this.err.message);
+      text = out.map(d => d.text).filter(Boolean).join(' ');
+      for (const d of out) for (const w of d.words || []) timed.push([w[0], Math.round((w[1] + d.off) * 100) / 100, Math.round((w[2] + d.off) * 100) / 100]);
+    }
+    this.jobs = [];
+    return this.res = { text, words: timed, sec, timed: timed.length > 0 };
+  },
+};
+// A plain waiting screen for after an exercise has closed.
+const holdScreen = () => { $('#runHost').innerHTML = '<div class="run" role="dialog" aria-modal="true"><div class="body mid" id="rBody"></div><div class="row" id="rFoot"></div></div>'; return { body: $('#rBody'), foot: $('#rFoot') }; };
 const sttWarm = () => { if (DB.stt) Stt.load().catch(() => {}); };
 // Counts the filler words in a text.
-function fillers(text, lang) {
+function fillers(text, lang, skip = []) {
   const all = words(text), um = new RegExp(`^(${UMW[lang]})$`), ws = all.filter(w => !um.test(w)), hay = ' ' + ws.join(' ') + ' ';
   let again = 0; for (let i = 1; i < all.length; i++) if (all[i] === all[i - 1] && REP[lang].includes(all[i])) again++;
-  const found = [...FILL[lang].map(f => [f, hay.split(' ' + f + ' ').length - 1]), [UMN[lang], all.length - ws.length], [REPEAT, again]].filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  const found = [...FILL[lang].filter(f => !skip.includes(f)).map(f => [f, hay.split(' ' + f + ' ').length - 1]), [UMN[lang], all.length - ws.length], [REPEAT, again]].filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   const n = found.reduce((a, x) => a + x[1], 0);
   return { words: ws.length, n, per: ws.length ? Math.round(n / ws.length * 1000) / 10 : 0, found };
 }
@@ -1143,10 +1193,24 @@ function fillerTimes(timed, lang) {
   return at;
 }
 // After a recording was written down: keeps the jump times for it, adding sounds the live detector heard elsewhere.
-function timesFrom(c) {
-  const d = Stt.last; if (!d || !d.words || !d.words.length) return;
-  const at = fillerTimes(d.words, c.lang);
+function timesFrom(c, timed) {
+  if (!timed || !timed.length) return;
+  const at = fillerTimes(timed, c.lang);
   c.fillAt = at.concat((c.hesAt || []).filter(t => !at.some(x => Math.abs(x - t) < 1.2))).sort((a, b) => a - b);
+}
+// Fillers in what was said during an exercise. For a reading exercise, filler words that stand in the text itself
+// ("like", "also") are left out of the count.
+function spoken(sp, lang, expected) {
+  if (!sp || words(sp.text).length < 3) return null;
+  const hay = expected ? ' ' + words(expected).join(' ') + ' ' : '', skip = expected ? FILL[lang].filter(f => hay.includes(' ' + f + ' ')) : [];
+  const f = fillers(sp.text, lang, skip);
+  if (f.words >= 20) { DB.fill.push({ d: today(), lang, n: f.n, per: f.per, wpm: sp.sec ? Math.round(f.words / sp.sec * 60) : null, top: f.found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); if (DB.fill.length > 400) DB.fill.shift(); save(); }
+  return { ...f, text: sp.text, skip, exact: sp.timed };
+}
+function speechHTML(s, lang) {
+  if (!s) return DB.stt ? '' : '<p class="small muted">Switch on transcription under Guide to see your filler words here after every exercise.</p>';
+  return `<div class="spk"><p><b>${s.n ? `Fillers and stumbles: ${s.n}` : 'No fillers or stumbles'}</b>${s.n ? ' &middot; ' + s.found.map(x => `${esc(x[0])}: ${x[1]}`).join(' &middot; ') : ''}</p>
+    <p class="tscript">${markFillers(s.text, lang, s.skip)}</p>${s.exact ? '' : '<p class="small muted">This transcript leaves "um" and "uh" out. The precise model under Guide, Transcription writes them down.</p>'}</div>`;
 }
 // Live transcript from the phone's own speech recognition, where the browser offers it. Free, nothing to set up.
 // It is not available everywhere (on iPhone it can fail in a home-screen app), so everything that uses it
@@ -1184,44 +1248,33 @@ function listen(lang, onText) {
     },
   };
 }
-// Talk for a minute on a topic; every hesitation sound is counted live.
-function noFiller() {
-  const lang = langFor(), T = TOPICS[lang], SEC = 60;
-  return run('No-filler minute', ui => {
-    ui.body.className = 'body mid';
-    ui.body.innerHTML = `<h3>Talk about</h3><p class="cue" style="font-size:22px">${esc(T[Math.floor(Math.random() * T.length)])}</p><div class="clock sm num" id="c">${clock(SEC)}</div>
-      <div class="count" id="hn" style="animation:none">0</div><p class="muted">hesitation sounds</p>
-      <p class="small muted">When you need to think, pause in silence. A pause sounds confident. "Um" does not.</p><p class="small muted" id="lt" style="min-height:3em"></p>${micNote(ui.mic)}`;
-    ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start talking</button>';
-    let rec = null, t = -1, shown = 0, ear = null;
+// A recorded take of free speech with a full review: score, fillers by name, pace, playback and transcript.
+// Stopping early still gives the review; only a take under five seconds is too short to say anything about.
+function talkTake(title, SEC, kind, cue) {
+  const lang = langFor();
+  return run(title, ui => {
+    let rec = null, t = -1, shown = 0;
     const fin = async () => {
       const r = rec, tt = t; rec = null; t = -1;
-      let text = ear ? ear.stop() : '';
-      const clip = await r.stop(true);
-      if (!clip || tt < SEC * 0.5) { toast('Under half done, not counted'); return ui.end(null); }
-      Stt.last = null;
-      if (ENG() === 'v' || words(text).length < 20) text = (await written(clip.blob, lang, ui)) || text;   // the phone's own live transcript leaves "um" out
-      if (text) { clip.text = text; timesFrom(clip); try { await idb.put(clip); } catch (err) {} }
-      const f = fillers(text, lang), tx = f.words >= 20 ? { ...f, wpm: Math.round(f.words / tt * 60) } : null;
-      if (tx) { DB.fill.push({ d: today(), lang, n: tx.n, per: tx.per, wpm: tx.wpm, top: tx.found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save(); }
-      const ums = tx ? tx.found.filter(x => UMS.includes(x[0])).reduce((a, x) => a + x[1], 0) : 0;
-      const total = tx ? tx.n - ums + Math.max(ums, clip.hes) : clip.hes, perMin = Math.round(total / tt * 600) / 10;
-      const parts = [['Fillers', `${total} (${perMin} a minute)`, ramp(perMin, 10, 0), 6]];
-      if (tx) parts.push(['Pace', `${tx.wpm} words a minute`, tx.wpm < 120 ? ramp(tx.wpm, 70, 120) : ramp(tx.wpm, 210, 160), 2]);
-      else if (clip.pace) parts.push(['Pace', `about ${clip.pace} syllables a minute`, clip.pace < 180 ? ramp(clip.pace, 100, 180) : ramp(clip.pace, 330, 260), 2]);
-      if (clip.vary != null) parts.push(['Lively pitch', `varies by ${clip.vary} semitones`, ramp(clip.vary, 0.8, 3), 2]);
-      parts.push(['Speaking, not stalling', `${clip.talk}% of the time, ${clip.pauses} pauses`, ramp(clip.talk, 35, 70), 1]);
-      const prev = DB.nf && DB.nf.length ? DB.nf[DB.nf.length - 1].s : null, best = DB.nf && DB.nf.length ? Math.max(...DB.nf.map(x => x.s)) : null, r8 = rate(parts);
-      (DB.nf = DB.nf || []).push({ d: today(), s: r8.score, n: total, pm: perMin }); save();
-      ui.end({ hes: clip.hes, pm: clip.hpm, tx, ums, total, clip, prev, best, ...r8 });
+      if (tt < 5) { await r.stop(false); Talk.cancel(); toast('Say a little more: at least five seconds'); return start(); }
+      ui.foot.innerHTML = '';
+      const clip = await r.stop(true), sp = await Talk.wait(ui);
+      if (!clip) { toast('The recording could not be saved'); return ui.end(null); }
+      ui.end(takeResult(title, clip, sp, lang, tt));
     };
-    $('#go').onclick = e => {
-      rec = recorder('free', lang);
-      if (!rec) { toast('This needs the microphone'); return; }
-      sttWarm();
-      t = 0; e.currentTarget.textContent = 'Finish'; e.currentTarget.className = 'btn wide'; e.currentTarget.onclick = fin;
-      ear = listen(lang, tx => { const el = $('#lt'); if (el) el.textContent = tx.split(' ').slice(-14).join(' '); });
+    const start = () => {
+      ui.body.className = 'body mid';
+      ui.body.innerHTML = `${cue}<div class="clock sm num" id="c">${clock(SEC)}</div><div class="count" id="hn" style="animation:none">0</div><p class="muted">hesitation sounds</p>
+        <p class="small muted">When you need to think, pause in silence. A pause sounds confident. "Um" does not.</p>${micNote(ui.mic)}`;
+      ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start talking</button>';
+      $('#go').onclick = e => {
+        rec = recorder(kind, lang);
+        if (!rec) { toast('This needs the microphone'); return; }
+        Talk.start(lang); t = 0; shown = 0;
+        e.currentTarget.textContent = 'Finish'; e.currentTarget.className = 'btn wide'; e.currentTarget.onclick = fin;
+      };
     };
+    start();
     return {
       tick(dt, m) {
         if (t < 0 || !rec) return;
@@ -1232,22 +1285,34 @@ function noFiller() {
     };
   });
 }
-function weeklyClip() {
-  return run('Weekly recording', ui => {
-    const SEC = 60;
-    ui.body.className = 'body mid';
-    ui.body.innerHTML = `<div class="clock num" id="c">${clock(SEC)}</div><p class="cue">Talk for one minute: your week, or your introduction. Same distance from the phone each time.</p>${micNote(ui.mic)}`;
-    ui.foot.innerHTML = '<button class="btn primary wide" id="go">Start recording</button>';
-    let rec = null, t = -1, ear = null;
-    const fin = async () => { const r = rec; rec = null; t = -1; let text = ear ? ear.stop() : ''; const clip = await r.stop(true); Stt.last = null; if (clip && (ENG() === 'v' || words(text).length < 20)) text = (await written(clip.blob, clip.lang, ui)) || text; if (clip && text) { clip.text = text; timesFrom(clip); try { await idb.put(clip); } catch (err) {} } ui.end(clip || (toast('Too short, not saved'), null)); };
-    $('#go').onclick = e => {
-      rec = recorder('weekly', langFor());
-      if (!rec) { toast('Recording needs the microphone'); return; }
-      t = 0; e.currentTarget.textContent = 'Stop and save'; e.currentTarget.onclick = fin; ear = listen(langFor()); sttWarm();
-    };
-    return { tick(dt, m) { if (t < 0 || !rec) return; t += dt; rec.feed(dt, m); $('#c').textContent = clock(SEC - t); if (t >= SEC) { beep(); fin(); } } };
-  });
+function takeResult(title, clip, sp, lang, tt) {
+  const text = sp ? sp.text : '', exact = !!(sp && sp.timed);
+  if (text) { clip.text = text; timesFrom(clip, sp.words); idb.put(clip).catch(() => {}); }
+  const f = fillers(text, lang), tx = f.words >= Math.min(20, tt) ? { ...f, wpm: Math.round(f.words / tt * 60) } : null, full = tt >= 20;
+  if (tx && full) { DB.fill.push({ d: today(), lang, n: tx.n, per: tx.per, wpm: tx.wpm, top: tx.found.slice(0, 3).map(x => `${x[0]} (${x[1]})`) }); save(); }
+  const ums = tx ? tx.found.filter(x => UMS.includes(x[0])).reduce((a, x) => a + x[1], 0) : 0;
+  // With the word-for-word transcript the count is what was written down; otherwise "um" comes from the sound detector.
+  const total = tx ? (exact ? tx.n : tx.n - ums + Math.max(ums, clip.hes)) : clip.hes, perMin = Math.round(total / tt * 600) / 10;
+  const parts = [['Fillers', `${total} (${perMin} a minute)`, ramp(perMin, 10, 0), 6]];
+  if (tx) parts.push(['Pace', `${tx.wpm} words a minute`, tx.wpm < 120 ? ramp(tx.wpm, 70, 120) : ramp(tx.wpm, 210, 160), 2]);
+  else if (clip.pace) parts.push(['Pace', `about ${clip.pace} syllables a minute`, clip.pace < 180 ? ramp(clip.pace, 100, 180) : ramp(clip.pace, 330, 260), 2]);
+  if (clip.vary != null) parts.push(['Lively pitch', `varies by ${clip.vary} semitones`, ramp(clip.vary, 0.8, 3), 2]);
+  parts.push(['Speaking, not stalling', `${clip.talk}% of the time, ${clip.pauses} pauses`, ramp(clip.talk, 35, 70), 1]);
+  const nf = DB.nf || (DB.nf = []), prev = nf.length ? nf[nf.length - 1].s : null, best = nf.length ? Math.max(...nf.map(x => x.s)) : null, r8 = rate(parts);
+  if (full) { nf.push({ d: today(), s: r8.score, n: total, pm: perMin }); save(); }
+  return { title, hes: clip.hes, pm: clip.hpm, tx, ums, total, clip, prev, best, exact, short: !full, ...r8 };
 }
+// The review after a take.
+async function takeCard(r) {
+  const named = r.tx ? r.tx.found.filter(x => !UMS.includes(x[0])) : [], heard = r.exact ? r.ums : Math.max(r.ums, r.hes);
+  const parts = [heard ? `um / uh / äh: ${heard}` : '', ...named.map(x => `${esc(x[0])}: ${x[1]}`)].filter(Boolean);
+  chime();
+  await card(`${scoreHTML(r.title, r, r.prev, r.best)}
+    <p>${parts.length ? parts.join(' &middot; ') : 'No fillers found.'}</p>
+    <p class="small muted">${r.exact ? 'Counted from the word-for-word transcript below.' : r.tx ? '"Um" and "äh" are counted by sound, words such as "like" from the transcript. The precise model under Guide, Transcription hears far more of them.' : 'Counted by sound only, so treat it as an estimate. Switch on transcription under Guide for every filler by name.'}</p>
+    ${review(r.clip)}<p class="small muted">${r.short ? 'A short take: reviewed here, not added to your score history. ' : ''}Kept under Weekly, Recordings.</p>`, 'Continue', false, host => bindReview(host, [r.clip]));
+}
+const weeklyClip = () => talkTake('Weekly recording', 60, 'weekly', '<p class="cue">Talk for one minute: your week, or your introduction. Same distance from the phone each time.</p>');
 
 /* ---------- Weekly dictation test ---------- */
 const words = s => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
@@ -1279,14 +1344,19 @@ async function doStep(id) {
   if (!DB.start) DB.start = today();
   const h = history(id), wasLit = isPart(today()), k0 = streak(), old = day()[id];
   const r = await EX[id]();
-  if (!r) return null;
+  if (!r) { Talk.cancel(); return null; }
+  // What was said in the speaking exercises, with fillers counted against the text that was on screen.
+  const lang = langFor(), T = TEXT[lang], reads = { crisp: T.passage, project: T.passage, finish: T.sentences.join(' ') };
+  const sp = reads[id] ? spoken(await Talk.wait(holdScreen), lang, reads[id]) : null;
+  Talk.cancel();
+  if (sp) r.sp = { n: sp.n, found: sp.found };
   const xp = old ? 5 : 10 + Math.round((r.score == null ? 25 : r.score) / 5);
   if (!old || (r.score || 0) >= (old.score || 0)) day()[id] = r;
   day().xp = (day().xp || 0) + xp; DB.xp += xp;
   let earned = false;
   if (!wasLit) { const k = streak(); DB.best = Math.max(DB.best, k); if (k % 7 === 0 && DB.freezes < 2) { DB.freezes++; earned = true; } }
   save(); chime();
-  const ok = await card(`${scoreHTML(HOW[id].title, r, h.prev, h.best)}${resultLines(id, r)}<p class="xp num">+${xp} XP</p>`);
+  const ok = await card(`${scoreHTML(HOW[id].title, r, h.prev, h.best)}${resultLines(id, r)}${reads[id] && r.score != null ? speechHTML(sp, lang) : ''}<p class="xp num">+${xp} XP</p>`, 'Continue', !sp);
   if (!wasLit) {
     const k = streak();
     await card(`<div class="bigflame">${FLAME}</div><div class="count">${k}</div><h2>day streak</h2>${weekStrip().replace('class="week"', 'class="week" style="width:100%"')}
@@ -1354,8 +1424,8 @@ function vExtras() {
     ['warm', 'Quick warm-up', '2 min of straw glides before your first call', () => straw(120, 'Quick warm-up')],
     ['loosen', 'Loosen up', '1 min: lip trills, chewing, tongue circles', () => timed('Loosen up', 60, '<p class="cue">Loosen your lips, jaw and tongue.</p><ul class="plain"><li>Lip trills: blow so your lips flutter, with a hum</li><li>Chew as if on a large piece of toffee</li><li>Circle your tongue slowly around your teeth, both ways</li></ul>')],
     ['shadow', 'Shadowing', '4 min: talk along with a clear speaker', () => timed(`Shadowing: ${L.name}`, 240, `<p class="cue">Play a clear speaker and talk along half a second behind, copying rhythm and pauses.</p><p>${L.shadow.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' &middot; ')}</p><p class="small muted">These open in the browser and need a connection. Use headphones. Offline, shadow any saved podcast.</p>`)],
-    ['free', 'Speak freely', '2 min, recorded: your 60-second introduction', () => timed('Speak freely', 120, '<p class="cue">Explain something you really have to say. One point per sentence, then pause.</p>', true)],
-    ['nofill', 'No-filler minute', '1 min: transcribes you and counts every filler word', noFiller],
+    ['free', 'Speak freely', '2 min, recorded: your 60-second introduction', () => talkTake('Speak freely', 120, 'free', '<p class="cue">Explain something you really have to say. One point per sentence, then pause.</p>')],
+    ['nofill', 'No-filler minute', '1 min: transcribes you and counts every filler word', () => { const T = TOPICS[langFor()]; return talkTake('No-filler minute', 60, 'free', `<h3>Talk about</h3><p class="cue" style="font-size:22px">${esc(T[Math.floor(Math.random() * T.length)])}</p>`); }],
     ['finish5', 'Strong finish, long', '5 sentences', () => finish(5)],
   ];
   view.innerHTML = `
@@ -1371,17 +1441,14 @@ function vExtras() {
       ${last.length ? `<p class="small muted">Last ${last.length} sentences: pitch fell in ${last.filter(x => x.fall <= -1).length}, volume held in ${last.filter(x => x.hold > -5).length}.</p>` : ''}</div>`;
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     if (b.dataset.x === 'nofill' && ((DB.stt == null && !DB.sttAsked) || (DB.stt && DB.eng == null && !DB.engAsked))) { DB.sttAsked = DB.engAsked = 1; save(); await sttSetup(); }
-    const r = await X.find(x => x[0] === b.dataset.x)[3](); Mic.off();
-    if (r) { DB.xp += 5; if (b.dataset.x === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
-    if (r && r.hes != null) {
-      chime();
-      const wordsOnly = r.tx ? r.tx.found.filter(x => !UMS.includes(x[0])) : [], heard = Math.max(r.ums, r.hes);
-      const parts = [heard ? `um / uh / äh: ${heard}` : '', ...wordsOnly.map(x => `${esc(x[0])}: ${x[1]}`)].filter(Boolean);
-      await card(`${scoreHTML('No-filler minute', r, r.prev, r.best)}
-        <p>${parts.length ? parts.join(' &middot; ') : 'No fillers found.'}</p>
-        <p class="small muted">${r.tx ? (ENG() === 'v' ? 'Counted from the word-for-word transcript below.' : '"Um" and "äh" are counted by sound, words such as "like" from the transcript. The precise model under Guide, Transcription hears far more of them.') : 'Counted by sound only, so treat it as an estimate.'}${!r.tx && (DB.sr || 0) >= 2 ? ' Live transcript is not available in this app window; it can be switched back on under Guide.' : ''}</p>
-        ${review(r.clip)}<p class="small muted">Kept under Weekly, Recordings.</p>`, 'Continue', false, host => bindReview(host, [r.clip]));
+    const id = b.dataset.x, r = await X.find(x => x[0] === id)[3]();
+    if (r) { DB.xp += 5; if (id === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
+    if (r && r.clip) await takeCard(r);
+    else if (r && id === 'finish5') {
+      const sp = spoken(await Talk.wait(holdScreen), langFor(), L.sentences.join(' '));
+      chime(); await card(`${scoreHTML('Strong finish', r, null, null)}${speechHTML(sp, langFor())}`, 'Continue', !sp);
     }
+    Talk.cancel(); Mic.off(); $('#runHost').innerHTML = '';
     show();
   });
   bindLang(l => { DB.lang[today()] = l; save(); show(); });
@@ -1413,7 +1480,7 @@ async function vWeekly() {
     <div class="card"><h2>Recordings</h2>${clips.length ? '' : '<p class="muted">Nothing recorded yet. Weekly recordings and "Speak freely" are kept here, on this phone only.</p>'}
       <div id="clips">${clips.map(c => `<div class="rec"><div class="row between"><b>${niceDate(c.date)} &middot; ${c.kind === 'weekly' ? 'Weekly' : c.text != null || c.hesAt ? 'Talk' : 'Speak freely'}</b><button class="btn" data-del="${c.id}" style="min-height:36px;padding:6px 10px">Delete</button></div>
         ${review(c)}<span class="small muted num">${stat(c)}</span></div>`).join('')}</div></div>`;
-  $('#rec').onclick = async () => { const c = await weeklyClip(); Mic.off(); if (c) toast('Saved'); show(); };
+  $('#rec').onclick = async () => { const r = await weeklyClip(); if (r) await takeCard(r); Talk.cancel(); Mic.off(); show(); };
   bindLang(l => { wkLang = l; show(); });
   $('#cnt').onclick = () => {
     const got = $('#dic').value.trim();
@@ -1510,7 +1577,7 @@ function vGuide() {
       <p class="small muted">Often-quoted reference values for a healthy voice on a studio recording: jitter under about 1%, shimmer under about 4%, HNR above about 20 dB. A phone in a normal room reads worse than that, so follow your own trend, measured in the same quiet place, and do not compare against the reference.</p>
       <p class="small muted">Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</p>
       <div class="row"><button class="btn" id="cal">${DB.base == null ? 'Set talking level' : 'Reset talking level'}</button>${(DB.sr || 0) >= 2 ? '<button class="btn" id="srOn">Try live transcript again</button>' : ''}</div></div>
-    <div class="card"><h2>Transcription</h2><p>${DB.stt ? (ENG() === 'v' ? 'Switched on, precise model. Recordings are written down word for word on this phone, with every "um" and repeated word.' : `Switched on, small model. It writes recordings down on this phone but leaves "um" and "uh" out${DB.engFail ? '. The precise model did not run on this phone' : ', so get the precise model for filler counts'}.`) : 'Lets the app write down what you say, on this phone, word for word: every "um" and filler by name and time, words per minute, and which words came out clearly in crisp reading.'}</p>
+    <div class="card"><h2>Transcription</h2><p>${DB.stt ? (ENG() === 'v' ? 'Switched on, precise model. Recordings are written down word for word on this phone, with every "um" and repeated word.' : 'Switched on, small model. It writes recordings down on this phone but leaves "um" and "uh" out, so get the precise model for filler counts.') : 'Lets the app write down what you say, on this phone, word for word: every "um" and filler by name and time, words per minute, and which words came out clearly in crisp reading.'}</p>
       <div class="row">${DB.stt && ENG() !== 'v' ? '<button class="btn primary" id="sttUp">Get the precise model (about 370 MB)</button>' : ''}<button class="btn ${DB.stt ? '' : 'primary'}" id="sttBtn">${DB.stt ? 'Switch off' : 'Download'}</button></div></div>
     <div class="card"><h2>Filler detection</h2><p class="muted">How readily a held sound counts as "um" or "äh". If the No-filler minute misses yours, choose High. If it counts normal words, choose Low.</p>
       <div class="seg" id="sens">${['Low', 'Normal', 'High'].map((n, i) => `<button data-s="${i}" aria-pressed="${(DB.sens == null ? 1 : DB.sens) === i}">${n}</button>`).join('')}</div></div>
@@ -1531,7 +1598,7 @@ function vGuide() {
   view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
   if ($('#srOn')) $('#srOn').onclick = () => { DB.sr = 0; save(); toast('Live transcript switched back on'); show(); };
   $('#sttBtn').onclick = async () => { if (DB.stt) { DB.stt = 0; save(); } else await sttSetup(); show(); };
-  if ($('#sttUp')) $('#sttUp').onclick = async () => { DB.engFail = 0; await sttSetup(); show(); };
+  if ($('#sttUp')) $('#sttUp').onclick = async () => { await sttSetup(); show(); };
   $('#sens').onclick = e => { const b = e.target.closest('button'); if (b) { DB.sens = +b.dataset.s; save(); show(); } };
   $('#bak').onclick = () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB)], { type: 'application/json' }));
@@ -1556,7 +1623,20 @@ if (used) toast(`Streak freeze used for ${used} missed day${used > 1 ? 's' : ''}
 if (!DB.intro) card(`<div class="bigflame">${FLAME}</div><h1>Six minutes a day</h1>
   <p class="muted">Five short voice games. Each one shows you what to do before it starts.</p>
   <ul class="plain" style="text-align:left"><li>Have a drinking straw to hand</li><li>Allow the microphone when asked: the games are steered by your voice</li><li>One game a day keeps your streak alive</li></ul>`, 'Let\'s go').then(() => { DB.intro = true; save(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// The speech model runs about three times faster on several processor cores, which a browser only allows on a page
+// the service worker has served with isolation headers. A page loaded before that reloads itself, at most twice.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const again = () => {
+    const n = +sessionStorage.getItem('voice:iso') || 0;
+    if (self.crossOriginIsolated || n >= 2 || $('#runHost').innerHTML) return;
+    sessionStorage.setItem('voice:iso', n + 1); location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', again);
+  if (navigator.serviceWorker.controller) setTimeout(again, 1500);
+}
+// The speech model is loaded shortly after the app opens, so the first exercise does not wait for it.
+setTimeout(() => sttWarm(), 3000);
 // Ask the phone not to clear this app's storage when it runs short of space.
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 </script>

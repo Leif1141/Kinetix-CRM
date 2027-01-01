@@ -8,11 +8,14 @@ const MODELS = {
   w: { id: 'onnx-community/whisper-base', dtype: 'q8' },
 };
 const loading = {};
+let one = false;   // set by the app when running on several cores has failed
 
 function load(eng) {
   if (!loading[eng]) loading[eng] = (async () => {
     const T = await import(LIB);
     T.env.allowLocalModels = false;
+    // Several processor cores where the page is allowed to use them (see the service worker), otherwise one.
+    T.env.backends.onnx.wasm.numThreads = self.crossOriginIsolated && !one ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2)) : 1;
     const seen = {};
     return T.pipeline('automatic-speech-recognition', MODELS[eng].id, {
       dtype: MODELS[eng].dtype, device: 'wasm',
@@ -57,8 +60,12 @@ function level(a) {
   return out;
 }
 
-onmessage = async e => {
-  const { id, cmd, audio, lang } = e.data, eng = e.data.eng === 'v' ? 'v' : 'w';
+// One job at a time, in the order they arrive: stretches of speech are sent while the speaker is still talking.
+let chain = Promise.resolve();
+onmessage = e => { chain = chain.then(() => job(e.data)); };
+async function job(data) {
+  const { id, cmd, audio, lang } = data, eng = data.eng === 'v' ? 'v' : 'w';
+  if (data.one) one = true;
   try {
     const p = await load(eng);
     if (cmd === 'load') return postMessage({ id, ok: true });

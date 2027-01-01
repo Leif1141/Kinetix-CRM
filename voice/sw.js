@@ -1,5 +1,5 @@
 // Offline cache for Voice. Bump VERSION when any file here changes.
-const VERSION = 'voice-v10';
+const VERSION = 'voice-v11';
 const SHELL = ['./', 'index.html', 'stt.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -11,6 +11,15 @@ self.addEventListener('activate', e => {
     .then(keys => Promise.all(keys.filter(k => k.startsWith('voice-') && k !== VERSION && k !== 'voice-lib').map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+
+// The app's own files go out with isolation headers. With them the browser lets the speech model use several
+// processor cores, which makes transcription about three times faster.
+function iso(res) {
+  if (!res || !res.status) return res;
+  const h = new Headers(res.headers);
+  h.set('Cross-Origin-Opener-Policy', 'same-origin'); h.set('Cross-Origin-Embedder-Policy', 'require-corp'); h.set('Cross-Origin-Resource-Policy', 'same-origin');
+  return new Response(res.status === 204 || res.status === 304 ? null : res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -27,5 +36,5 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(req).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
     return res;
-  }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('index.html'))));
+  }).catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('index.html'))).then(iso));
 });
