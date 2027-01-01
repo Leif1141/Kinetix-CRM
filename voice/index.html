@@ -93,12 +93,13 @@ input[type="time"] { font: inherit; color: inherit; background: var(--bg); borde
 .flame svg { width: 26px; height: 26px; fill: currentColor; }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
 .week div { display: grid; gap: 4px; justify-items: center; font-size: 12px; font-weight: 700; color: var(--muted); }
-.week i { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: var(--flame); }
-.week i.part { background: var(--flame-soft); border-color: var(--flame); }
+.week i { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--flame); font-style: normal; line-height: 0; box-sizing: border-box; }
+.week i svg, .node .dot svg { display: block; flex: none; }
+.week i.some { background: var(--flame-soft); border-color: var(--flame); }
 .week i.full { background: var(--flame); border-color: var(--flame); color: var(--flame-ink); }
 .week i.ice { background: var(--ice-soft); border-color: var(--ice); }
 .week .now span { color: var(--ink); }
-.week .now i { outline: 2px solid var(--ink); outline-offset: 2px; }
+.week .now i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 .hero { grid-template-columns: auto 1fr; align-items: center; gap: 6px 16px; }
 .hero .btn { grid-column: 1 / -1; }
 .ring { width: 76px; height: 76px; }
@@ -131,19 +132,23 @@ input[type="time"] { font: inherit; color: inherit; background: var(--bg); borde
 .part .bar i.low { background: var(--flame); }
 @keyframes pop { from { transform: scale(.2); opacity: 0; } }
 
-.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.view > *, .card > *, .run .body > * { min-width: 0; }
+.node.two { grid-template-columns: 1fr auto; }
+.nmain { display: grid; grid-template-columns: 46px 1fr auto; gap: 12px; align-items: center; text-align: left; width: 100%; }
+.tips { text-align: left; } .tips h3 { margin-bottom: 6px; }
 .kpi { background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; }
 .kpi b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .kpi span { font-size: 12px; color: var(--muted); }
-.grid56 { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
-.grid56 i { aspect-ratio: 1; border-radius: 3px; border: 1.5px solid var(--line); }
+.grid56 { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
+.grid56 i { display: block; height: 0; padding-bottom: calc(100% - 3px); border-radius: 4px; border: 1.5px solid var(--line); box-sizing: content-box; }
 .grid56 i.full { background: var(--flame); border-color: var(--flame); }
-.grid56 i.part { background: var(--flame-soft); border-color: var(--flame); }
+.grid56 i.some { background: var(--flame-soft); border-color: var(--flame); }
 .grid56 i.ice { background: var(--ice-soft); border-color: var(--ice); }
-.grid56 i.now { outline: 2px solid var(--ink); outline-offset: 1px; }
-.badges { display: flex; gap: 10px; flex-wrap: wrap; }
-.badge { width: 58px; text-align: center; font-size: 12px; color: var(--muted); }
-.badge i { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--line); font-weight: 800; font-style: normal; margin: 0 auto 4px; }
+.grid56 i.now { box-shadow: 0 0 0 2px var(--ink); }
+.badges { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.badge { text-align: center; font-size: 12px; color: var(--muted); }
+.badge i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); font-weight: 800; font-style: normal; margin: 0 auto 4px; }
 .badge.got i { background: var(--flame); border-color: var(--flame); color: var(--flame-ink); }
 canvas { display: block; width: 100%; }
 table.tight { font-size: 13px; table-layout: fixed; } table.tight th, table.tight td { padding: 8px 2px; } table.tight td:first-child, table.tight th:first-child { width: 22%; white-space: nowrap; }
@@ -320,7 +325,7 @@ const HOW = {
 
 /* ---------- Storage ---------- */
 const KEY = 'voice:v1';
-let DB = { start: null, days: {}, base: null, lang: {}, drills: [], dict: [], hes: [], fill: [], seen: {}, intro: false, freezes: 0, frozen: {}, best: 0, xp: 0, remind: null };
+let DB = { start: null, days: {}, base: null, lang: {}, drills: [], dict: [], hes: [], fill: [], seen: {}, last: {}, intro: false, freezes: 0, frozen: {}, best: 0, xp: 0, remind: null };
 try { Object.assign(DB, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
 const idb = (() => {
@@ -421,8 +426,8 @@ function syllables() {
 function weekStrip() {
   const t = today(), mon = shift(t, -((asDate(t).getDay() + 6) % 7));
   return `<div class="week">${Array.from({ length: 7 }, (_, i) => {
-    const d = shift(mon, i), cls = isFull(d) ? 'full' : isPart(d) ? 'part' : DB.frozen[d] ? 'ice' : '';
-    return `<div class="${d === t ? 'now' : ''}"><span>${asDate(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span><i class="${cls}">${cls === 'full' || cls === 'part' ? CHECK : ''}</i></div>`;
+    const d = shift(mon, i), cls = isFull(d) ? 'full' : isPart(d) ? 'some' : DB.frozen[d] ? 'ice' : '';
+    return `<div class="${d === t ? 'now' : ''}"><span>${asDate(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span><i class="${cls}">${cls === 'full' || cls === 'some' ? CHECK : ''}</i></div>`;
   }).join('')}</div>`;
 }
 // Average score of the exercises done on one day.
@@ -435,25 +440,33 @@ function bests() {
 /* ---------- Microphone: level, pitch and tone clarity ---------- */
 const Mic = {
   ctx: null, stream: null, an: null, buf: null, noise: -60, nb: [], ok: false,
+  // The stream is asked for once and kept for the whole visit: a phone asks for permission again every time a
+  // new one is opened, so closing it after each exercise meant a prompt before every exercise.
   async on() {
     if (this.ok) return true;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const tr = this.stream && this.stream.getAudioTracks()[0];
+      if (!tr || tr.readyState !== 'live' || tr.muted) {
+        this.release();
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+        const src = this.src = this.ctx.createMediaStreamSource(this.stream);
+        this.an = this.ctx.createAnalyser(); this.an.fftSize = 2048;
+        this.an.smoothingTimeConstant = 0.2; src.connect(this.an);
+        this.buf = new Float32Array(this.an.fftSize); this.fr = new Float32Array(this.an.frequencyBinCount);
+        this.an2 = this.ctx.createAnalyser(); this.an2.fftSize = 4096; src.connect(this.an2);
+        this.raw = new Float32Array(this.an2.fftSize); this.dec = new Float32Array(this.an2.fftSize / 2);
+      }
       if (this.ctx.state !== 'running') await this.ctx.resume();
-      const src = this.src = this.ctx.createMediaStreamSource(this.stream);
-      this.an = this.ctx.createAnalyser(); this.an.fftSize = 2048;
-      this.an.smoothingTimeConstant = 0.2; src.connect(this.an);
-      this.buf = new Float32Array(this.an.fftSize); this.fr = new Float32Array(this.an.frequencyBinCount);
-      this.an2 = this.ctx.createAnalyser(); this.an2.fftSize = 4096; src.connect(this.an2);
-      this.raw = new Float32Array(this.an2.fftSize); this.dec = new Float32Array(this.an2.fftSize / 2);
       this.noise = -60; this.nb = []; this.sm = null; this.t0 = performance.now(); this.ok = true;
     } catch (e) { this.ok = false; }
     return this.ok;
   },
-  off() {
+  off() { this.ok = false; },
+  release() {
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
-    this.stream = null; this.an = null; this.an2 = null; this.ok = false;
+    if (this.src) try { this.src.disconnect(); } catch (e) {}
+    this.stream = null; this.src = null; this.ok = false;
   },
   // A longer stretch of the raw sound wave, for cycle-by-cycle voice quality.
   wave() { this.an2.getFloatTimeDomainData(this.raw); return this.raw; },
@@ -656,7 +669,7 @@ const micNote = mic => mic ? '' : '<p class="small muted">Microphone is off, so 
 // The pitch of your hum steers a dot along a rising and falling track with coins on it.
 function straw(seconds = 60, title = 'Straw glides') {
   return run(title, ui => {
-    const R = Math.min(12, 6 + Math.floor((dayNo() - 1) / 7)), P = 7, TOL = 2.5, GAP = 0.7;
+    const R = Math.min(12, 6 + Math.floor((dayNo() - 1) / 7)), P = 8, TOL = 3, GAP = 0.8, follow = follower();
     const target = x => R / 2 * (1 - Math.cos(2 * Math.PI * x / P));
     ui.body.innerHTML = `<div class="row between"><div class="clock sm num" id="c">${clock(seconds)}</div><span class="pill gold num" id="sc">0 coins</span></div>
       <p class="cue" id="cue">${ui.mic ? 'Hum your lowest comfortable note through the straw to begin.' : 'Hum through the straw and follow the dot up and down.'}</p>
@@ -699,10 +712,9 @@ function straw(seconds = 60, title = 'Straw glides') {
         }
         t += dt; $('#c').textContent = clock(seconds - t);
         if (ui.mic) {
-          const s = m.voiced ? semis(m.hz, base) : null;
-          cur = s == null ? null : cur == null ? s : cur * 0.5 + s * 0.5;
+          cur = follow(m.voiced ? semis(m.hz, base) : null, dt);
           if (m.voiced) { lo = Math.min(lo, m.hz); hi = Math.max(hi, m.hz); }
-          if (cur != null) trail.push({ t, s: cur }); else if (trail.length && t - trail[trail.length - 1].t > 0.15) trail.length = 0;
+          if (cur != null) trail.push({ t, s: cur }); else trail.length = 0;
           while (trail.length && t - trail[0].t > 1.5) trail.shift();
           while ((last + 1) * GAP <= t) {
             last++; of++;
@@ -715,6 +727,27 @@ function straw(seconds = 60, title = 'Straw glides') {
       },
     };
   });
+}
+
+// Turns the jumpy pitch readings of a hum through a straw into a dot that can be steered: octave slips of the pitch
+// reader are folded back, single odd readings are voted out, the dot eases towards the pitch, and a dropout
+// shorter than a quarter of a second leaves it where it was.
+function follower() {
+  let cur = null, gone = 0, slip = 0; const h = [];
+  return (st, dt) => {
+    if (st == null) { gone += dt; if (gone > 0.25) { cur = null; h.length = 0; slip = 0; } return cur; }
+    gone = 0;
+    let v = st;
+    if (cur != null) {
+      while (v - cur > 7) v -= 12; while (cur - v > 7) v += 12;
+      slip = v === st ? 0 : slip + dt;
+      if (slip > 0.6) { v = st; h.length = 0; cur = null; slip = 0; }
+    }
+    h.push(v); if (h.length > 5) h.shift();
+    const m = median(h);
+    cur = cur == null ? m : cur + (m - cur) * (1 - Math.exp(-dt / 0.11));
+    return cur;
+  };
 }
 
 /* ---------- Game 2: hold the note ---------- */
@@ -1315,17 +1348,61 @@ function takeResult(title, clip, sp, lang, tt) {
   if (full) { nf.push({ d: today(), s: r8.score, n: total, pm: perMin }); save(); }
   return { title, hes: clip.hes, pm: clip.hpm, tx, ums, total, clip, prev, best, exact, short: !full, ...r8 };
 }
-// The review after a take.
-async function takeCard(r) {
+// What to change next time, from what the take shows. At most three points.
+function advice(r) {
+  const c = r.clip || {}, lang = c.lang || 'en', out = [], f = r.tx ? r.tx.found : [], at = (c.fillAt || c.hesAt || []).slice().sort((a, b) => a - b), sec = c.sec || 0;
+  if (!r.total) return ['A clean take. Next time keep it clean on a harder topic, or at a slightly faster pace.'];
+  const top = f[0];
+  if (top && UMS.includes(top[0])) out.push(`"${esc(top[0])}" was your most common filler (${top[1]}). Close your mouth where it would come and leave a silent second instead.`);
+  else if (top && top[0] === REPEAT) out.push(`You restarted a word ${top[1]} time${top[1] > 1 ? 's' : ''}. Finish the sentence in your head first, then say it in one go.`);
+  else if (top) out.push(`"${esc(top[0])}" came ${top[1]} time${top[1] > 1 ? 's' : ''}. The sentence works without it: leave it out.`);
+  if (c.text) {
+    const tok = c.text.split(/\s+/).filter(Boolean), um = new RegExp(`^(${UMW[lang]})$`); let open = 0, ums = 0;
+    tok.forEach((w, i) => { if (um.test(words(w).join(''))) { ums++; if (!i || /[.!?]$/.test(tok[i - 1])) open++; } });
+    if (ums >= 3 && open / ums >= 0.5) out.push(`${open} of ${ums} came at the start of a sentence. Breathe in, then begin on the first real word.`);
+  }
+  if (at.length >= 4 && sec >= 20) {
+    const early = at.filter(t => t < sec / 2).length;
+    if (early / at.length >= 0.7) out.push('Most came in the first half. Decide your opening sentence before you tap Start talking.');
+    else if (early / at.length <= 0.3) out.push('Most came in the second half, when the plan ran out. When that happens, stop, pause, then go on.');
+  }
+  if (at.length && sec >= 20) { let run = 0, p = 0; for (const t of at.concat(sec)) { run = Math.max(run, t - p); p = t; } out.push(`Longest stretch without a filler: ${Math.round(run)} s of ${Math.round(sec)} s.`); }
+  if (r.tx && r.tx.wpm > 175) out.push(`${r.tx.wpm} words a minute leaves no time to think. Slow down and the fillers drop.`);
+  if (!out.length) out.push('Where a filler would come, stop and say nothing for a second. A pause sounds confident.');
+  return out.slice(0, 3);
+}
+function takeHTML(r, gone) {
   const named = r.tx ? r.tx.found.filter(x => !UMS.includes(x[0])) : [], heard = r.exact ? r.ums : Math.max(r.ums, r.hes);
   const parts = [heard ? `um / uh / äh: ${heard}` : '', ...named.map(x => `${esc(x[0])}: ${x[1]}`)].filter(Boolean);
-  chime();
-  await card(`${scoreHTML(r.title, r, r.prev, r.best)}
+  return `${scoreHTML(r.title, r, r.prev, r.best)}
     <p>${parts.length ? parts.join(' &middot; ') : 'No fillers found.'}</p>
+    <div class="card tips"><h3>To work on</h3><ul class="plain">${advice(r).map(x => `<li>${x}</li>`).join('')}</ul></div>
     <p class="small muted">${r.exact ? 'Counted from the word-for-word transcript below.' : r.tx ? '"Um" and "äh" are counted by sound, words such as "like" from the transcript. The precise model in Settings hears far more of them.' : 'Counted by sound only, so treat it as an estimate. Switch on transcription in Settings for every filler by name.'}</p>
-    ${review(r.clip)}<p class="small muted">${r.short ? 'A short take: reviewed here, not added to your score history. ' : ''}Kept under Weekly, Recordings.</p>`, 'Continue', false, host => bindReview(host, [r.clip]));
+    ${gone ? (r.clip.text ? `<p class="tscript">${markFillers(r.clip.text, r.clip.lang)}</p>` : '') + '<p class="small muted">The recording itself was deleted.</p>' : review(r.clip) + `<p class="small muted">${r.short ? 'A short take: reviewed here, not added to your score history. ' : ''}Kept under Weekly, Recordings.</p>`}`;
+}
+// The review after a take.
+async function takeCard(r, id) {
+  if (id) keep(id, { take: { ...r, clip: undefined }, clipId: r.clip.id, lang: r.clip.lang, text: r.clip.text || '' });
+  chime();
+  await card(takeHTML(r), 'Continue', false, host => bindReview(host, [r.clip]));
 }
 const weeklyClip = () => talkTake('Weekly recording', 60, 'weekly', '<p class="cue">Talk for one minute: your week, or your introduction. Same distance from the phone each time.</p>');
+
+// The last result of every exercise is kept so it can be opened again.
+function keep(id, x) { (DB.last || (DB.last = {}))[id] = { d: today(), ...x }; save(); }
+const lastOf = id => (DB.last || {})[id] || (day()[id] && HOW[id] ? { d: today(), title: HOW[id].title, r: day()[id], sp: null, lang: langFor() } : null);
+const lastScore = x => x.take ? x.take.score : x.r && x.r.score;
+// Shows the last result. Resolves true when "Do again" was tapped.
+async function lastCard(id) {
+  const x = lastOf(id); if (!x) return true;
+  const when = `<h3>${x.d === today() ? 'Earlier today' : niceDate(x.d)}</h3>`;
+  if (x.take) {
+    let clip = null; try { clip = (await idb.all()).find(c => c.id === x.clipId); } catch (e) {}
+    const r = { ...x.take, clip: clip || { id: 0, lang: x.lang, text: x.text, fillAt: [] } };
+    return card(when + takeHTML(r, !clip), 'Do again', false, host => bindReview(host, [r.clip]));
+  }
+  return card(`${when}${scoreHTML(x.title, x.r, null, null)}${resultLines(id, x.r)}${x.sp ? speechHTML(x.sp, x.lang) : ''}`, 'Do again', !x.sp);
+}
 
 /* ---------- Weekly dictation test ---------- */
 const words = s => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
@@ -1363,6 +1440,7 @@ async function doStep(id) {
   const sp = reads[id] ? spoken(await Talk.wait(holdScreen), lang, reads[id]) : null;
   Talk.cancel();
   if (sp) r.sp = { n: sp.n, found: sp.found };
+  keep(id, { title: HOW[id].title, r, sp, lang });
   const xp = old ? 5 : 10 + Math.round((r.score == null ? 25 : r.score) / 5);
   if (!old || (r.score || 0) >= (old.score || 0)) day()[id] = r;
   day().xp = (day().xp || 0) + xp; DB.xp += xp;
@@ -1427,9 +1505,9 @@ function vToday() {
     <div class="card"><div class="row between"><div><b>Reading language today</b><p class="small muted">Alternates daily</p></div>${langSeg(lang)}</div></div>
     ${DB.remind ? '' : '<div class="card"><div class="row between"><div><b>Daily reminder</b><p class="small muted">Get an alert at a time you choose</p></div><button class="btn" id="rem">Set up</button></div></div>'}`;
   $('#routine').onclick = doRoutine;
-  view.querySelectorAll('[data-step]').forEach(b => b.onclick = async () => { await doStep(b.dataset.step); Mic.off(); show('today'); });
+  view.querySelectorAll('[data-step]').forEach(b => b.onclick = async () => { const id = b.dataset.step; if (day()[id] && !(await lastCard(id))) return; await doStep(id); Mic.off(); show('today'); });
   bindLang(l => { DB.lang[today()] = l; save(); show(); });
-  const rem = $('#rem'); if (rem) rem.onclick = () => show('guide');
+  const rem = $('#rem'); if (rem) rem.onclick = settings;
 }
 function vExtras() {
   const lang = langFor(), L = TEXT[lang], last = DB.drills.slice(-10);
@@ -1443,7 +1521,7 @@ function vExtras() {
   ];
   view.innerHTML = `
     <h1>Extras</h1><p class="muted">Optional practice when you have more time. The daily session stays at about six minutes.</p>
-    <div class="card path">${X.map(([id, name, sub]) => `<button class="node" data-x="${id}"><span class="dot">+</span><span><b>${name}</b><small>${sub}</small></span><small class="muted">Start</small></button>`).join('')}</div>
+    <div class="card path">${X.map(([id, name, sub]) => { const l = (DB.last || {})[id], sc = l && lastScore(l); return `<div class="node two"><button class="nmain" data-x="${id}"><span class="dot">+</span><span><b>${name}</b><small>${sub}</small></span>${l ? '' : '<small class="muted">Start</small>'}</button>${l ? `<button class="pill gold num" data-last="${id}" aria-label="Last result of ${name}" style="min-height:36px">${sc != null ? sc : 'Last'} &rsaquo;</button>` : ''}</div>`; }).join('')}</div>
     <div class="card"><div class="row between"><h2>Clarity: ${L.name}</h2>${langSeg(lang)}</div>
       <ul class="plain">${L.focus.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
       <p><b>Pairs:</b> ${L.pairs.map(esc).join(', ')}</p><p><b>Drill:</b> ${esc(L.twister)}. Slowly first, speed up only while it stays clean.</p></div>
@@ -1452,15 +1530,17 @@ function vExtras() {
       <li>Slow down, and pause instead of saying "um"</li><li>Do not force your voice lower: that strains it</li>
       <li>One point per sentence, then pause</li><li>Say figures and names more slowly than feels natural</li></ul>
       ${last.length ? `<p class="small muted">Last ${last.length} sentences: pitch fell in ${last.filter(x => x.fall <= -1).length}, volume held in ${last.filter(x => x.hold > -5).length}.</p>` : ''}</div>`;
+  view.querySelectorAll('[data-last]').forEach(b => b.onclick = async () => { if (await lastCard(b.dataset.last)) view.querySelector(`[data-x="${b.dataset.last}"]`).click(); });
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     if (b.dataset.x === 'nofill' && ((DB.stt == null && !DB.sttAsked) || (DB.stt && DB.eng == null && !DB.engAsked))) { DB.sttAsked = DB.engAsked = 1; save(); await sttSetup(); }
     const id = b.dataset.x, r = await X.find(x => x[0] === id)[3]();
     if (r) { DB.xp += 5; if (id === 'warm') day().warm = (day().warm || 0) + 1; save(); toast('Logged, +5 XP'); }
-    if (r && r.clip) await takeCard(r);
+    if (r && r.clip) await takeCard(r, id);
     else if (r && id === 'finish5') {
       const sp = spoken(await Talk.wait(holdScreen), langFor(), L.sentences.join(' '));
+      keep(id, { title: 'Strong finish', r, sp, lang: langFor() });
       chime(); await card(`${scoreHTML('Strong finish', r, null, null)}${speechHTML(sp, langFor())}`, 'Continue', !sp);
-    }
+    } else if (r && r.score != null) { keep(id, { title: X.find(x => x[0] === id)[1], r, sp: null, lang: langFor() }); chime(); await card(scoreHTML(X.find(x => x[0] === id)[1], r, null, null)); }
     Talk.cancel(); Mic.off(); $('#runHost').innerHTML = '';
     show();
   });
@@ -1550,9 +1630,10 @@ function vProgress() {
       ${hist.map(d => `<tr><td>${asDate(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>${STEPS.map(x => { const e = DB.days[d][x.id]; return `<td class="r">${e ? (e.score != null ? e.score : 'done') : '-'}</td>`; }).join('')}<td class="r"><b>${dayScore(d) != null ? dayScore(d) : '-'}</b></td></tr>`).join('')}</table>` : '<p class="muted">Your scores appear here after the first exercise.</p>'}
       <p class="small muted">Every result is saved on this phone as soon as an exercise ends. Scores are out of 100. A backup is in Settings.</p></div>
     <div class="card"><h2>Milestones</h2><div class="badges">${MILES.map(m => `<div class="badge ${Math.max(DB.best, k) >= m ? 'got' : ''}"><i>${m}</i>days</div>`).join('')}</div></div>
-    <div class="card"><h2>8 weeks</h2><div class="grid56">${Array.from({ length: PLAN_DAYS }, (_, i) => { const d = shift(start, i); return `<i class="${isFull(d) ? 'full' : isPart(d) ? 'part' : DB.frozen[d] ? 'ice' : ''}${d === today() ? ' now' : ''}"></i>`; }).join('')}</div>
+    <div class="card"><h2>8 weeks</h2><div class="grid56">${Array.from({ length: PLAN_DAYS }, (_, i) => { const d = shift(start, i); return `<i class="${isFull(d) ? 'full' : isPart(d) ? 'some' : DB.frozen[d] ? 'ice' : ''}${d === today() ? ' now' : ''}"></i>`; }).join('')}</div>
       <p class="small muted">Filled: all five. Tinted: at least one. Blue: streak freeze. Voice training takes about 6 to 8 weeks to show.</p></div>
-    ${charts.map(([name, unit, pts], i) => `<div class="card"><h2>${name}</h2>${pts.length > 1 ? `<canvas id="ch${i}"></canvas>` : '<p class="muted">Shows after two days.</p>'}${NOTE[name] ? `<p class="small muted">${NOTE[name]}</p>` : ''}</div>`).join('')}`;
+    ${charts.map(([name, unit, pts], i) => pts.length > 1 ? `<div class="card"><h2>${name}</h2><canvas id="ch${i}"></canvas>${NOTE[name] ? `<p class="small muted">${NOTE[name]}</p>` : ''}</div>` : '').join('')}
+    ${charts.some(c => c[2].length < 2) ? `<div class="card"><h2>Still to come</h2><p class="muted">A chart appears once there are two days of results: ${charts.filter(c => c[2].length < 2).map(c => c[0].toLowerCase()).join(', ')}.</p></div>` : ''}`;
   charts.forEach(([, unit, pts], i) => { if (pts.length > 1) lineChart($('#ch' + i), pts, unit); });
 }
 function lineChart(cv, pts, unit) {
@@ -1577,21 +1658,25 @@ function vGuide() {
       <li><b>Exercise:</b> breathe through your nose when you can, then drink and hum gently afterwards</li>
       <li><b>Quiet days:</b> the 2-minute Quick warm-up under Extras before your first call</li>
       <li><b>When it is hoarse:</b> rest it, and avoid both whispering and loud talking</li></ul></div>
-    <div class="card"><h2>What the app measures</h2><ul class="plain">
-      <li><b>Pitch</b> and pitch range, in semitones</li><li><b>Loudness</b> against your own talking level</li>
-      <li><b>How long</b> and how steadily you hold a note</li><li><b>Tone clarity:</b> how regular the sound wave is</li>
-      <li><b>Jitter, shimmer and HNR</b> on held notes: the voice-quality figures a voice clinic uses</li>
-      <li><b>Sentence endings:</b> does pitch fall, does volume hold</li><li><b>In recordings:</b> hesitation sounds, rough pace, pauses and pitch variation</li>
-      <li><b>Filler words</b> in dictated speech, under Weekly</li></ul>
-      <p class="small muted">Often-quoted reference values for a healthy voice on a studio recording: jitter under about 1%, shimmer under about 4%, HNR above about 20 dB. A phone in a normal room reads worse than that, so follow your own trend, measured in the same quiet place, and do not compare against the reference.</p>
-      <p class="small muted">Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</p>
-      <p class="small muted">Reminder, talking level, transcription and backup are in Settings, the cog at the top right.</p></div>
     <div class="card"><h2>Streak rules</h2><ul class="plain"><li>One exercise a day keeps your streak</li><li>All five make a perfect day, with bonus XP</li><li>Every 7 days you earn a streak freeze, two at most. It covers one missed day automatically</li></ul></div>`;
   view.querySelectorAll('[data-how]').forEach(b => b.onclick = () => howto(b.dataset.how));
 }
 
 /* ---------- Settings: a sheet opened with the cog at the top right ---------- */
-const APP_VERSION = 12;
+// The speech model download, shown inside Settings. It carries on if Settings is closed.
+const Get = {
+  on: false, pct: 0, err: false,
+  open: () => $('#runHost [aria-label="Settings"]'),
+  async start() {
+    if (this.on) return;
+    this.on = true; this.pct = 0; this.err = false; if (this.open()) settings();
+    try {
+      await Stt.load(pct => { this.pct = pct; const i = $('#dl'); if (i) { i.style.width = pct + '%'; $('#dlt').textContent = pct >= 100 ? 'Getting it ready' : `Downloading ${pct}%`; } }, 'v');
+      DB.stt = 1; DB.eng = 'v'; save(); toast('Transcription is on');
+    } catch (e) { this.err = true; console.warn('model download', e && e.message); toast('Download failed. Check the connection and try again.'); }
+    this.on = false; if (this.open()) settings();
+  },
+};
 function settings() {
   const host = $('#runHost'), q = x => host.querySelector(x), sens = DB.sens == null ? 1 : DB.sens, exact = ENG() === 'v';
   host.innerHTML = `<div class="run" role="dialog" aria-modal="true" aria-label="Settings">
@@ -1610,8 +1695,9 @@ function settings() {
       </div>
       <h3>Transcription and fillers</h3>
       <div class="card set">
-        <div class="li"><div><b>Write down what I say</b><small>${DB.stt ? (exact ? 'On, word for word, with every "um" and repeated word. Runs on this phone.' : 'On, small model. It leaves "um" and "uh" out.') : 'Off. Needed for fillers by name, words per minute and the word check in crisp reading.'}</small></div><button class="btn ${DB.stt ? '' : 'primary'}" id="sttBtn">${DB.stt ? 'Switch off' : 'Download'}</button></div>
-        ${DB.stt && !exact ? '<div class="li"><div><b>Precise model</b><small>Hears "um" and "uh". One download of about 370 MB.</small></div><button class="btn primary" id="sttUp">Get</button></div>' : ''}
+        <div class="li"><div><b>Write down what I say</b><small>${DB.stt ? (exact ? 'On, word for word, with every "um" and repeated word. Runs on this phone.' : 'On, small model. It leaves "um" and "uh" out.') : (Get.err ? 'Download failed. Check the connection and try again.' : 'Off. Needed for fillers by name, words per minute and the word check in crisp reading. One download of about 370 MB, then it works offline.')}</small></div>${Get.on ? '' : `<button class="btn ${DB.stt ? '' : 'primary'}" id="sttBtn">${DB.stt ? 'Switch off' : 'Switch on'}</button>`}</div>
+        ${Get.on ? `<div class="li"><div><b id="dlt">Downloading ${Get.pct}%</b><div class="pbar" style="flex:none"><i id="dl" style="width:${Get.pct}%"></i></div><small>Stay on Wi-Fi and keep the app open. You can leave Settings meanwhile.</small></div></div>` : ''}
+        ${DB.stt && !exact && !Get.on ? '<div class="li"><div><b>Precise model</b><small>Hears "um" and "uh". One download of about 370 MB.</small></div><button class="btn primary" id="sttUp">Get</button></div>' : ''}
         <div class="li"><div><b>Live "um" counter</b><small>How readily a held sound counts while you talk.</small></div><div class="seg" id="sens">${['Low', 'Normal', 'High'].map((n, i) => `<button data-s="${i}" aria-pressed="${sens === i}">${n}</button>`).join('')}</div></div>
         ${(DB.sr || 0) >= 2 && !DB.stt ? '<div class="li"><div><b>Phone live transcript</b><small>Was switched off after it returned nothing.</small></div><button class="btn" id="srOn">Try again</button></div>' : ''}
       </div>
@@ -1620,8 +1706,6 @@ function settings() {
         <div class="li"><div><b>${Object.keys(DB.days).filter(isPart).length} practice days saved</b><small>Scores, streak and recordings are stored on this phone only and saved after every exercise. Deleting the app from the Home Screen deletes them.</small></div></div>
         <div class="li"><div><b>Backup</b><small>Scores and streak, not recordings.</small></div><div class="row" style="flex-wrap:nowrap"><button class="btn" id="bak">Save</button><label class="btn" style="display:inline-flex;align-items:center;justify-content:center">Restore<input type="file" id="res" accept="application/json,.json" hidden></label></div></div>
       </div>
-      <h3>About</h3>
-      <div class="card set"><div class="li"><div><b>Voice, version ${APP_VERSION}</b><small>Sound is analysed on this phone and never sent anywhere. Keep the phone at arm's length each time so levels compare.</small></div></div></div>
     </div></div>`;
   q('#sDone').onclick = () => { host.innerHTML = ''; show(); };
   q('#lang').onclick = e => { const b = e.target.closest('button'); if (b) { DB.lang[today()] = b.dataset.l; save(); settings(); } };
@@ -1636,8 +1720,8 @@ function settings() {
   rt.oninput = fix; fix();
   a.onclick = () => { DB.remind = fix(); save(); setTimeout(() => q('#sDone') && settings(), 800); };
   q('#cal').onclick = async () => { if (!(await Mic.on())) return toast('Allow the microphone first'); const r = await calibrate(); Mic.off(); if (r != null) toast('Talking level set'); settings(); };
-  q('#sttBtn').onclick = async () => { if (DB.stt) { DB.stt = 0; save(); } else await sttSetup(); settings(); };
-  if (q('#sttUp')) q('#sttUp').onclick = async () => { await sttSetup(); settings(); };
+  if (q('#sttBtn')) q('#sttBtn').onclick = () => { if (DB.stt) { DB.stt = 0; save(); settings(); } else Get.start(); };
+  if (q('#sttUp')) q('#sttUp').onclick = () => Get.start();
   if (q('#srOn')) q('#srOn').onclick = () => { DB.sr = 0; save(); toast('Live transcript switched back on'); settings(); };
   q('#sens').onclick = e => { const b = e.target.closest('button'); if (b) { DB.sens = +b.dataset.s; save(); settings(); } };
   q('#bak').onclick = () => {
