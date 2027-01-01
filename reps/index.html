@@ -311,6 +311,8 @@ const BADGES = [
   ["m20","Twenty stops","20 words in perfect order", () => (S.mem.best || 0) >= 20],
   ["mq90","Quick figures","A deal math sprint at 90 or better", () => hist("math").some(x => x.s >= 90)],
   ["mq4","Numbers person","Reach deal math level 4", () => ((S.math || {}).lv || 1) >= 4],
+  ["st5","Head up","Log 5 street walks", () => hist("street").length >= 5],
+  ["st6","Busy street","Reach street level 6", () => ((S.street || {}).lv || 1) >= 6],
   ["lv5","Level 5","Reach level 5", () => level(S.xp).n >= 5]
 ];
 const badgeIds = () => BADGES.filter(b => { try { return b[3](); } catch(e){ return false; } }).map(b => b[0]);
@@ -337,6 +339,45 @@ function celebrate(w, score){ fanfare(w.pb || w.full || w.up || score >= 90); if
 
 /* ============ content ============ */
 const PROMPTS = ["What are you working on this quarter, and why does it matter?","Explain what your company does to someone you just met.","Describe a decision you changed your mind about.","Walk through your plan for next week in three points.","Make the case for an investment you believe in.","Compare two options you are weighing right now.","Describe how a deal you know went from first contact to closing.","What is one thing most people in your field get wrong?","Tell the story of a negotiation that surprised you.","Explain a trend that is going up and one that is going down.","Describe the best manager you ever had.","What would you do with an extra free day each week?","Explain how something you know well actually works, step by step.","Give your view on a recent piece of news and what follows from it.","Describe a place you know well to someone who has never been there.","What are the three risks in your current project, largest first?"];
+/* ============ street: eye contact with passers-by ============ */
+/* [name, what to do, target per walk] */
+const STREET = [
+ ["Head up","Gaze at head height on the far end of the street. As people pass, keep it there. No eye contact yet: the only task is not dropping to the pavement.",10],
+ ["Far faces","Look at the faces of people ten metres or more away. Let go sideways before they come close.",8],
+ ["One-second glance","At about four metres, meet the eyes for one second, then break sideways or past their shoulder. Never down.",5],
+ ["Glance and nod","The same glance, plus a small nod or half a smile. Most people will not react. That is the normal outcome, not a rejection.",5],
+ ["Say it","Glance, then \"morning\" or \"hello\" where it is natural: dog walkers, neighbours, staff at a shop door.",3],
+ ["Busy street","Ten one-second glances in one walk on a busy street, with a soft face. Pick each person early, at six to eight metres.",10]
+];
+const stw = {k:0, m:0};
+function streetHTML(){
+  const L = (S.street && S.street.lv) || 1, lv = STREET[L - 1], h = hist("street"), here = h.filter(x => x.lv === L), rates = h.map(x => x.s);
+  return `<div class="card stack mission"><div class="tag">On the street &middot; level ${L} of ${STREET.length}: ${esc(lv[0])}</div>
+      <p>${esc(lv[1])}</p><p class="note">Target for one walk: ${lv[2]}. Set it before you leave, keep the phone in your pocket, and log here afterwards.</p>
+      <div class="row" style="gap:18px">${[["k","Held"],["m","Looked down"]].map(([k,l]) => `<div><div class="tag">${l}</div><div class="row" style="gap:8px;margin-top:4px"><button class="btn alt" style="min-width:56px;min-height:52px;font-size:26px;padding:0" data-act="stw" data-k="${k}" data-d="-1" aria-label="${l} minus one">&minus;</button><b style="font-family:var(--display);font-size:30px;min-width:34px;text-align:center">${stw[k]}</b><button class="btn alt" style="min-width:56px;min-height:52px;font-size:26px;padding:0" data-act="stw" data-k="${k}" data-d="1" aria-label="${l} plus one">+</button></div></div>`).join("")}</div>
+      <div class="row"><button class="btn sm" data-act="stwlog" ${stw.k + stw.m ? "" : "disabled"}>Log walk</button><span class="note">${h.length} walks${here.length ? " &middot; on this level: " + here.slice(-3).map(x => x.k + " of " + (x.k + x.m)).join(", ") : ""}</span></div>
+      ${rates.length > 1 ? chart(rates) + `<span class="note">Share of people where you held, per walk.</span>` : ""}
+      <div class="row">${L > 1 ? `<button class="btn alt sm" data-act="stwlv" data-d="-1">Easier level</button>` : ""}${L < STREET.length ? `<button class="btn alt sm" data-act="stwlv" data-d="1">Harder level</button>` : ""}<span class="note">Moves up by itself after two walks in a row that reach the target with at least 80% held.</span></div>
+    </div>
+    ${fold("Why the street is harder, and how to do it", `<ul class="plain">
+      <li><b>In a conversation, eye contact has a job.</b> On the street it has none, so the old default takes over: eyes on the pavement. That is why one can be fine and the other not.</li>
+      <li><b>The target is small.</b> The normal pattern between strangers is a short look at a few metres and then away. One second is the whole task. It is not staring.</li>
+      <li><b>Break sideways, never down.</b> Past their shoulder or to the far end of the street. Down is the habit you are replacing.</li>
+      <li><b>Park your eyes high.</b> With nobody near, look at head height on the far end of the street. From there a glance is a small move. From the pavement it is a big one.</li>
+      <li><b>Pick the person early,</b> at six to eight metres, and decide before they are close. Deciding late is where the eyes drop.</li>
+      <li><b>Soft face.</b> Drop the jaw and shoulders on an exhale before the glance. A nod makes it feel finished.</li>
+      <li><b>Work at the level where unease is about 3 to 5 out of 10,</b> and repeat until it falls. Then move up.</li></ul>
+      <p class="note" style="margin-top:8px">Graded, repeated exposure is the established core of treatment for social unease. The six levels here are my own grading of it for the street, not a tested protocol.</p>`, !h.length)}`;
+}
+function streetLog(){
+  const L = (S.street && S.street.lv) || 1, k = stw.k, m = stw.m; if (!(k + m)) return;
+  const s = Math.round(100 * k / (k + m)), h = S.hist.street || (S.hist.street = []); h.push({d:today(), s, k, m, lv:L}); if (h.length > 400) h.shift();
+  const d = day(); d.eyes = Object.assign(d.eyes || {}, {reps:((d.eyes || {}).reps || 0) + 1}); const xp = 5 + Math.min(10, k); S.xp += xp; litToday();
+  const last2 = h.filter(x => x.lv === L).slice(-2), up = L < STREET.length && last2.length === 2 && last2.every(x => x.k >= STREET[L - 1][2] && x.s >= 80);
+  S.street = {lv:up ? L + 1 : L}; stw.k = stw.m = 0; save();
+  if (up){ fanfare(true); confetti(80); toast("Level " + (L + 1) + ": " + STREET[L][0] + ". +" + xp + " XP"); } else { tone(784, .15); toast("Walk logged: " + k + " of " + (k + m) + " held. +" + xp + " XP"); }
+  if (!sess && !runner) render();
+}
 const LADDER = [
  ["Lens holds","Hold the lens drill here, daily. Head up, eyes on the lens while you talk."],
  ["Video faces","Watch an interview. Hold the speaker's eye region 3 to 5 seconds, break sideways for 1, repeat for two minutes."],
@@ -810,7 +851,8 @@ function todayHTML(){
   <div class="path">${MODK.map((m,i) => { const sc = info[m](), dn = doneToday(m); return `<a class="node ${dn ? "done" : ""} ${m === nx ? "next" : ""}" style="--mc:var(--${m})" href="#${m}"><span class="dot">${dn ? "&#10003;" : i + 1}</span><span><b>${esc(MOD[m].t)}</b><span class="sub">${esc(MOD[m].sub)}</span></span>
       <span class="r">${dn ? (sc != null ? starsHTML(sc) + `<br><span class="note">${sc} ${m === "eyes" ? "% on lens" : "score"}</span>` : `<span class="pill">Done</span>`) : m === nx ? `<span class="pill now">Up next</span>` : `<span class="note">${hist(m === "loose" ? "face" : m).length ? "best " + bestOf(m === "loose" ? "face" : m) : "new"}</span>`}</span></a>`; }).join("")}</div>
   <div class="two">
-    <div class="card mission stack"><div class="tag">Today's mission in the wild &middot; eye contact rung ${S.rung} of 10</div><h3>${esc(rung[0])}</h3><p>${esc(rung[1])}</p><div class="row"><a class="btn sm" href="#eyes">Log a rep, +5 XP</a><span class="note">${S.ladder.filter(x => x.d === today()).length} logged today</span></div></div>
+    <div class="card mission stack"><div class="tag">Today's mission in the wild &middot; eye contact rung ${S.rung} of 10</div><h3>${esc(rung[0])}</h3><p>${esc(rung[1])}</p><div class="row"><a class="btn sm" href="#eyes">Log a rep, +5 XP</a><span class="note">${S.ladder.filter(x => x.d === today()).length} logged today</span></div>
+      <p class="note" style="margin:0"><b>On the street, level ${(S.street && S.street.lv) || 1}: ${esc(STREET[((S.street && S.street.lv) || 1) - 1][0])}.</b> ${esc(STREET[((S.street && S.street.lv) || 1) - 1][1])} <a href="#eyes">Log the walk</a></p></div>
     <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Last 8 weeks</div><span class="note">${Math.round(wkSec / 60)} min this week &middot; best streak ${Math.max(S.bestStreak || 0, streak())}</span></div>
       <div class="heat">${dates.map(k => `<i data-n="${MODK.filter(m => doneOn(S.days[k], m)).length}" title="${k}"></i>`).join("")}</div>
       <div class="row" style="justify-content:space-between"><span class="note">${got.length} of ${BADGES.length} badges</span><a class="btn alt sm" href="#progress">Progress and badges</a></div></div>
@@ -869,6 +911,7 @@ function eyesHTML(){
       <div class="row"><button class="btn sm" data-act="rep">Log rep, +5 XP</button><span class="note">${S.ladder.filter(x => x.d === today()).length} today &middot; ${lad.length} on this rung${lad.length ? " &middot; unease " + mean(lad.map(x => x.a0)).toFixed(1) + " before, " + mean(lad.map(x => x.a1)).toFixed(1) + " after" : ""}</span></div>
       <div class="row"><span class="note">Calm days on this rung: ${Math.min(3, okDays)} of 3</span>${readyToClimb() ? `<button class="btn sm go" data-act="climb">Move up a rung</button>` : ""}</div>
     </div>
+    ${streetHTML()}
     ${fold("The ladder, all ten rungs", `<table><tbody>${LADDER.map((l,i) => `<tr class="${i + 1 === S.rung ? "cur" : ""}"><td>${i+1}</td><td><b>${esc(l[0])}</b><br><span class="note">${esc(l[1])}</span></td><td>${i + 1 === S.rung ? "" : `<button class="btn alt sm" data-act="setrung" data-i="${i+1}">Go</button>`}</td></tr>`).join("")}</tbody></table>
       <p class="note" style="margin-top:10px">Stay on a rung until the unease is 3 or lower on three separate days. Three to five reps a day. One thought per look, then a break to the side, never down. If eye contact comes with strong anxiety or you avoid situations because of it, cognitive behavioural therapy for social anxiety is the tested route and this is a supplement.</p>`)}
   </div></div>`;
@@ -1149,6 +1192,9 @@ document.addEventListener("click", e => {
   else if (a === "sens"){ S.sens = +el.dataset.i; save(); if (!sess && !runner) render(); }
   else if (a === "seek"){ const v = $("#replay"); if (v && replay && isFinite(v.duration)){ const b = el.getBoundingClientRect(); v.currentTime = replay.off + (e.clientX - b.left) / b.width * Math.max(0, v.duration - replay.off); v.play().catch(()=>{}); } }
   else if (a === "rep"){ S.ladder.push({d:today(), r:S.rung, a0:+$("#a0").value, a1:+$("#a1").value}); const d = day(); d.eyes = Object.assign(d.eyes || {}, {reps:((d.eyes || {}).reps || 0) + 1}); S.xp += 5; litToday(); save(); tone(784, .15); toast("Rep logged, +5 XP"); if (!sess) render(); }
+  else if (a === "stw"){ stw[el.dataset.k] = clamp(stw[el.dataset.k] + (+el.dataset.d), 0, 50); tone(600, .03); if (!sess && !runner) render(); }
+  else if (a === "stwlog") streetLog();
+  else if (a === "stwlv"){ S.street = {lv:clamp(((S.street && S.street.lv) || 1) + (+el.dataset.d), 1, STREET.length)}; save(); if (!sess && !runner) render(); }
   else if (a === "climb"){ S.rung = Math.min(10, S.rung + 1); S.xp += 25; save(); fanfare(true); confetti(80); toast("Rung " + S.rung + ", +25 XP"); render(); }
   else if (a === "setrung"){ S.rung = +el.dataset.i; save(); render(); }
   else if (a === "proutine") startRoutine("post", "Posture routine", POSTURE_ROUTINE(week(), el.dataset.k === "full"), "posture", {routine:1});
@@ -1190,6 +1236,7 @@ function mergeState(local, remote){
   out.xp = Math.max(out.xp || 0, O.xp || 0); out.rung = Math.max(out.rung || 1, O.rung || 1); out.bestStreak = Math.max(out.bestStreak || 0, O.bestStreak || 0);
   if (((O.mem || {}).runs || 0) > ((out.mem || {}).runs || 0)) out.mem = O.mem;
   if (((O.math || {}).runs || 0) > ((out.math || {}).runs || 0)) out.math = O.math;
+  out.street = {lv:Math.max((out.street || {}).lv || 1, (O.street || {}).lv || 1)};
   out.frozen = Object.assign({}, O.frozen, out.frozen);
   ["cal","post","sens","sound"].forEach(k => { out[k] = local[k]; });
   out.t = Math.max(local.t || 0, remote.t || 0);
@@ -1268,11 +1315,11 @@ function spokenWords(text, list){
 const Spk = {state:"idle", mr:null, chunks:[], stream:null, pct:0, err:""};
 function memSpeakHTML(){
   if (!window.MediaRecorder || !navigator.mediaDevices) return "";
-  const s = Spk.state, ready = localStorage.getItem("reps.stt");
-  return `<div class="row" id="spk">${s === "idle" ? `<button class="btn alt" data-act="spkgo">Say it instead</button><span class="note">${ready ? "Written down on this phone, nothing is uploaded." : "First use downloads a speech model of about 80 MB. Best on Wi-Fi."}</span>`
+  const s = Spk.state, ready = localStorage.getItem("reps.stt2");
+  return `<div class="row" id="spk">${s === "idle" ? `<button class="btn alt" data-act="spkgo">Say it instead</button><span class="note">${ready ? "Written down on this phone, nothing is uploaded." : "First use downloads a speech model of about 40 MB. Best on Wi-Fi."}</span>`
     : s === "rec" ? `<button class="btn go" data-act="spkstop">Done speaking</button><span class="note">Listening. Say the words in order, clearly, with a short pause between them.</span>`
     : s === "load" ? `<span class="note">Getting the speech model: ${Spk.pct}%. Keep the app open.</span>`
-    : s === "work" ? `<span class="note">Writing down what you said. This can take up to half a minute.</span>`
+    : s === "work" ? `<span class="note">Writing down what you said.</span>`
     : `<button class="btn alt" data-act="spkgo">Try again</button><span class="note">${esc(Spk.err)}</span>`}</div>`;
 }
 function spkPaint(){ const el = $("#spk"); if (el) el.outerHTML = memSpeakHTML(); }
@@ -1280,19 +1327,20 @@ async function spkGo(){
   try { Spk.stream = await navigator.mediaDevices.getUserMedia({audio:true}); Spk.chunks = []; Spk.mr = new MediaRecorder(Spk.stream); }
   catch(e){ Spk.state = "err"; Spk.err = "Microphone not available. Allow it for this app in the phone settings, or type the list."; return spkPaint(); }
   Spk.mr.ondataavailable = ev => { if (ev.data.size) Spk.chunks.push(ev.data); }; Spk.mr.start(); Spk.state = "rec"; tone(660, .08); spkPaint();
+  Stt.load(p => { Spk.pct = p; if (Spk.state === "load") spkPaint(); }).catch(() => {});
 }
 async function spkStop(){
   const mr = Spk.mr; if (!mr || Spk.state !== "rec") return; Spk.state = "work"; spkPaint();
   await new Promise(r => { mr.onstop = r; mr.stop(); }); Spk.stream.getTracks().forEach(t => t.stop());
   const blob = new Blob(Spk.chunks, {type:mr.mimeType || "audio/mp4"}), list = mem && mem.words;
   try {
-    if (!localStorage.getItem("reps.stt")){ Spk.state = "load"; Spk.pct = 0; spkPaint(); await Stt.load(p => { Spk.pct = p; spkPaint(); }); localStorage.setItem("reps.stt", "1"); Spk.state = "work"; spkPaint(); }
+    if (!localStorage.getItem("reps.stt2")){ Spk.state = "load"; Spk.pct = 0; spkPaint(); await Stt.load(p => { Spk.pct = p; spkPaint(); }); localStorage.setItem("reps.stt2", "1"); Spk.state = "work"; spkPaint(); }
     const words = spokenWords(await Stt.text(blob), list); Spk.state = "idle"; spkPaint();
     const a = $("#mAns"); if (a) a.value = words.join("\n");
     toast(words.length ? words.length + " words heard. Correct any that are wrong, then press Check." : "No list words heard. Try again closer to the phone, or type.");
-  } catch(e){ Spk.state = "err"; Spk.err = localStorage.getItem("reps.stt") ? "Could not write that down. Try again or type the list." : "The speech model could not be downloaded. Check the connection and try again, or type the list."; spkPaint(); }
+  } catch(e){ Spk.state = "err"; Spk.err = localStorage.getItem("reps.stt2") ? "Could not write that down. Try again or type the list." : "The speech model could not be downloaded. Check the connection and try again, or type the list."; spkPaint(); }
 }
-document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el) return; if (el.dataset.act === "spkgo") spkGo(); else if (el.dataset.act === "spkstop") spkStop(); });
+document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el) return; if (el.dataset.act === "mstart" && localStorage.getItem("reps.stt2")) Stt.load().catch(() => {}); if (el.dataset.act === "spkgo") spkGo(); else if (el.dataset.act === "spkstop") spkStop(); });
 addEventListener("hashchange", () => { try { if (Spk.mr && Spk.mr.state !== "inactive") Spk.mr.stop(); } catch(e){} if (Spk.stream) Spk.stream.getTracks().forEach(t => t.stop()); Spk.state = "idle"; });
 
 document.addEventListener("keydown", e => { if (!mth || mth.done || e.metaKey || e.ctrlKey) return; const k = /^[0-9]$/.test(e.key) ? e.key : e.key === "." || e.key === "," ? "." : e.key === "Backspace" ? "back" : e.key === "Enter" ? "enter" : null; if (k){ e.preventDefault(); mathKey(k); } });

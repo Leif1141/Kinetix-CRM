@@ -1,23 +1,30 @@
 // Speech-to-text that runs on the phone. Loaded as a worker so the app stays responsive.
-// The library and the speech model are downloaded once and then kept by the browser.
+// The speech model is served from this app's own folder (models/), so nothing depends on a model host.
 const LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0';
-const MODEL = 'onnx-community/whisper-base';
+// Small English-only model: about 40 MB and roughly twice as fast as the base model.
+const MODEL = 'whisper-tiny.en';
 let pipe = null, loading = null;
 
 function load() {
   if (!loading) loading = (async () => {
     const T = await import(LIB);
-    T.env.allowLocalModels = false;
+    // The library's download path, pointed at this app's own models/ folder instead of the model host.
+    T.env.allowLocalModels = false; T.env.allowRemoteModels = true;
+    T.env.remoteHost = new URL('models/', self.location.href).href; T.env.remotePathTemplate = '{model}/';
     const seen = {};
-    pipe = await T.pipeline('automatic-speech-recognition', MODEL, {
-      dtype: 'q8', device: 'wasm',
-      progress_callback: p => {
-        if (p.status !== 'progress' || !p.file || !p.file.endsWith('.onnx') || !p.total) return;
-        seen[p.file] = [p.loaded, p.total];
-        const v = Object.values(seen);
-        postMessage({ type: 'progress', pct: Math.round(v.reduce((a, x) => a + x[0], 0) / v.reduce((a, x) => a + x[1], 0) * 100) });
-      },
-    });
+    const prog = p => {
+      if (p.status !== 'progress' || !p.file || !p.file.endsWith('.onnx') || !p.total) return;
+      seen[p.file] = [p.loaded, p.total];
+      const v = Object.values(seen);
+      postMessage({ type: 'progress', pct: Math.round(v.reduce((a, x) => a + x[0], 0) / v.reduce((a, x) => a + x[1], 0) * 100) });
+    };
+    // The three parts are loaded one by one: with a local model folder the library's one-call pipeline skips the tokenizer and processor.
+    const [tokenizer, processor, model] = await Promise.all([
+      T.AutoTokenizer.from_pretrained(MODEL),
+      T.AutoProcessor.from_pretrained(MODEL),
+      T.AutoModelForSpeechSeq2Seq.from_pretrained(MODEL, { dtype: 'q8', device: 'wasm', progress_callback: prog }),
+    ]);
+    pipe = new T.AutomaticSpeechRecognitionPipeline({ task: 'automatic-speech-recognition', model, tokenizer, processor });
     return pipe;
   })().catch(e => { loading = null; throw e; });
   return loading;
@@ -52,7 +59,7 @@ onmessage = async e => {
     if (cmd === 'load') return postMessage({ id, ok: true });
     const text = [];
     for (const part of pieces(audio)) {
-      const out = await p(part, { language: lang === 'de' ? 'german' : 'english', task: 'transcribe' });
+      const out = await p(part, MODEL.endsWith('.en') ? {} : { language: lang === 'de' ? 'german' : 'english', task: 'transcribe' });
       text.push((out.text || '').trim());
     }
     postMessage({ id, ok: true, text: text.join(' ').trim() });
