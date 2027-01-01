@@ -1,6 +1,7 @@
 import {letterDoneStep, primaryName, partnerQuiet, draftChip} from '../state.js';
-import {ACTIVE_STAGES, LETTER_TARGET_WEEK, LIVE} from '../constants.js';
+import {ACTIVE_STAGES, LETTER_TARGET_WEEK, LIVE, OWNER_TARGET_WEEK} from '../constants.js';
 import {S, allRecs, cadenceOf, cadDue, deadMail, dispName, findRec, fixUml, grpOf, GRP_DEF, isDeadRec, isDeadSelf, isDismissed, isIgnoredRec, isStale, isSysNote, lastTouch, liveOnly, orgPeople, orgTouches, rowLabel, tType, touchList, meetMode, foldConv} from '../state.js';
+import {ownersSpoken} from '../owners.js';
 import {addDays, cleanPrev, daysAgo, isNoticeMail, esc, fmtD, fmtDe, today, weekStart} from '../util.js';
 import {grpChip, stagePill} from './ui.js';
 import {deadMailOk, logDone, markDead, reviveRec, sugAct, unignoreRec} from './actions.js';
@@ -145,7 +146,7 @@ export function weekScore(ws){
   const we=addDays(ws,7),cur=ws===weekStart(today());
   const inWeek=t=>{const d=(t.date||'').slice(0,10);return d>=ws&&d<we};
   const cos=(S.companies||[]).filter(c=>!c.archived&&!c.mergedInto);
-  const lists={letters:[],replies:[],meetings:[],dealsIn:[],namesOut:[],live:[]};
+  const lists={owners:ownersSpoken(cos,ws,we),letters:[],replies:[],meetings:[],dealsIn:[],namesOut:[],live:[]};
   // Meetings and calls (Leif 08.11.2026): every conversation of the week, advisers and partners included, in person,
   // video or a logged call, one per organisation and day
   [...cos,...(S.advisors||[]).filter(a=>!a.archived&&!a.mergedInto)].forEach(o=>{
@@ -175,7 +176,7 @@ export function weekScore(ws){
   });
   Object.values(lists).forEach(l=>l.sort((a,b)=>(b.date||'').localeCompare(a.date||'')));
   const n=k=>lists[k].length;
-  return {letters:n('letters'),target:LETTER_TARGET_WEEK,replies:n('replies'),meetings:n('meetings'),dealsIn:n('dealsIn'),namesOut:n('namesOut'),live:n('live'),weekStart:ws,lists};
+  return {owners:n('owners'),ownerTarget:OWNER_TARGET_WEEK,letters:n('letters'),target:LETTER_TARGET_WEEK,replies:n('replies'),meetings:n('meetings'),dealsIn:n('dealsIn'),namesOut:n('namesOut'),live:n('live'),weekStart:ws,lists};
 }
 let wkOpen='',wkOpenPrev='',prevWs='';
 export function toggleWeekList(k,box){if(box==='prev')wkOpenPrev=wkOpenPrev===k?'':k;else wkOpen=wkOpen===k?'':k;renderScore()}
@@ -281,10 +282,11 @@ export function renderHome(){
   renderScore();
   renderRecent();
 }
-function scoreBox(s,open,box,lettersWarn){
+function scoreBox(s,open,box,lettersWarn,ownersWarn){
   const tile=(v,l,k,warn)=>'<div class="kpi'+(warn?' warn':'')+(open===k?' on':'')+'" data-wk="'+k+'" data-wb="'+box+'" title="Show what this counts"><div class="v">'+v+'</div><div class="l">'+l+'</div></div>';
   const lst=open&&s.lists[open];
   return '<div class="score">'
+    +tile(s.owners+' / '+s.ownerTarget,'Owners spoken to','owners',ownersWarn)
     +tile(s.letters+' / '+s.target,'Companies lettered','letters',lettersWarn)
     +tile(s.replies,'Replies','replies')
     +tile(s.meetings,'Meetings and calls','meetings')
@@ -297,14 +299,14 @@ function scoreBox(s,open,box,lettersWarn){
 function renderScore(){
   const el=document.getElementById('homeScore');if(!el)return;
   const s=weekScore();
-  el.innerHTML=scoreBox(s,wkOpen,'cur',s.letters<s.target&&new Date().getDay()>=4)+'<div class="muted" style="font-size:10px;padding:4px 8px">Week of '+fmtDe(s.weekStart)+'</div>';
+  el.innerHTML=scoreBox(s,wkOpen,'cur',s.letters<s.target&&new Date().getDay()>=4,s.owners<s.ownerTarget&&(new Date().getDay()+6)%7>=3)+'<div class="muted" style="font-size:10px;padding:4px 8px">Week of '+fmtDe(s.weekStart)+'</div>';
   // the comparison box: last week by default, any earlier week from the picker
   const ep=document.getElementById('homeScorePrev');if(!ep)return;
   const weeks=pastWeeks();if(!weeks.length){ep.innerHTML='<p class="muted" style="padding:8px">No earlier week yet.</p>';return}
   if(!prevWs||!weeks.includes(prevWs))prevWs=weeks[0];
   const p=prevScore(prevWs);
   ep.innerHTML='<div style="padding:6px 8px 0"><select id="homeWeekSel" class="sm" aria-label="Week to compare">'+weeks.map(w=>'<option value="'+w+'"'+(w===prevWs?' selected':'')+'>Week of '+fmtDe(w)+(w===weeks[0]?' (last week)':'')+'</option>').join('')+'</select></div>'
-    +scoreBox(p,wkOpenPrev,'prev',p.letters<p.target);
+    +scoreBox(p,wkOpenPrev,'prev',p.letters<p.target,p.owners<p.ownerTarget);
   const sel=document.getElementById('homeWeekSel');if(sel)sel.addEventListener('change',()=>setPrevWeek(sel.value));
 }
 function renderRecent(){

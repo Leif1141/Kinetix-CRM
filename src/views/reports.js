@@ -81,7 +81,7 @@ export function renderYield(){
 export function renderWeekTable(){
   const el=document.getElementById('weekTable');if(!el)return;
   const weeks=[weekStart(today()),...pastWeeks().slice(0,25)];
-  const cols=[['letters','Companies lettered'],['replies','Replies'],['meetings','Meetings and calls'],['dealsIn','Deals from partners'],['namesOut','Names given'],['live','Live deals']];
+  const cols=[['owners','Owners spoken to'],['letters','Companies lettered'],['replies','Replies'],['meetings','Meetings and calls'],['dealsIn','Deals from partners'],['namesOut','Names given'],['live','Live deals']];
   const rows=weeks.map(w=>weekScore(w));
   const done=rows.slice(1),avg=k=>done.length?(done.reduce((a,s)=>a+s[k],0)/done.length):0;
   const num=v=>'<td style="text-align:right">'+(v?v:'-')+'</td>';

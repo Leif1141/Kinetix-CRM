@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:'Big Shoulders Display';font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/BigShouldersDisplay-0.woff2) format('woff2')}
+@font-face{font-family:'Onest';font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/Onest-1.woff2) format('woff2')}</style>
 <style>
 :root{
   /* Layout idea: a training log that plays like a game. Chalk ground, chunky pressable buttons, one colour per skill, a score ring as the hero of every result. */
   --ground:#F1F3EE; --card:#FFFFFF; --ink:#14181B; --mute:#5C666B; --line:#D6DAD3; --shade:#C4C9C0;
   --on:#0A7468; --on-soft:#DDEFEA; --mark:#FFD94D; --off:#B3372B; --xp:#E8A100;
-  --eyes:#0A7468; --posture:#2456C8; --hands:#D2570F; --loose:#7A45C2; --memory:#C2327A; --math:#8F6400;
+  --eyes:#0A7468; --posture:#2456C8; --hands:#B84A0A; --loose:#7A45C2; --memory:#C2327A; --math:#8F6400;
   --display:"Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
   --body:"Onest", "Helvetica Neue", Arial, sans-serif;
 }
@@ -32,14 +32,16 @@
   --eyes:#45C9B6; --posture:#7FA6FF; --hands:#FF9A5C; --loose:#B994F5; --memory:#F47DB6; --math:#F2C14E; color-scheme:dark; }
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
+button,a,nav,summary,.chip,label.btn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 .wrap{max-width:1100px;margin:0 auto;padding:0 20px 90px}
 header{padding-top:calc(14px + env(safe-area-inset-top))!important}
 header{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:14px 0 10px;border-bottom:2px solid var(--ink)}
-.brand{font-family:var(--display);font-weight:800;font-size:30px;line-height:1;text-transform:uppercase;letter-spacing:.02em;text-decoration:none;color:inherit}
+.brand{display:inline-flex;align-items:center;min-height:44px;font-family:var(--display);font-weight:800;font-size:30px;line-height:1;text-transform:uppercase;letter-spacing:.02em;text-decoration:none;color:inherit}
 .chips{display:flex;gap:8px;margin-left:auto;align-items:center}
 .chip{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;padding:4px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
 .chip svg{width:16px;height:16px}
@@ -59,7 +61,9 @@ p{margin:0}
 .btn.go{background:var(--mc,var(--on));border-color:var(--mc,var(--on));color:#fff;font-size:18px;padding:13px 24px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.go{color:#0F1213}} :root[data-theme="dark"] .btn.go{color:#0F1213}
 .btn.alt{background:var(--card);color:var(--ink);border-color:var(--line)}
-.btn.sm{padding:5px 12px;font-size:14px;border-width:1px;box-shadow:0 2px 0 var(--shade);border-radius:9px}
+.btn.sm{padding:5px 14px;font-size:14px;border-width:1px;box-shadow:0 2px 0 var(--shade);border-radius:10px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.seg button:active,nav a:active,summary:active,.back:active,.tile:active,.node:active{opacity:.6}
+input[type=range]{height:44px}
 .btn:disabled{opacity:.4;cursor:default}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -108,14 +112,15 @@ details.card .in{padding:0 18px 16px}
 .pill.up{border-color:var(--on);color:var(--on)} .pill.dn{border-color:var(--off);color:var(--off)}
 .mission{border-left:8px solid var(--mark)}
 .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.badge{border:2px solid var(--line);border-radius:14px;padding:10px;text-align:center;opacity:.45;font-size:13px;color:var(--mute);line-height:1.3}
-.badge b{display:block;font-family:var(--display);font-size:19px;text-transform:uppercase;color:var(--ink);line-height:1.05;margin-bottom:3px}
-.badge.got{opacity:1;border-color:var(--xp);background:color-mix(in srgb,var(--xp) 12%,var(--card))}
+.badge{border:2px dashed var(--line);border-radius:14px;padding:10px;text-align:center;font-size:13px;color:var(--mute);line-height:1.3}
+.badge b{display:block;font-family:var(--display);font-size:19px;text-transform:uppercase;color:var(--mute);line-height:1.05;margin-bottom:3px}
+.badge.got b{color:var(--ink)}
+.badge.got{border-style:solid;border-color:var(--xp);background:color-mix(in srgb,var(--xp) 12%,var(--card))}
 .heat{display:grid;grid-template-columns:repeat(14,1fr);gap:4px}
 .heat i{aspect-ratio:1;border-radius:4px;background:var(--line)}
 .heat i[data-n="1"],.heat i[data-n="2"]{background:color-mix(in srgb,var(--on) 40%,var(--line))}
 .heat i[data-n="3"],.heat i[data-n="4"]{background:color-mix(in srgb,var(--on) 70%,var(--line))}
-.heat i[data-n="5"]{background:var(--on)}
+.heat i[data-n="5"],.heat i[data-n="6"]{background:var(--on)}
 
 /* stage */
 .stage{position:relative;background:#0b0d0e;border-radius:16px;overflow:hidden;aspect-ratio:4/3;color:#fff;display:grid;place-items:center}
@@ -173,11 +178,23 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:520px;width:100%;margin:10px auto 0}
 .kp button{font-family:var(--display);font-size:28px;font-weight:700;padding:11px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .kp button:active{background:var(--line)}.kp .ok{grid-column:span 2;background:var(--ink);color:var(--ground);border-color:var(--ink)}.kp .alt{font-size:18px;color:var(--mute)}
+.tile.wide{min-height:104px}
+#tbl{position:fixed;left:0;right:0;top:0;bottom:0;width:100%;height:100%;border:0;background:#EDF0F4;z-index:11}#tbl[hidden]{display:none}body.intable{overflow:hidden}
+@media (max-width:820px){#tbl{top:env(safe-area-inset-top);height:calc(100% - env(safe-area-inset-top) - var(--navh,90px))}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:4px;padding:16px;min-height:132px;background:var(--card);border:2px solid var(--line);border-radius:18px;text-decoration:none;color:inherit;box-shadow:0 4px 0 var(--shade);border-top:8px solid var(--mc)}
+.tile:active{transform:translateY(2px);box-shadow:0 2px 0 var(--shade)}.tile b{font-size:18px;line-height:1.15}.tile .sub{font-size:13px;color:var(--mute);flex:1}.tile .st{font-size:13px;font-weight:700;color:var(--mc)}
+.tile{position:relative}.tile b{padding-right:26px}.tile .dot{position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px}.tile.done .dot{background:var(--mc);border-color:var(--mc);color:var(--ground)}
+.back{display:inline-flex;align-items:center;min-height:44px;margin:0 0 2px;padding:0 12px 0 0;font-weight:700;text-decoration:none;color:var(--mute)}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;min-height:48px;flex-wrap:wrap}
+.head+.stack,.head+.tiles{margin-top:20px}.setrow>div:first-child{min-width:150px;flex:1}.setrow .seg{flex-wrap:nowrap;flex:none}.setrow .seg button{padding:9px 11px}.setrow>.row,.setrow>.btn{flex:none}
+.stepb{min-width:44px;min-height:44px;font-size:22px;padding:0}.stepv{min-width:66px;text-align:center;font-variant-numeric:tabular-nums;font-size:15px}
+.btn.danger{background:#C0392B;color:#fff;border-color:#C0392B}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
-.seg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
+.seg button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 14px;min-height:44px;min-width:48px;font-size:14px;font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
-#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--ink);color:var(--ground);padding:10px 18px;border-radius:999px;font-weight:700;transition:transform .3s;z-index:20;pointer-events:none;white-space:nowrap}
-#toast.on{transform:translate(-50%,0)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,calc(100% + 140px));visibility:hidden;background:var(--ink);color:var(--ground);padding:10px 18px;border-radius:999px;font-weight:700;transition:transform .3s,visibility .3s;z-index:20;pointer-events:none;white-space:normal;width:max-content;max-width:calc(100vw - 32px);text-align:center;border-radius:18px}
+#toast.on{transform:translate(-50%,0);visibility:visible}
 .fx{position:fixed;width:10px;height:10px;border-radius:2px;pointer-events:none;z-index:30;animation:fly var(--t,1s) ease-out forwards}
 @keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(520deg);opacity:0}}
 .focus{overflow:hidden}
@@ -187,11 +204,13 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:14px;max-width:520px}
 .week div{text-align:center;font-size:12px;font-weight:700;color:var(--mute)}
 .week i{display:grid;place-items:center;aspect-ratio:1;max-width:44px;margin:0 auto 3px;border-radius:50%;border:2px solid var(--line);font-style:normal;font-size:16px;color:transparent}
-.week .f i{background:#F26B1D;border-color:#F26B1D;color:#fff}
+.week .f i{background:#F26B1D;border-color:#F26B1D;color:#14181B}
 .week .z i{background:var(--posture);border-color:var(--posture);color:#fff}
 .week .t i{border-color:var(--ink)}
 .chip.ice{border-color:var(--posture);color:var(--posture)}
-@media (max-width:820px){.two{grid-template-columns:1fr}nav{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(8,1fr);gap:0;padding-bottom:max(14px,env(safe-area-inset-bottom))}nav a{padding:10px 0 6px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;border-radius:0;letter-spacing:-.02em}nav svg{display:block}nav a[aria-current="page"]{background:transparent;color:var(--eyes,var(--ink));box-shadow:inset 0 3px 0 currentColor}.wrap{padding-bottom:140px}#toast{bottom:100px}.chips .chip:last-child{display:none}.hero{grid-template-columns:1fr;gap:14px}.node{grid-template-columns:52px 1fr;}.node .dot{width:52px;height:52px;font-size:24px}.node .r{grid-column:2;text-align:left}}
+@media (orientation:landscape) and (max-height:500px){.focus #stageWrap:has(.kp){flex-direction:row;gap:12px;align-items:stretch}.focus #stageWrap:has(.kp) .kp{margin:0;max-width:44%;gap:5px}.focus #stageWrap:has(.kp) .kp button{padding:4px 0;font-size:22px}.focus #stageWrap:has(.kp)>.row{display:none}.mq{padding:10px 14px 34px}.ma{font-size:40px}}
+@media (max-height:640px){.kp{gap:5px}.kp button{padding:5px 0;font-size:24px}.mq{align-content:start}}
+@media (max-width:820px){.brand{font-size:24px}.chip{font-size:14px;padding:3px 9px}header{flex-wrap:nowrap}.two{grid-template-columns:1fr}nav{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding-bottom:max(14px,env(safe-area-inset-bottom))}nav a{padding:10px 0 6px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:700;border-radius:0}nav svg{display:block}nav a[aria-current="page"]{background:transparent;color:var(--eyes,var(--ink));box-shadow:inset 0 3px 0 currentColor}.wrap{padding-bottom:140px}#toast{bottom:100px}.hero{grid-template-columns:1fr;gap:14px}.node{grid-template-columns:52px 1fr;}.node .dot{width:52px;height:52px;font-size:24px}.node .r{grid-column:2;text-align:left}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -200,7 +219,7 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
   <header>
     <a class="brand" href="#today">Daily reps</a>
     <div class="chips" id="chips"></div>
-    <nav id="nav"><a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a><a href="#eyes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Eyes</span></a><a href="#posture"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"/><path d="M12 7v8M7.5 10h9M12 15l-3 6M12 15l3 6"/></svg><span>Posture</span></a><a href="#hands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v8c0 4-2.5 7-6.5 7S5 18.5 4.5 15l-1-3.5a1.4 1.4 0 012.6-1L8 13"/></svg><span>Hands</span></a><a href="#loose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9c3-4 5-4 8 0s5 4 8 0 3-2 4-1M2 16c3-4 5-4 8 0s5 4 8 0 3-2 4-1"/></svg><span>Loose</span></a><a href="#memory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6M9 10h.01M15 10h.01"/></svg><span>Memory</span></a><a href="#math"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg><span>Math</span></a><a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V11M12 21V4M19 21v-7"/></svg><span>Stats</span></a></nav>
+    <nav id="nav"><a href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a><a href="#practice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Practice</span></a><a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V11M12 21V4M19 21v-7"/></svg><span>Stats</span></a><a href="#settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg><span>Settings</span></a></nav>
   </header>
   <main id="main"></main>
 </div>
@@ -218,10 +237,29 @@ const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s/60) + ":"
 const mean = a => a.length ? a.reduce((x,y) => x + y, 0) / a.length : 0;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KEY = "reps.v1";
-let S = {t:0, days:{}, rung:1, ladder:[], mem:{n:8}, post:null, sens:1, xp:0, hist:null, cal:null, bestStreak:0, sound:true, freezes:0, frozen:{}};
-try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e){}
+const FRESH = () => ({t:0, days:{}, rung:1, ladder:[], mem:{n:8}, post:null, sens:1, xp:0, hist:null, cal:null, bestStreak:0, sound:true, freezes:0, frozen:{}});
+let S = FRESH();
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e){ S = FRESH(); }
 let cloudRef = null, cloudOk = false, pushTimer = 0;
+/* Saved, imported and synced data is untrusted: every field is forced to its type and range so a bad value can never blank the app. */
+function sanitize(){
+  const obj = v => v && typeof v === "object" && !Array.isArray(v), int = (v, lo, hi, d) => { v = Math.round(+v); return v >= lo && v <= hi ? v : d; };
+  if (!obj(S)) S = FRESH();
+  if (!obj(S.days)) S.days = {}; for (const k of Object.keys(S.days)) if (!obj(S.days[k])) delete S.days[k];
+  if (!Array.isArray(S.ladder)) S.ladder = []; if (!obj(S.frozen)) S.frozen = {};
+  if (S.hist != null && !obj(S.hist)) S.hist = null; if (S.hist) for (const k of Object.keys(S.hist)) if (!Array.isArray(S.hist[k])) delete S.hist[k];
+  if (!obj(S.mem)) S.mem = {n:8}; S.mem.n = int(S.mem.n, 5, 60, 8);
+  S.rung = int(S.rung, 1, 10, 1); S.sens = int(S.sens, 0, 2, 1);
+  if (S.street != null) S.street = {lv:int(obj(S.street) ? S.street.lv : 1, 1, 6, 1)};
+  if (S.math != null){ if (!obj(S.math)) S.math = {lv:1, runs:0}; S.math.lv = int(S.math.lv, 1, 5, 1); }
+  for (const k of ["xp","freezes","bestStreak","t"]) S[k] = Math.max(0, Math.round(+S[k]) || 0);
+  if (S.table != null && !obj(S.table)) delete S.table;
+  if (S.cal != null && !obj(S.cal)) S.cal = null; if (S.post != null && !obj(S.post)) S.post = null;
+  S.sound = S.sound !== false; if (!["light","dark"].includes(S.theme)) delete S.theme;
+}
+const quiet = () => !sess && !runner && !Cam.starting;
 function migrate(){
+  sanitize();
   if (S.hist) return;
   S.hist = {};
   const put = (k, d, s, m) => (S.hist[k] = S.hist[k] || []).push(Object.assign({d, s:Math.round(s)}, m));
@@ -238,7 +276,7 @@ function save(){
   S.t = Date.now();
   const keys = Object.keys(S.days).sort(); while (keys.length > 200) delete S.days[keys.shift()];
   S.ladder = S.ladder.slice(-300);
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  try { localStorage.setItem(KEY, JSON.stringify(S)); save.full = false; } catch(e){ if (!save.full){ save.full = true; setTimeout(() => toast("Storage is full. Export a backup in Settings."), 0); } }
   if (typeof syncSoon === "function") syncSoon();
   if (cloudOk){ clearTimeout(pushTimer); pushTimer = setTimeout(() => cloudRef.set(JSON.parse(JSON.stringify(S))).catch(()=>{}), 1500); }
 }
@@ -252,7 +290,7 @@ async function initCloud(){
     const snap = await cloudRef.get();
     if (snap.metadata && snap.metadata.fromCache) return;
     cloudOk = true;
-    if (snap.exists){ const d = snap.data(); if ((d.t||0) > (S.t||0)){ S = Object.assign(S, JSON.parse(JSON.stringify(d))); migrate(); settle(); try{localStorage.setItem(KEY, JSON.stringify(S))}catch(e){} if (!sess && !runner) render(); } else if ((S.t||0) > (d.t||0)) save(); }
+    if (snap.exists){ const d = snap.data(); if ((d.t||0) > (S.t||0)){ S = Object.assign(S, JSON.parse(JSON.stringify(d))); migrate(); settle(); try{localStorage.setItem(KEY, JSON.stringify(S))}catch(e){} if (quiet()) render(); } else if ((S.t||0) > (d.t||0)) save(); }
     else if (S.t) save();
   }catch(e){}
 }
@@ -376,7 +414,7 @@ function streetLog(){
   const last2 = h.filter(x => x.lv === L).slice(-2), up = L < STREET.length && last2.length === 2 && last2.every(x => x.k >= STREET[L - 1][2] && x.s >= 80);
   S.street = {lv:up ? L + 1 : L}; stw.k = stw.m = 0; save();
   if (up){ fanfare(true); confetti(80); toast("Level " + (L + 1) + ": " + STREET[L][0] + ". +" + xp + " XP"); } else { tone(784, .15); toast("Walk logged: " + k + " of " + (k + m) + " held. +" + xp + " XP"); }
-  if (!sess && !runner) render();
+  if (quiet()) render();
 }
 const LADDER = [
  ["Lens holds","Hold the lens drill here, daily. Head up, eyes on the lens while you talk."],
@@ -426,6 +464,13 @@ async function loadVision(){
   const v = await import(new URL("vision_bundle.mjs", location.href).href);
   Cam.vision = {v, fs: await v.FilesetResolver.forVisionTasks(new URL("wasm", location.href).href)};
 }
+const getModel = kind => Cam["p" + kind] || (Cam["p" + kind] = (async () => { await loadVision(); return mk(kind); })().catch(e => { Cam["p" + kind] = null; throw e; }));
+/* Once the camera has been used on this device, the model for the open page is loaded and run once in idle time, so Start responds at once. */
+function prewarm(){
+  if (!localStorage.getItem("reps.cam") || sess || Cam.starting) return;
+  const kind = view === "eyes" ? "face" : view === "posture" || view === "hands" ? "pose" : null; if (!kind || Cam[kind]) return;
+  (window.requestIdleCallback || (f => setTimeout(f, 500)))(async () => { try { const m = await getModel(kind); if (!Cam[kind]) Cam[kind] = m; if (!sess && !Cam.starting && !Cam["w" + kind]){ Cam["w" + kind] = 1; const c = document.createElement("canvas"); c.width = 64; c.height = 48; c.getContext("2d").fillRect(0, 0, 64, 48); m.detectForVideo(c, performance.now()); } } catch(e){} });
+}
 async function mk(kind){
   const {v, fs} = Cam.vision;
   const build = delegate => kind === "face"
@@ -433,22 +478,51 @@ async function mk(kind){
     : v.PoseLandmarker.createFromOptions(fs, {baseOptions:{modelAssetPath:new URL("pose_landmarker_lite.task", location.href).href, delegate}, runningMode:"VIDEO", numPoses:1});
   try { return await build("GPU"); } catch(e){ return await build("CPU"); }
 }
+/* iOS forgets a home-screen app's camera and microphone grant as soon as nothing is capturing, so every drill would ask again.
+   On those devices both are requested together once and kept reserved between drills: nothing reads or stores them while idle,
+   the microphone is muted, and both are released after ten idle minutes. Other browsers remember the grant, so nothing is kept there. */
+const Cap = {tracks:[], ask:null, idle:0, single:false, MAX:6e5};
+const iosLike = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const capHold = () => iosLike() && S.hold !== false && !Cap.single;
+const VIDEO = {width:{ideal:640}, height:{ideal:480}, facingMode:"user"};
+function capDrop(){ clearTimeout(Cap.idle); Cap.tracks.forEach(t => t.stop()); Cap.tracks = []; }
+const capTrack = kind => Cap.tracks.find(t => t.kind === kind && t.readyState === "live");
+async function capGet(kind){
+  clearTimeout(Cap.idle);
+  const one = () => navigator.mediaDevices.getUserMedia(kind === "video" ? {video:VIDEO, audio:false} : {audio:true});
+  if (!capHold()) return one();
+  let t = capTrack(kind);
+  /* After a trip to the background iOS needs a moment to hand the device back. */
+  if (t) for (let i = 0; i < 12 && t.muted; i++) await new Promise(r => setTimeout(r, 100));
+  if (!t || t.muted || t.readyState !== "live"){
+    if (!Cap.ask) Cap.ask = (async () => { capDrop(); const st = await navigator.mediaDevices.getUserMedia({video:VIDEO, audio:true}); Cap.tracks = st.getTracks(); Cap.tracks.forEach(x => { x.enabled = x.kind === "video"; }); })().finally(() => { Cap.ask = null; });
+    try { await Cap.ask; } catch(e){ if (e && e.name === "NotFoundError"){ Cap.single = true; return one(); } throw e; }
+    t = capTrack(kind); if (!t) return one();
+  }
+  clearTimeout(Cap.idle); t.enabled = true; return new MediaStream([t]);
+}
+function capFree(st){
+  if (!st) return;
+  for (const t of st.getTracks()) if (Cap.tracks.includes(t)){ if (!capHold()){ capDrop(); return; } if (t.kind === "audio") t.enabled = false; clearTimeout(Cap.idle); Cap.idle = setTimeout(capDrop, Cap.MAX); } else t.stop();
+}
+addEventListener("pagehide", capDrop);
 let RUN = 0;
 async function camStart(needFace, needPose, run){
   Cam.err = ""; Cam.sm = {};
   if (!navigator.mediaDevices?.getUserMedia){ Cam.err = "This browser gives the page no camera access. The timed drills still work."; return false; }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640}, height:{ideal:480}, facingMode:"user"}, audio:false}); }
+  try { stream = await capGet("video"); }
   catch(e){ Cam.err = e && e.name === "NotFoundError" ? "No camera found." : "Camera not available. Allow the camera for this app in the browser or phone settings, then press the button again."; return false; }
   const video = $("#vid");
-  if (run !== RUN || !video){ stream.getTracks().forEach(t => t.stop()); return false; }
+  if (run !== RUN || !video){ capFree(stream); return false; }
   Cam.stream = stream; Cam.video = video; video.srcObject = stream;
   try { await video.play(); } catch(e){}
   setHud("Loading", "");
   try {
     await loadVision();
-    if (needFace && !Cam.face) Cam.face = await mk("face");
-    if (needPose && !Cam.pose) Cam.pose = await mk("pose");
+    if (needFace && !Cam.face) Cam.face = await getModel("face");
+    if (needPose && !Cam.pose) Cam.pose = await getModel("pose");
+    try { localStorage.setItem("reps.cam", "1"); } catch(e){}
   } catch(e){ if (run !== RUN) return false; camStop(); Cam.err = "The motion model could not load in this view. Use the timed drills and self-rating instead."; return false; }
   if (run !== RUN) return false;
   Cam.on = true; Cam.needFace = needFace; Cam.needPose = needPose; Cam.last = 0;
@@ -457,7 +531,7 @@ async function camStart(needFace, needPose, run){
 }
 function camStop(){
   Cam.on = false;
-  if (Cam.stream){ Cam.stream.getTracks().forEach(t => t.stop()); Cam.stream = null; }
+  if (Cam.stream){ capFree(Cam.stream); Cam.stream = null; }
   if (Cam.video) Cam.video.srcObject = null;
 }
 const bs = (cats, name) => { const c = cats.find(x => x.categoryName === name); return c ? c.score : 0; };
@@ -503,11 +577,12 @@ function measure(){
 }
 function tick(){
   if (!Cam.on) return;
-  let m; try { m = measure(); Cam.bad = 0; } catch(e){ m = {t:performance.now()}; if ((Cam.bad = (Cam.bad || 0) + 1) > 40){ Cam.face = Cam.pose = null; Cam.bad = 0; } }
+  let m; try { m = measure(); Cam.bad = 0; } catch(e){ m = {t:performance.now()}; if ((Cam.bad = (Cam.bad || 0) + 1) > 40){ Cam.face = Cam.pose = Cam.pface = Cam.ppose = null; Cam.wface = Cam.wpose = 0; Cam.bad = 0; } }
   const dt = Cam.last ? Math.min(.25, (m.t - Cam.last) / 1000) : 0; Cam.last = m.t;
   if (sess) try { sess.step(m, dt); } catch(e){}
   draw(m);
-  setTimeout(tick, 50);
+  const id = Cam.tk = (Cam.tk || 0) + 1, go = () => { if (Cam.tk === id) tick(); }, v = Cam.video;
+  if (v && v.requestVideoFrameCallback){ v.requestVideoFrameCallback(go); setTimeout(go, 250); } else setTimeout(go, 40);
 }
 function draw(m){
   const cv = $("#ovl"), v = Cam.video; if (!cv || !v) return;
@@ -756,6 +831,7 @@ function handsSession(dur){
 
 /* ============ timed runners (routines, breathing) ============ */
 function startRoutine(id, title, steps, mod, data){
+  if (sess || Cam.starting) return;
   tone(660, .08); result = null;
   runner = {id, title, steps, i:0, left:steps[0].s, mod, data, paused:false, all:steps.reduce((a,x) => a + x.s, 0), skipped:0}; document.body.classList.add("focus"); render();
   runner.h = setInterval(() => { const r = runner; if (!r || r.paused) return; r.left -= .25; if (r.left <= 0){ r.i++; beep(); if (r.i >= r.steps.length){ clearInterval(r.h); runner = null; document.body.classList.remove("focus"); const done = clamp(Math.round(100 * (1 - r.skipped / r.steps.length)), 0, 100); if (done < 50){ result = null; render(); toast("More than half the steps were skipped, so this run does not count"); return; } result = {kind:"routine", title, score:done, reward:award(r.mod, done, r.data, null, r.all)}; render(); celebrate(result.reward, 0); return; } r.left = r.steps[r.i].s; render(); return; } paintRunner(); }, 250);
@@ -785,17 +861,21 @@ function startBreath(kind, secs){
 
 /* ============ shared view parts ============ */
 let view = "today", mem = null;
-const VIEWS = ["today","eyes","posture","hands","loose","memory","math","progress"];
-function route(){ const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : "today"; stopAll(); result = null; mem = null; mth = null; render(); scrollTo({top:0}); }
+const VIEWS = ["today","practice","table","eyes","posture","hands","loose","memory","math","progress","settings"];
+function route(){ const h = location.hash.slice(1); view = VIEWS.includes(h) ? h : "today"; stopAll(); result = null; mem = null; mth = null; render(); scrollTo({top:0}); prewarm(); }
 function stopAll(){ RUN++; Cam.starting = false; document.body.classList.remove("focus"); sess = null; recStop(true); camStop(); if (runner){ clearInterval(runner.h); runner = null; } }
 addEventListener("hashchange", route);
+addEventListener("resize", () => { if (view === "table") tableShow(); });
 const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F26B1D" d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2 .8-3.3 1.8-4.4.3 1.6 1 2.4 1.9 2.4C11 8 10.500 5 12 2z"/></svg>`;
 function render(){
-  document.querySelectorAll("#nav a").forEach(a => a.getAttribute("href") === "#" + view ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
+  tableShow();
+  const tab = MOD[view] || view === "table" ? "practice" : view;
+  document.querySelectorAll("#nav a").forEach(a => a.getAttribute("href") === "#" + tab ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
   const lv = level(S.xp);
-  $("#chips").innerHTML = `${S.freezes ? `<span class="chip ice" title="A freeze covers one missed day">${S.freezes} freeze${S.freezes > 1 ? "s" : ""}</span>` : ""}<span class="chip" title="Day streak">${FLAME}${streak()}</span><span class="chip" title="${lv.into} of ${lv.need} XP to level ${lv.n + 1}">Lv ${lv.n}<span class="bar"><i style="width:${100 * lv.into / lv.need}%"></i></span>${S.xp} XP</span><button class="chip" data-act="sound" aria-pressed="${!!S.sound}" title="Sound on or off">${S.sound ? "Sound on" : "Sound off"}</button>`;
+  $("#chips").innerHTML = `${S.freezes ? `<span class="chip ice" title="A freeze covers one missed day">${S.freezes} freeze${S.freezes > 1 ? "s" : ""}</span>` : ""}<span class="chip" title="Day streak">${FLAME}${streak()}</span><span class="chip" title="${lv.into} of ${lv.need} XP to level ${lv.n + 1}">Lv ${lv.n}<span class="bar"><i style="width:${100 * lv.into / lv.need}%"></i></span>${S.xp} XP</span>`;
   document.documentElement.style.setProperty("--mc", MOD[view] ? `var(--${view})` : "var(--on)");
-  $("#main").innerHTML = ({today:todayHTML, eyes:eyesHTML, posture:postureHTML, hands:handsHTML, loose:looseHTML, memory:memoryHTML, math:mathHTML, progress:progressHTML})[view]();
+  $("#main").innerHTML = ({today:todayHTML, eyes:eyesHTML, posture:postureHTML, hands:handsHTML, loose:looseHTML, memory:memoryHTML, math:mathHTML, progress:progressHTML, practice:practiceHTML, settings:settingsHTML, table:() => ""})[view]();
+  if (MOD[view] && !sess && !runner && !(mth && !mth.done)) $("#main").insertAdjacentHTML("afterbegin", `<a class="back" href="#practice">&lsaquo; All drills</a>`);
   const rp = $("#replay"); if (rp && replay){ rp.src = replay.url; $("#replayBox").hidden = false; }
 }
 const ring = (pct, big, small, cls) => `<div class="ringbox ${cls || ""}"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="${326.7 * (1 - clamp(pct, 0, 100) / 100)}"/></svg><div class="mid"><div><b>${big}</b>${small ? `<span>${small}</span>` : ""}</div></div></div>`;
@@ -829,7 +909,7 @@ function rewardHTML(r, mod, label){
   const dl = w.prev != null && r.score != null ? r.score - w.prev : null;
   return `<div class="res-top">${r.score != null && label ? ring(r.score, r.score, label) : ""}<div class="stack" style="gap:8px">
     ${r.score != null && label ? starsHTML(r.score) : `<h3>${esc(r.title || "Done")}</h3>`}
-    <div class="row" style="gap:6px"><span class="pill xp">+${w.xp} XP</span>${w.pb ? `<span class="pill pb">Personal best</span>` : ""}${dl != null && label ? `<span class="pill ${dl >= 0 ? "up" : "dn"}">${dl >= 0 ? "+" : ""}${dl} vs last run</span>` : ""}${w.full ? `<span class="pill now">All five done</span>` : ""}${w.up ? `<span class="pill now">Level ${w.up}</span>` : ""}${w.lit ? `<span class="pill now">${w.lit} day streak</span>` : ""}${w.frz ? `<span class="pill up">Streak freeze earned</span>` : ""}${w.badges.map(b => `<span class="pill now">Badge: ${esc(b)}</span>`).join("")}</div>
+    <div class="row" style="gap:6px"><span class="pill xp">+${w.xp} XP</span>${w.pb ? `<span class="pill pb">Personal best</span>` : ""}${dl != null && label ? `<span class="pill ${dl >= 0 ? "up" : "dn"}">${dl >= 0 ? "+" : ""}${dl} vs last run</span>` : ""}${w.full ? `<span class="pill now">All six done</span>` : ""}${w.up ? `<span class="pill now">Level ${w.up}</span>` : ""}${w.lit ? `<span class="pill now">${w.lit} day streak</span>` : ""}${w.frz ? `<span class="pill up">Streak freeze earned</span>` : ""}${w.badges.map(b => `<span class="pill now">Badge: ${esc(b)}</span>`).join("")}</div>
     ${w.best != null && !w.pb && label ? `<span class="note">Best so far ${w.best}.</span>` : ""}</div></div>`;
 }
 function nextHTML(mod, again){
@@ -852,7 +932,7 @@ function todayHTML(){
       <span class="r">${dn ? (sc != null ? starsHTML(sc) + `<br><span class="note">${sc} ${m === "eyes" ? "% on lens" : "score"}</span>` : `<span class="pill">Done</span>`) : m === nx ? `<span class="pill now">Up next</span>` : `<span class="note">${hist(m === "loose" ? "face" : m).length ? "best " + bestOf(m === "loose" ? "face" : m) : "new"}</span>`}</span></a>`; }).join("")}</div>
   <div class="two">
     <div class="card mission stack"><div class="tag">Today's mission in the wild &middot; eye contact rung ${S.rung} of 10</div><h3>${esc(rung[0])}</h3><p>${esc(rung[1])}</p><div class="row"><a class="btn sm" href="#eyes">Log a rep, +5 XP</a><span class="note">${S.ladder.filter(x => x.d === today()).length} logged today</span></div>
-      <p class="note" style="margin:0"><b>On the street, level ${(S.street && S.street.lv) || 1}: ${esc(STREET[((S.street && S.street.lv) || 1) - 1][0])}.</b> ${esc(STREET[((S.street && S.street.lv) || 1) - 1][1])} <a href="#eyes">Log the walk</a></p></div>
+      <p class="note" style="margin:0"><b>On the street, level ${(S.street && S.street.lv) || 1}: ${esc(STREET[((S.street && S.street.lv) || 1) - 1][0])}.</b> ${esc(STREET[((S.street && S.street.lv) || 1) - 1][1])}</p><a class="btn alt sm" href="#eyes" style="align-self:flex-start;margin-top:8px">Log the walk</a></div>
     <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">Last 8 weeks</div><span class="note">${Math.round(wkSec / 60)} min this week &middot; best streak ${Math.max(S.bestStreak || 0, streak())}</span></div>
       <div class="heat">${dates.map(k => `<i data-n="${MODK.filter(m => doneOn(S.days[k], m)).length}" title="${k}"></i>`).join("")}</div>
       <div class="row" style="justify-content:space-between"><span class="note">${got.length} of ${BADGES.length} badges</span><a class="btn alt sm" href="#progress">Progress and badges</a></div></div>
@@ -965,7 +1045,7 @@ function looseHTML(){
       <div class="row" style="margin-top:10px"><button class="btn alt" data-act="pmr" data-k="short">Tense and release, 4 groups</button><button class="btn alt" data-act="pmr" data-k="full">Full sequence, 12 groups</button><button class="btn alt" data-act="face">Face check with camera</button></div>${Cam.err ? `<p class="warn" style="margin-top:8px">${esc(Cam.err)}</p>` : ""}`}</div>
       <div class="bars" id="faceBars" hidden>${[["Brow","gBrow"],["Eyes","gEyes"],["Mouth, jaw","gMouth"]].map(([l,id]) => `<div class="gauge"><span>${l}</span><span class="t"><i id="${id}"></i></span></div>`).join("")}</div></div>
   <div class="stack">
-    <div class="card stack"><div class="tag">Tension check &middot; three times a day &middot; ${(d.checks || []).length} of 3 today</div>
+    <div class="card stack"><div class="tag">Tension check &middot; three times a day &middot; ${Math.min(3, (d.checks || []).length)} of 3 today</div>
       ${[["Jaw","tj"],["Shoulders","ts"],["Hands","th"]].map(([l,id]) => `<label class="sl" for="${id}">${l}<input type="range" id="${id}" min="0" max="10" value="4"><output id="${id}o">4</output></label>`).join("")}
       <div class="row"><button class="btn sm" data-act="tcheck">Log, then drop, +3 XP</button><span class="note">${(d.checks || []).length ? "last " + d.checks[d.checks.length-1].join(", ") : "0 is fully soft, 10 is clenched"}</span></div>
       ${tens.length > 1 ? `<div class="tag">Self-rated looseness over ${tens.length} checks</div>${chart(tens.slice(-30).map(x => x.s))}` : ""}
@@ -983,7 +1063,7 @@ function looseHTML(){
 const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pk = a => a[Math.floor(Math.random() * a.length)];
 const nf = (v, d) => { const s = (+v).toFixed(d == null ? 2 : d); return s.includes(".") ? s.replace(/\.?0+$/, "") : s; };
-const divHow = (n, d) => { const f = Math.floor(n / d + 1e-9); const r = n - f * d; return `Ask what times ${nf(d)} gives ${nf(n)}. ${f} x ${nf(d)} = ${nf(f * d)}` + (r < 1e-9 ? ", exactly." : `, ${nf(r)} left over, about ${nf(r / d, 1)} of one more.`); };
+const divHow = (n, d) => { const f = Math.floor(n / d + 1e-9); const r = n - f * d; return `Ask what times ${nf(d)} gives ${nf(n)}. ${f} x ${nf(d)} = ${nf(f * d)}` + (r < 1e-9 ? ", exactly." : `, ${nf(r)} left over, about ${nf(r / d, 2)} of one more.`); };
 const pctHow = (part, whole, a) => `10% of ${nf(whole)} = ${nf(whole / 10)}, 1% = ${nf(whole / 100)}. Count how many of each fit into ${nf(part)}: about ${nf(a, 1)}%.`;
 /* [minimum level, generator]. Each returns {cat, q, a, u, tol, how}; an answer within 3% (or tol) counts. */
 const MATHQ = [
@@ -1001,11 +1081,11 @@ const MATHQ = [
    return {cat:"leverage", q:`Net debt €${nf(nd)}m, EBITDA €${nf(e)}m. Leverage?`, a:nd / e, u:"x", tol:.15, how:divHow(nd, e) + ` About ${nf(nd / e, 1)}x.`}; }],
  [2, L => { const base = L < 3 ? pk([20,40,50,80]) : ri(15,90), g = L < 3 ? pk([5,10,20,25]) : ri(4,35), nw = Math.round(base * (1 + g / 100) * 10) / 10, a = 100 * (nw - base) / base;
    return {cat:"growth", q:`Revenue went from €${base}m to €${nf(nw)}m. Growth?`, a, u:"%", tol:.5, how:`The change is ${nf(nw - base)}. ` + pctHow(nw - base, base, a)}; }],
- [3, L => { if (Math.random() < .5){ const n = pk([3,4,5,6,8,10]), a = 100 * (2 ** (1 / n) - 1); return {cat:"returns", q:`Revenue doubles in ${n} years. Growth per year?`, a, u:"%", tol:1, how:`Rule of 72: 72 / ${n} = ${nf(72 / n, 1)}%. The exact figure is ${nf(a, 1)}%.`}; }
+ [3, L => { if (Math.random() < .5){ const n = pk([4,5,6,8,10]), a = 100 * (2 ** (1 / n) - 1); return {cat:"returns", q:`Revenue doubles in ${n} years. Growth per year?`, a, u:"%", tol:1, how:`Rule of 72: 72 / ${n} = ${nf(72 / n, 1)}%. The exact figure is ${nf(a, 1)}%.`}; }
    const r = pk([6,8,9,10,12,15,18]), a = Math.log(2) / Math.log(1 + r / 100); return {cat:"returns", q:`Growing ${r}% a year. Years to double?`, a, u:"years", tol:.5, how:`Rule of 72: 72 / ${r} = ${nf(72 / r, 1)} years.`}; }],
  [3, L => { if (L >= 4 && Math.random() < .35){ const r = pk([15,20,25]), n = pk([3,4,5]), a = (1 + r / 100) ** n, st = []; for (let i = 1; i <= n; i++) st.push(nf((1 + r / 100) ** i, 2)); return {cat:"returns", q:`${r}% IRR held for ${n} years. Money multiple?`, a, u:"x", tol:.15, how:`Compound step by step: ${st.join(", ")}. About ${nf(a, 1)}x.`}; }
    const m = L < 4 ? pk([2,3]) : pk([2,2.5,3,4]), n = pk([3,4,5]), a = 100 * (m ** (1 / n) - 1);
-   return {cat:"returns", q:`${nf(m)}x money in ${n} years. IRR?`, a, u:"%", tol:2, how:(m === 2 ? `2x is a doubling: 72 / ${n} = ${nf(72 / n, 0)}%. ` : "") + `Know the grid for 3, 4 and 5 years: 2x = 26, 19, 15%. 3x = 44, 32, 25%. Here: ${nf(a, 0)}%.`}; }],
+   return {cat:"returns", q:`${nf(m)}x money in ${n} years. IRR?`, a, u:"%", tol:2, how:(m === 2 ? `2x is a doubling: 72 / ${n} = ${nf(72 / n, 0)}%. ` : "") + `Know the grid for 3, 4 and 5 years: 2x = 26, 19, 15%. 2.5x = 36, 26, 20%. 3x = 44, 32, 25%. 4x = 59, 41, 32%. Here: ${nf(a, 0)}%.`}; }],
  [3, L => { const rev = pk([20,30,40,50,60]), mg = pk([8,10,12,15]), p = pk([1,2,3,5]), a = rev * mg / 100 + rev * p / 100;
    return {cat:"pricing", q:`Revenue €${rev}m, ${mg}% EBITDA margin. Prices up ${p}%, volume and costs unchanged. New EBITDA?`, a, u:"€m", how:`A price rise with no extra cost falls straight to profit: ${p}% of ${rev} = ${nf(rev * p / 100)}. EBITDA goes from ${nf(rev * mg / 100)} to ${nf(a)}, up ${nf(100 * p / mg, 0)}%.`}; }],
  [2, L => { const e = pk([3,4,5,6,8]), m = pk([6,7,8,9]), d = pk([10,15,20,25]);
@@ -1053,7 +1133,7 @@ function mathKey(k){
 }
 function mathSubmit(skip){
   const q = mth.cur; if (!skip && (!mth.buf || mth.buf === "0.")) return;
-  const x = skip ? null : parseFloat(mth.buf), t = (performance.now() - mth.qt) / 1000, ok = x != null && Math.abs(x - q.a) <= Math.max(q.tol || 0, .03 * Math.abs(q.a)) + 1e-9;
+  const x = skip ? null : parseFloat(mth.buf), t = (performance.now() - mth.qt) / 1000, ok = x != null && (Math.abs(x - q.a) <= Math.max(q.tol || 0, .03 * Math.abs(q.a)) + 1e-9 || Math.abs(x - +q.a.toFixed(1)) < 1e-9);
   mth.qs.push({q:q.q, a:q.a, u:q.u, how:q.how, cat:q.cat, x, ok, t}); tone(ok ? 880 : 220, .12);
   if (ok && mth.mode === "sprint" && t <= 15) mathNext(); else { mth.wait = true; mathPaint(); }
 }
@@ -1108,7 +1188,7 @@ function mathHTML(){
     ${fold("Anchors to know cold", `<ul class="plain">
       <li><b>Fractions:</b> 1/3 = 33.3%, 1/6 = 16.7%, 1/7 = 14.3%, 1/8 = 12.5%, 1/12 = 8.3%.</li>
       <li><b>Rule of 72:</b> years to double = 72 / growth rate. 12% a year doubles in six years.</li>
-      <li><b>Money multiple to IRR</b> over 3, 4, 5 years: 2x = 26, 19, 15%. 2.5x = 36, 26, 20%. 3x = 44, 32, 25%.</li>
+      <li><b>Money multiple to IRR</b> over 3, 4, 5 years: 2x = 26, 19, 15%. 2.5x = 36, 26, 20%. 3x = 44, 32, 25%. 4x = 59, 41, 32%.</li>
       <li><b>Days of a year:</b> 30 = 1/12, 45 = 1/8, 60 = 1/6, 90 = 1/4. Receivables = revenue times that fraction.</li>
       <li><b>The bridge:</b> equity = enterprise value minus debt plus cash.</li>
       <li><b>Price:</b> a 1% price rise at a 10% margin lifts profit 10%, if volume holds.</li>
@@ -1117,11 +1197,91 @@ function mathHTML(){
       <p class="note" style="margin-top:8px">This trains these calculations. It makes no claim about general intelligence.</p>`)}
   </div></div>`;
 }
+/* ============ practice hub and settings ============ */
+const APP_VERSION = "1.5";
+const applyTheme = () => { const r = document.documentElement; if (S.theme === "light" || S.theme === "dark") r.dataset.theme = S.theme; else delete r.dataset.theme;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = getComputedStyle(r).getPropertyValue("--ground").trim() || m.content; };
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme()); } catch(e){}
+document.addEventListener("click", e => { const a = e.target.closest("#nav a"); if (a && a.getAttribute("href") === location.hash) scrollTo({top:0, behavior:"smooth"}); });
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+/* The Table runs in its own frame, kept alive while you visit other tabs so a scenario is never lost. Its progress lives in S.table. */
+let tbl = null;
+function tableShow(){
+  const on = view === "table"; document.body.classList.toggle("intable", on);
+  if (on && !tbl){ tbl = document.createElement("iframe"); tbl.id = "tbl"; tbl.title = "The Table"; tbl.src = "table/index.html"; document.body.appendChild(tbl); }
+  if (on) document.documentElement.style.setProperty("--navh", $("#nav").offsetHeight + "px");
+  if (tbl){ tbl.hidden = !on; if (on) tbl.style.top = innerWidth > 820 ? $("header").getBoundingClientRect().bottom + scrollY + "px" : ""; if (on) tbl.style.height = innerWidth > 820 ? `calc(100% - ${tbl.style.top})` : ""; tablePush(); }
+}
+function tablePush(fresh){ try { const w = tbl && tbl.contentWindow; if (w && w.tableAdopt) w.tableAdopt(S.table || null, S.theme, !!fresh); } catch(e){} }
+window.tableState = () => ({s:S.table || null, theme:S.theme});
+window.tableSave = o => { S.table = JSON.parse(JSON.stringify(o)); save(); };
+function practiceHTML(){
+  const d = S.days[today()] || {}, L = (S.street && S.street.lv) || 1;
+  return `<section class="head"><h2>Practice</h2><p class="lede">Six drills. Each takes about a minute and gives you a number to beat.</p></section>
+  <div class="tiles">${MODK.map(m => { const dn = doneToday(m), top = d[m] && d[m].top; return `<a class="tile ${dn ? "done" : ""}" style="--mc:var(--${m})" href="#${m}"><span class="dot">${dn ? "&#10003;" : ""}</span><b>${esc(MOD[m].t)}</b><span class="sub">${esc(MOD[m].sub)}</span><span class="st">${dn ? (top != null ? "Today: " + top : "Done today") : "Open"}</span></a>`; }).join("")}</div>
+  <div class="tag" style="margin:22px 0 10px">Practice game</div>
+  <a class="tile wide" style="--mc:var(--on)" href="#table"><b>The Table</b><span class="sub">Negotiate against a counterpart, one line at a time. Not part of the daily round.</span><span class="st">${S.table && S.table.done && Object.keys(S.table.done).length ? Object.keys(S.table.done).length + " scenarios played, " + (Math.round(+S.table.xp) || 0) + " points" : "Take a seat"}</span></a>
+  <div class="tag" style="margin:22px 0 10px">Out in the world</div>
+  <div class="tiles"><a class="tile" style="--mc:var(--eyes)" href="#eyes"><b>Street walk</b><span class="sub">Level ${L}: ${esc(STREET[L - 1][0])}</span><span class="st">${hist("street").length} walks logged</span></a>
+    <a class="tile" style="--mc:var(--eyes)" href="#eyes"><b>Conversation ladder</b><span class="sub">Rung ${S.rung}: ${esc(LADDER[S.rung - 1][0])}</span><span class="st">${S.ladder.length} reps logged</span></a>
+    <a class="tile" style="--mc:var(--posture)" href="#posture"><b>Side-on posture</b><span class="sub">Weekly measure of head position</span><span class="st">${hist("side").length} measures</span></a></div>`;
+}
+const stepHTML = (label, key, val, note) => `<div class="setrow"><div><b>${label}</b>${note ? `<div class="note">${note}</div>` : ""}</div><div class="row" style="gap:8px;flex-wrap:nowrap"><button class="btn alt stepb" data-act="setstep" data-k="${key}" data-d="-1" aria-label="${label} down">&minus;</button><b class="stepv">${val}</b><button class="btn alt stepb" data-act="setstep" data-k="${key}" data-d="1" aria-label="${label} up">+</button></div></div>`;
+const segHTML = (act, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
+let resetArm = 0;
+function settingsHTML(){
+  const inApp = typeof syncCard === "function";
+  return `<section class="head"><h2>Settings</h2></section>
+  <div class="stack" style="max-width:720px">
+    <div class="card stack"><div class="tag">General</div>
+      <div class="setrow"><div><b>Sound</b><div class="note">Beeps, ticks and fanfares</div></div>${segHTML("setsound", [[1,"On"],[0,"Off"]], S.sound ? 1 : 0)}</div>
+      <div class="setrow"><div><b>Appearance</b></div>${segHTML("settheme", [["auto","Auto"],["light","Light"],["dark","Dark"]], S.theme || "auto")}</div></div>
+    <div class="card stack"><div class="tag">Camera and microphone</div>
+      ${iosLike() ? `<div class="setrow"><div><b>Permission</b><div class="note">Once keeps both reserved between drills, so the iPhone shows its camera light. Nothing is read in between, and both are released after ten idle minutes.</div></div>${segHTML("sethold", [[1,"Ask once"],[0,"Every drill"]], S.hold === false ? 0 : 1)}</div>` : ""}
+      <div class="setrow"><div><b>Strictness</b><div class="note">How easily a look down or a slump counts</div></div>${segHTML("setsens", [[0,"Lenient"],[1,"Normal"],[2,"Strict"]], S.sens)}</div>
+      <div class="setrow"><div><b>Gaze calibration</b><div class="note">${S.cal && S.cal.acc != null ? S.cal.acc + "% agreement, " + esc(S.cal.at || "") : "Not calibrated on this device"}</div></div><div class="row" style="gap:8px"><a class="btn alt sm" href="#eyes">Open test</a>${S.cal ? `<button class="btn alt sm" data-act="setclear" data-k="cal">Clear</button>` : ""}</div></div>
+      <div class="setrow"><div><b>Posture calibration</b><div class="note">${S.post ? "Set on " + esc(S.post.at || "") : "Not calibrated on this device"}</div></div><div class="row" style="gap:8px"><a class="btn alt sm" href="#posture">Open</a>${S.post ? `<button class="btn alt sm" data-act="setclear" data-k="post">Clear</button>` : ""}</div></div>
+      <p class="note">Video and sound are analysed on this device and never uploaded.</p></div>
+    <div class="card stack"><div class="tag">Difficulty</div>
+      ${stepHTML("Memory list", "mem", S.mem.n + " words", "Changes by itself with your results")}
+      ${stepHTML("Deal math level", "math", ((S.math || {}).lv || 1) + " of 5", "Higher levels use less round numbers")}
+      ${stepHTML("Street level", "street", ((S.street || {}).lv || 1) + " of " + STREET.length, esc(STREET[((S.street || {}).lv || 1) - 1][0]))}
+      ${stepHTML("Conversation rung", "rung", S.rung + " of 10", esc(LADDER[S.rung - 1][0]))}</div>
+    ${inApp ? syncCard() : `<div class="card stack"><div class="tag">Sync</div><p class="note">In this view your progress is saved to your Claude account. The phone app has its own sync across devices.</p></div>`}
+    <div class="card stack"><div class="tag">Your data</div>
+      <div class="setrow"><div><b>Backup</b><div class="note">All progress as one file</div></div><div class="row" style="gap:8px"><button class="btn alt sm" data-act="setexport">Export</button><label class="btn alt sm" style="cursor:pointer">Import<input type="file" id="impFile" accept="application/json,.json" hidden></label></div></div>
+      <div class="setrow"><div><b>Erase all progress</b><div class="note">Streak, XP, history and calibration${inApp ? ", on this device and in the cloud" : ""}</div></div><button class="btn alt sm ${resetArm ? "danger" : ""}" data-act="setreset">${resetArm ? "Tap again to erase" : "Erase"}</button></div></div>
+    <p class="note" style="text-align:center">Daily reps ${APP_VERSION}${inApp ? " &middot; phone app" : ""}</p>
+  </div>`;
+}
+function settingsAct(a, el){
+  if (a === "setsound"){ S.sound = el.dataset.v === "1"; save(); if (S.sound) tone(660, .1); }
+  else if (a === "sethold"){ S.hold = el.dataset.v === "1"; if (!S.hold) capDrop(); save(); }
+  else if (a === "settheme"){ S.theme = el.dataset.v; applyTheme(); save(); }
+  else if (a === "setsens"){ S.sens = +el.dataset.v; save(); }
+  else if (a === "setclear"){ S[el.dataset.k] = null; save(); toast(el.dataset.k === "cal" ? "Gaze calibration cleared" : "Posture calibration cleared"); }
+  else if (a === "setstep"){ const k = el.dataset.k, d = +el.dataset.d;
+    if (k === "mem") S.mem.n = clamp(S.mem.n + d, 5, 60);
+    else if (k === "math") S.math = Object.assign({runs:0}, S.math, {lv:clamp(((S.math || {}).lv || 1) + d, 1, 5)});
+    else if (k === "street") S.street = {lv:clamp(((S.street || {}).lv || 1) + d, 1, STREET.length)};
+    else if (k === "rung") S.rung = clamp(S.rung + d, 1, 10);
+    tone(600, .03); save(); }
+  else if (a === "setexport"){ const name = "daily-reps-backup-" + today() + ".json", blob = new Blob([JSON.stringify(S)], {type:"application/json"});
+    try { const f = new File([blob], name, {type:"application/json"}); if (navigator.canShare && navigator.canShare({files:[f]})){ navigator.share({files:[f]}).catch(() => {}); return true; } } catch(e){}
+    const u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast("Backup file saved"); }
+  else if (a === "setreset"){ if (!resetArm){ resetArm = setTimeout(() => { resetArm = 0; if (view === "settings") render(); }, 4000); }
+    else { clearTimeout(resetArm); resetArm = 0; const keep = {sound:S.sound, theme:S.theme, sens:S.sens, hold:S.hold}; S = Object.assign(FRESH(), keep, {wiped:Date.now()}); migrate(); save(); if (typeof syncReset === "function") syncReset(); tablePush(true); toast("All progress erased"); } }
+  else return false;
+  render(); return true;
+}
+document.addEventListener("change", e => { if (e.target.id !== "impFile" || !e.target.files[0]) return; const r = new FileReader();
+  r.onload = () => { const prev = S; try { const o = JSON.parse(r.result); if (!o || typeof o !== "object" || Array.isArray(o) || !o.days || typeof o.days !== "object" || Array.isArray(o.days)) throw 0; S = Object.assign(FRESH(), o, {wiped:Date.now()}); migrate(); applyTheme(); render(); save(); tablePush(true); if (typeof syncReset === "function") syncReset(); toast("Backup restored"); } catch(x){ S = prev; applyTheme(); render(); toast("That file is not a Daily reps backup"); } e.target.value = ""; };
+  r.readAsText(e.target.files[0]); });
 function memoryHTML(){
   const n = S.mem.n; let stage;
   if (!mem) stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="word">${n} words</div><p class="note" style="margin-top:8px">Longest perfect list: ${S.mem.best || 0} &middot; ${S.mem.runs || 0} runs</p></div></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mstart">Start</button><div class="seg"><button data-act="mlen" data-d="-2">Shorter</button><button data-act="mlen" data-d="2">Longer</button></div></div><p class="note" style="margin-top:8px">Three steps: place each word along your route, count backwards for 20 seconds, then ${typeof memSpeakHTML === "function" ? "type or say" : "type"} the list in order.</p>`;
   else if (mem.phase === "study") stage = `<div class="pacer"><div style="text-align:center"><div class="tag">Stop ${mem.i + 1} of ${mem.words.length}</div><div class="word">${esc(mem.words[mem.i])}</div></div><i class="prog" style="width:${100 * mem.i / mem.words.length}%"></i></div><div class="row" style="margin-top:12px"><button class="btn go" data-act="mnext">${mem.i + 1 < mem.words.length ? "Placed, next" : "Done, test me"}</button></div>`;
-  else if (mem.phase === "gap") stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="tag">Count backwards aloud in sevens</div><div class="word">${mem.from}</div><p class="note" style="margin-top:8px">Nothing is recorded here. The counting only clears your short-term memory before the recall.</p></div><span class="cl" id="mClock">0:30</span></div>`;
+  else if (mem.phase === "gap") stage = `<div class="pacer"><div style="text-align:center;padding:20px"><div class="tag">Count backwards aloud in sevens</div><div class="word">${mem.from}</div><p class="note" style="margin-top:8px">Nothing is recorded here. The counting only clears your short-term memory before the recall.</p></div><span class="cl" id="mClock">${mmss(mem.left)}</span></div>`;
   else if (mem.phase === "recall") stage = `<div class="card stack"><label class="tag" for="mAns">Walk the route and type the words, one per line, in order.</label><textarea id="mAns" autocorrect="off" autocapitalize="off" spellcheck="false" rows="${Math.min(16, mem.words.length + 1)}" autocomplete="off"></textarea>${typeof memSpeakHTML === "function" ? memSpeakHTML() : ""}<div><button class="btn go" data-act="mcheck">Check</button></div></div>`;
   else stage = `<div class="card stack">${rewardHTML(mem, "memory", "% in order")}${numsHTML([[mem.right + " / " + mem.words.length,"in the right place"],[mem.any,"recalled anywhere"],[(mem.secs / mem.words.length).toFixed(1) + "s","study time per word"],[S.mem.n,"words next time"]])}
       <table><tbody>${mem.words.map((w,i) => `<tr><td>${i+1}</td><td>${esc(w)}</td><td>${mem.ans[i] === w ? "&#10003;" : `<span class="warn">${esc(mem.ans[i] || "blank")}</span>`}</td></tr>`).join("")}</tbody></table>
@@ -1143,6 +1303,7 @@ function memoryHTML(){
   </div></div>`;
 }
 function memStart(){
+  if (typeof spkOff === "function") spkOff();
   const pool = WORDS.slice().sort(() => Math.random() - .5); tone(660, .08);
   mem = {phase:"study", words:pool.slice(0, S.mem.n), i:0, t0:Date.now()}; render();
 }
@@ -1151,6 +1312,7 @@ function memGap(){
   const me = mem, h = mem.h = setInterval(() => { if (mem !== me || me.phase !== "gap"){ clearInterval(h); return; } mem.left -= 1; const c = $("#mClock"); if (c) c.textContent = mmss(mem.left); if (mem.left <= 0){ clearInterval(mem.h); beep(); mem.phase = "recall"; render(); const a = $("#mAns"); a && a.focus(); } }, 1000);
 }
 function memCheck(){
+  if (typeof spkOff === "function") spkOff();
   const norm = s => s.trim().toLowerCase(); mem.ans = ($("#mAns").value || "").split("\n").map(norm);
   mem.right = mem.words.filter((w,i) => mem.ans[i] === w).length; mem.any = mem.words.filter(w => mem.ans.includes(w)).length; mem.phase = "done";
   const n = mem.words.length, r = mem.right / n;
@@ -1166,7 +1328,6 @@ function progressHTML(){
   const delta = k => { const v = hist(k).map(x => x.s); if (v.length < 4) return ""; const c = Math.round(mean(v.slice(-3)) - mean(v.slice(0,3))); return `<span class="pill ${c >= 0 ? "up" : "dn"}">${c >= 0 ? "+" : ""}${c}</span>`; };
   const eh = hist("eyes").filter(x => x.dpm != null).slice(-30);
   return `<section class="head"><h2>Progress</h2><p class="lede">Every number here is measured against your own earlier runs. The change figure compares the average of your last three sessions with your first three.</p></section>
-  <div style="margin-top:20px">${syncCard()}</div>
   <div class="card" style="margin-top:20px">${numsHTML([[lv.n, "level, " + (lv.need - lv.into) + " XP to next"],[S.xp, "XP in total"],[streak(), "day streak"],[Math.max(S.bestStreak || 0, streak()), "best streak"],[days, "days practised"],[Math.round(sec / 60), "minutes logged"],[S.ladder.length, "real-world reps"],[S.rung + "/10", "ladder rung"]])}</div>
   <div class="pgrid">${series.map(([k, m, t]) => `<div class="card stack" style="--mc:var(--${m})"><div class="row" style="justify-content:space-between"><div class="tag">${t}</div>${delta(k)}</div>${chart(hist(k).slice(-40).map(x => x.s))}<span class="note">${hist(k).length} sessions${hist(k).length ? " \u00b7 best " + bestOf(k) + " \u00b7 last " + hist(k)[hist(k).length - 1].s : ""}</span></div>`).join("")}
     ${eh.length > 1 ? `<div class="card stack" style="--mc:var(--eyes)"><div class="tag">Eyes: looks down per minute (lower is better)</div>${chart(eh.map(x => x.dpm), {max:Math.max(10, ...eh.map(x => x.dpm))})}<span class="note">This is the habit itself. The lens percentage follows it.</span></div>` : ""}
@@ -1179,6 +1340,7 @@ function progressHTML(){
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if (!el) return;
   const a = el.dataset.act;
+  if (a.startsWith("set") && a !== "setrung" && settingsAct(a, el)) return;
   if (a === "eyes") startDrill("eyes", {dur:+el.dataset.d});
   else if (a === "eyecal") startDrill("eyecal", {});
   else if (a === "hands") startDrill("hands", {dur:+el.dataset.d});
@@ -1188,13 +1350,13 @@ document.addEventListener("click", e => {
   else if (a === "pwatch") startDrill("posture", {dur:1500, watch:true});
   else if (a === "face") startDrill("face", {});
   else if (a === "stop"){ if (sess && sess.finish && sess.t > 20) sess.finish(); else { stopAll(); render(); } }
-  else if (a === "sound"){ S.sound = !S.sound; save(); if (!sess && !runner) render(); else { el.textContent = S.sound ? "Sound on" : "Sound off"; } if (S.sound) tone(660, .1); }
-  else if (a === "sens"){ S.sens = +el.dataset.i; save(); if (!sess && !runner) render(); }
+  else if (a === "sound"){ S.sound = !S.sound; save(); if (quiet()) render(); else { el.textContent = S.sound ? "Sound on" : "Sound off"; } if (S.sound) tone(660, .1); }
+  else if (a === "sens"){ S.sens = +el.dataset.i; save(); if (quiet()) render(); }
   else if (a === "seek"){ const v = $("#replay"); if (v && replay && isFinite(v.duration)){ const b = el.getBoundingClientRect(); v.currentTime = replay.off + (e.clientX - b.left) / b.width * Math.max(0, v.duration - replay.off); v.play().catch(()=>{}); } }
   else if (a === "rep"){ S.ladder.push({d:today(), r:S.rung, a0:+$("#a0").value, a1:+$("#a1").value}); const d = day(); d.eyes = Object.assign(d.eyes || {}, {reps:((d.eyes || {}).reps || 0) + 1}); S.xp += 5; litToday(); save(); tone(784, .15); toast("Rep logged, +5 XP"); if (!sess) render(); }
-  else if (a === "stw"){ stw[el.dataset.k] = clamp(stw[el.dataset.k] + (+el.dataset.d), 0, 50); tone(600, .03); if (!sess && !runner) render(); }
+  else if (a === "stw"){ stw[el.dataset.k] = clamp(stw[el.dataset.k] + (+el.dataset.d), 0, 50); tone(600, .03); if (quiet()) render(); }
   else if (a === "stwlog") streetLog();
-  else if (a === "stwlv"){ S.street = {lv:clamp(((S.street && S.street.lv) || 1) + (+el.dataset.d), 1, STREET.length)}; save(); if (!sess && !runner) render(); }
+  else if (a === "stwlv"){ S.street = {lv:clamp(((S.street && S.street.lv) || 1) + (+el.dataset.d), 1, STREET.length)}; save(); if (quiet()) render(); }
   else if (a === "climb"){ S.rung = Math.min(10, S.rung + 1); S.xp += 25; save(); fanfare(true); confetti(80); toast("Rung " + S.rung + ", +25 XP"); render(); }
   else if (a === "setrung"){ S.rung = +el.dataset.i; save(); render(); }
   else if (a === "proutine") startRoutine("post", "Posture routine", POSTURE_ROUTINE(week(), el.dataset.k === "full"), "posture", {routine:1});
@@ -1203,7 +1365,7 @@ document.addEventListener("click", e => {
   else if (a === "breath") startBreath(el.dataset.k, +el.dataset.s);
   else if (a === "rskip"){ if (runner && runner.left > 0){ runner.skipped++; runner.left = 0; } }
   else if (a === "rstop"){ stopAll(); render(); }
-  else if (a === "tcheck"){ const v = ["tj","ts","th"].map(id => +$("#" + id).value); const d = day(); d.loose = d.loose || {}; (d.loose.checks = d.loose.checks || []).push(v); (S.hist.tense = S.hist.tense || []).push({d:today(), s:Math.round(100 - 10 * mean(v))}); S.xp += 3; const fz = litToday(); save(); tone(784, .15); toast(fz ? "Logged, +3 XP. Streak freeze earned." : "Logged, +3 XP. Now one long exhale."); if (!sess && !runner) render(); }
+  else if (a === "tcheck"){ const v = ["tj","ts","th"].map(id => +$("#" + id).value); const d = day(); d.loose = d.loose || {}; (d.loose.checks = d.loose.checks || []).push(v); (S.hist.tense = S.hist.tense || []).push({d:today(), s:Math.round(100 - 10 * mean(v))}); const paid = d.loose.checks.length <= 3; if (paid) S.xp += 3; const fz = litToday(); save(); tone(784, .15); toast(fz ? "Logged, +3 XP. Streak freeze earned." : paid ? "Logged, +3 XP. Now one long exhale." : "Logged. Now one long exhale."); if (quiet()) render(); }
   else if (a === "gnext"){ handsHTML.i = (handsHTML.i || 0) + 1; if (!sess) render(); }
   else if (a === "mathgo") mathStart(el.dataset.k);
   else if (a === "mathkey") mathKey(el.dataset.k);
@@ -1223,8 +1385,16 @@ addEventListener("pagehide", stopAll);
 const FB = {apiKey:"AIzaSyAEWlsy09Xhw0XMcTauGw9Hw_2lSn_GlYI", authDomain:"kinetix-crm.firebaseapp.com", databaseURL:"https://kinetix-crm-default-rtdb.firebaseio.com", projectId:"kinetix-crm", appId:"1:237587368689:web:057f7df683ca5bfa463750"};
 const Sync = {on:localStorage.getItem("reps.sync") === "1", ready:false, user:null, ref:null, state:"off", at:0, h:0, busy:false};
 const loadScript = src => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-const paintSync = () => { if (view === "progress" && !sess && !runner) render(); };
+const paintSync = () => { if (view === "settings" && quiet()) render(); };
+/* An erase or a restore stamps the state. A copy that has not seen that stamp only contributes what it recorded on later days. */
+function afterWipe(o, W){
+  const wd = dstr(W), c = JSON.parse(JSON.stringify(o)), later = a => (a || []).filter(x => x && x.d > wd);
+  c.days = Object.fromEntries(Object.entries(c.days || {}).filter(([k]) => k > wd)); c.hist = Object.fromEntries(Object.entries(c.hist || {}).map(([k, h]) => [k, later(h)])); c.ladder = later(c.ladder);
+  Object.assign(c, {xp:0, rung:1, bestStreak:0, freezes:0, frozen:{}, t:0}); delete c.mem; delete c.math; delete c.street; delete c.table; return c;
+}
 function mergeState(local, remote){
+  const W = Math.max(local.wiped || 0, remote.wiped || 0), dev = local;
+  if (W){ if ((local.wiped || 0) < W) local = afterWipe(local, W); if ((remote.wiped || 0) < W) remote = afterWipe(remote, W); }
   const N = (local.t || 0) >= (remote.t || 0) ? local : remote, O = N === local ? remote : local, out = JSON.parse(JSON.stringify(N));
   out.days = out.days || {};
   for (const [k, od] of Object.entries(O.days || {})){ const nd = out.days[k]; if (!nd){ out.days[k] = od; continue; }
@@ -1237,9 +1407,10 @@ function mergeState(local, remote){
   if (((O.mem || {}).runs || 0) > ((out.mem || {}).runs || 0)) out.mem = O.mem;
   if (((O.math || {}).runs || 0) > ((out.math || {}).runs || 0)) out.math = O.math;
   out.street = {lv:Math.max((out.street || {}).lv || 1, (O.street || {}).lv || 1)};
+  if (local.table || remote.table){ const a = local.table || {}, b = remote.table || {}, n = (a.t || 0) >= (b.t || 0) ? a : b, o = n === a ? b : a; out.table = Object.assign({}, n, {xp:Math.max(a.xp || 0, b.xp || 0), done:Object.assign({}, o.done, n.done), tech:Object.assign({}, o.tech, n.tech), drill:Object.assign({}, o.drill, n.drill)}); }
   out.frozen = Object.assign({}, O.frozen, out.frozen);
-  ["cal","post","sens","sound"].forEach(k => { out[k] = local[k]; });
-  out.t = Math.max(local.t || 0, remote.t || 0);
+  ["cal","post","sens","sound","theme","hold"].forEach(k => { out[k] = dev[k]; }); if (W) out.wiped = W; if (!out.mem) out.mem = {n:8};
+  out.t = Math.max(dev.t || 0, local.t || 0, remote.t || 0);
   return out;
 }
 async function syncLoad(){
@@ -1251,7 +1422,7 @@ async function syncLoad(){
     const auth = firebase.auth(); auth.getRedirectResult().catch(() => {});
     auth.onAuthStateChanged(u => { Sync.user = u; if (u){ Sync.ref = firebase.database().ref("personal/" + u.uid + "/reps"); Sync.on = true; localStorage.setItem("reps.sync", "1"); syncNow(); } else { Sync.ref = null; Sync.state = "signedout"; paintSync(); } });
     Sync.ready = true; return true;
-  } catch(e){ Sync.state = "offline"; paintSync(); return false; }
+  } catch(e){ Sync.state = Sync.on ? "offline" : "off"; if (!Sync.on) toast("No connection. Try again when you are online."); paintSync(); return false; }
 }
 function syncSignIn(){
   const auth = firebase.auth(), p = new firebase.auth.GoogleAuthProvider();
@@ -1265,11 +1436,13 @@ async function syncNow(){
     const snap = await Promise.race([Sync.ref.once("value"), late]), remote = snap.val();
     if (remote && remote.json){ const R = JSON.parse(remote.json); S = mergeState(S, R); migrate(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
     await Promise.race([Sync.ref.set({json:JSON.stringify(S), t:S.t || 0}), late]);
+    tablePush();
     Sync.state = "ok"; Sync.at = Date.now();
-    if (!sess && !runner && !mem && !mth) render();
+    if (quiet() && !mem && !mth) render();
   } catch(e){ Sync.state = /permission/i.test(String((e && (e.code || e.message)) || "")) ? "denied" : "offline"; paintSync(); }
   Sync.busy = false;
 }
+function syncReset(){ if (Sync.ref) Sync.ref.set({json:JSON.stringify(S), t:S.t || 0}).catch(() => {}); }
 const syncSoon = () => { if (Sync.ref){ clearTimeout(Sync.h); Sync.h = setTimeout(syncNow, 3000); } };
 function syncCard(){
   const st = Sync.state, u = Sync.user, when = Sync.at ? new Date(Sync.at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "";
@@ -1324,14 +1497,14 @@ function memSpeakHTML(){
 }
 function spkPaint(){ const el = $("#spk"); if (el) el.outerHTML = memSpeakHTML(); }
 async function spkGo(){
-  try { Spk.stream = await navigator.mediaDevices.getUserMedia({audio:true}); Spk.chunks = []; Spk.mr = new MediaRecorder(Spk.stream); }
+  try { Spk.stream = await capGet("audio"); Spk.chunks = []; Spk.mr = new MediaRecorder(Spk.stream); }
   catch(e){ Spk.state = "err"; Spk.err = "Microphone not available. Allow it for this app in the phone settings, or type the list."; return spkPaint(); }
   Spk.mr.ondataavailable = ev => { if (ev.data.size) Spk.chunks.push(ev.data); }; Spk.mr.start(); Spk.state = "rec"; tone(660, .08); spkPaint();
   Stt.load(p => { Spk.pct = p; if (Spk.state === "load") spkPaint(); }).catch(() => {});
 }
 async function spkStop(){
   const mr = Spk.mr; if (!mr || Spk.state !== "rec") return; Spk.state = "work"; spkPaint();
-  await new Promise(r => { mr.onstop = r; mr.stop(); }); Spk.stream.getTracks().forEach(t => t.stop());
+  await new Promise(r => { mr.onstop = r; mr.stop(); }); capFree(Spk.stream); Spk.stream = null;
   const blob = new Blob(Spk.chunks, {type:mr.mimeType || "audio/mp4"}), list = mem && mem.words;
   try {
     if (!localStorage.getItem("reps.stt2")){ Spk.state = "load"; Spk.pct = 0; spkPaint(); await Stt.load(p => { Spk.pct = p; spkPaint(); }); localStorage.setItem("reps.stt2", "1"); Spk.state = "work"; spkPaint(); }
@@ -1341,15 +1514,17 @@ async function spkStop(){
   } catch(e){ Spk.state = "err"; Spk.err = localStorage.getItem("reps.stt2") ? "Could not write that down. Try again or type the list." : "The speech model could not be downloaded. Check the connection and try again, or type the list."; spkPaint(); }
 }
 document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el) return; if (el.dataset.act === "mstart" && localStorage.getItem("reps.stt2")) Stt.load().catch(() => {}); if (el.dataset.act === "spkgo") spkGo(); else if (el.dataset.act === "spkstop") spkStop(); });
-addEventListener("hashchange", () => { try { if (Spk.mr && Spk.mr.state !== "inactive") Spk.mr.stop(); } catch(e){} if (Spk.stream) Spk.stream.getTracks().forEach(t => t.stop()); Spk.state = "idle"; });
+function spkOff(){ try { if (Spk.mr && Spk.mr.state !== "inactive"){ Spk.mr.onstop = null; Spk.mr.stop(); } } catch(e){} capFree(Spk.stream); Spk.stream = null; if (Spk.state === "rec") Spk.state = "idle"; }
+addEventListener("hashchange", () => { spkOff(); Spk.state = "idle"; });
 
 document.addEventListener("keydown", e => { if (!mth || mth.done || e.metaKey || e.ctrlKey) return; const k = /^[0-9]$/.test(e.key) ? e.key : e.key === "." || e.key === "," ? "." : e.key === "Backspace" ? "back" : e.key === "Enter" ? "enter" : null; if (k){ e.preventDefault(); mathKey(k); } });
 let wakeL = null;
 setInterval(() => { const want = !!(sess || runner || Cam.starting || (mem && mem.phase === "gap") || (mth && !mth.done)) && !document.hidden;
   if (want && !wakeL && navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { wakeL = l; l.addEventListener("release", () => { if (wakeL === l) wakeL = null; }); }).catch(() => {});
   else if (!want && wakeL){ wakeL.release().catch(() => {}); wakeL = null; } }, 1500);
-document.addEventListener("visibilitychange", () => { if (document.hidden){ if (sess || runner){ stopAll(); render(); toast("Stopped, because the app went to the background"); } } else if (!sess && !runner && !Cam.starting && !mem && !mth){ settle(); render(); } });
-{ const n = settle(); route(); if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); if (n) toast(n + " streak freeze" + (n > 1 ? "s" : "") + " used. Your streak is safe."); }
+document.addEventListener("visibilitychange", () => { if (document.hidden){ if (sess || runner || Cam.starting){ stopAll(); render(); toast("Stopped, because the app went to the background"); } } else if (!sess && !runner && !Cam.starting && !mem && !mth){ settle(); render(); } });
+applyTheme();
+{ const n = settle(); route(); if ("serviceWorker" in navigator){ const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js").catch(() => {}); navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had) return; const go = () => { if (!sess && !runner && !mem && !(mth && !mth.done) && !Cam.starting) location.reload(); else setTimeout(go, 3000); }; go(); }); } if (n) toast(n + " streak freeze" + (n > 1 ? "s" : "") + " used. Your streak is safe."); }
 initCloud();
 </script>
 </body>

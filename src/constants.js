@@ -34,3 +34,5 @@ export const ST_DE={'NDA':'NDA / info'}; // stage names are shown as stored
 export const LS_DE={planned:'Letter planned',ready:'Letter drafted, to send',sent:'Letter sent'};
 export const BOARD_COLS=[{k:'sale',t:'For sale'},{k:'ready',t:'To contact'},{k:'Contacted',t:'Contacted'},{k:'Replied',t:'Engaging (owner)'},{k:'Meeting',t:'Meeting'},{k:'NDA',t:'NDA / info'},{k:'LOI',t:'LOI'},{k:'Diligence',t:'Diligence'}];
 export const LETTER_TARGET_WEEK=10;
+// Conversations a week with an owner or managing director of a target (Leif 01.01.2027)
+export const OWNER_TARGET_WEEK=3;
