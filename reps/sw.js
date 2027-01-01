@@ -1,5 +1,5 @@
 // Offline cache for Daily reps. Bump VERSION when any file here changes.
-const VERSION = 'reps-v14';
+const VERSION = 'reps-v15';
 const MODEL_CACHE = 'reps-models-1';
 const SHELL = ['./', 'stt.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'table/index.html', 'table/data.js', 'table/data.de.js', 'fonts/InstrumentSerif-italic.woff2', 'fonts/InstrumentSerif-normal.woff2', 'fonts/SchibstedGrotesk-normal.woff2', 'fonts/SplineSansMono-normal.woff2', 'fonts/BigShouldersDisplay-0.woff2', 'fonts/Onest-1.woff2'];
 // The camera and speech models are large and never change. They are fetched the first time a drill needs them
