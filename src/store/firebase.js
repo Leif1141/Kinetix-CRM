@@ -264,9 +264,15 @@ export function save(){
   window.__lastOps=ops;cacheSoon();
   // The server tree advances only once the write is accepted. A rejected write (rules, invalid data, offline)
   // is reported and stays pending: the next save diffs against the old tree and sends it again.
-  const base=lastTree;lastTree=next;
-  const fail=e=>{if(lastTree===next)lastTree=base;window.__lastSaveError=String(e&&e.message||e);console.error('save rejected',paths,e);toast('Save failed: '+(e&&e.message||e)+'. It is sent again with the next change.')};
-  try{Promise.resolve(stateRef.update(enc)).then(()=>{window.__lastSaveOk=new Date().toISOString()},fail)}catch(e){fail(e)}
+  const base=lastTree;lastTree=next;_writing++;
+  const fail=e=>{_writing--;_failed=true;if(lastTree===next)lastTree=base;window.__lastSaveError=String(e&&e.message||e);console.error('save rejected',paths,e);toast('Save failed: '+(e&&e.message||e)+'. It is sent again with the next change.')};
+  try{Promise.resolve(stateRef.update(enc)).then(()=>{_writing--;_failed=false;window.__lastSaveOk=new Date().toISOString()},fail)}catch(e){fail(e)}
+}
+// Is anything on this page not yet on the server? An update of the page waits for it (src/update.js).
+let _writing=0,_failed=false;
+export function unsaved(){
+  if(!currentUser)return false;
+  return !_fresh||_saveWaits||_writing>0||_failed;
 }
 // Read one path straight from the server, bypassing the local tree. Used to confirm that a write landed.
 export async function serverGet(path){if(!stateRef)return undefined;const v=(await stateRef.child(encodePath(path)).once('value')).val();return v===null?undefined:decodeKeys(v)}

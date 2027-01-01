@@ -569,6 +569,3 @@ table.gaps tbody tr:hover{background:#F4F5F9}
 .mapcat.on span{opacity:1}
 .locreg{padding:8px 12px;border-bottom:1px solid #E8E8EC;content-visibility:auto;contain-intrinsic-size:auto 90px}
 @media(max-width:760px){.mapcat{padding:8px 12px;font-size:13px}}
-#kxNew{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:900;background:#2E3C65;color:#fff;padding:8px 14px;border-radius:6px;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.25);max-width:92vw}
-#kxNew button{margin-left:8px;background:#fff;color:#2E3C65}
-@media(max-width:700px){#kxNew{bottom:64px}}
