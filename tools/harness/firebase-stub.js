@@ -53,11 +53,30 @@
   Ref.prototype.off=function(ev,cb){for(let i=listeners.length-1;i>=0;i--){const l=listeners[i];if(l.path===this.path&&(!ev||l.ev===ev)&&(!cb||l.cb===cb))listeners.splice(i,1)}};
   Ref.prototype.once=function(ev){return new Promise(res=>whenServed(()=>res(snap(this.path))))};
   Ref.prototype.set=function(v){window.__writes.push({op:'set',path:this.path,bytes:JSON.stringify(v===undefined?null:v).length});setAt(this.path,v);notify([this.path]);return Promise.resolve()};
-  Ref.prototype.update=function(obj){const paths=[];for(const[k,v]of Object.entries(obj||{})){const p=segs(this.path+'/'+k).join('/');setAt(p,v);paths.push(p)}window.__writes.push({op:'update',path:this.path,keys:Object.keys(obj||{}).length,bytes:JSON.stringify(obj).length});notify(paths);return Promise.resolve()};
+  // __holdWrites(): from now on every update waits for an answer, as on a slow line. Like the real SDK it is visible
+  // locally at once, and a rejected one is taken back through the listeners before its promise rejects.
+  let held=null,served=null;
+  window.__holdWrites=()=>{held=[];served=clone(root)};
+  window.__releaseWrites=()=>{held=null;served=null};
+  function heldUpdate(path,obj){
+    const ops=Object.entries(obj||{}).map(([k,v])=>[segs(path+'/'+k).join('/'),clone(v)]),paths=ops.map(o=>o[0]);
+    const put=()=>ops.forEach(([p,v])=>setAt(p,v));
+    return new Promise((res,rej)=>{
+      const w={put,ops:obj};
+      const rebuild=()=>{held=held.filter(x=>x!==w);root=clone(served);held.forEach(x=>x.put());notify(paths)};
+      w.accept=()=>{root=served;put();served=root;rebuild();res()};
+      w.reject=()=>{rebuild();rej(new Error('PERMISSION_DENIED: Permission denied'))};
+      held.push(w);put();notify(paths);
+    });
+  }
+  window.__heldWrites=()=>held;
+  // a change by another client while writes are held
+  window.__remoteSet=(p,v)=>{root=served;setAt(p,v);served=root;root=clone(served);held.forEach(x=>x.put());notify([p])};
+  Ref.prototype.update=function(obj){if(held)return heldUpdate(this.path,obj);const paths=[];for(const[k,v]of Object.entries(obj||{})){const p=segs(this.path+'/'+k).join('/');setAt(p,v);paths.push(p)}window.__writes.push({op:'update',path:this.path,keys:Object.keys(obj||{}).length,bytes:JSON.stringify(obj).length});notify(paths);return Promise.resolve()};
   Ref.prototype.remove=function(){return this.set(null)};
   Ref.prototype.push=function(v){const k='-H'+Math.random().toString(36).slice(2,12);const r=new Ref(this.path+'/'+k);if(v!==undefined)r.set(v);return r};
   const db={ref:p=>new Ref(p||''),goOffline(){},goOnline(){}};
-  const user={email:(new URLSearchParams(location.search).get('as'))||'leif.berger26@gmail.com',displayName:'Harness user',uid:'harness-uid'};
+  const user={email:(new URLSearchParams(location.search).get('as'))||'leif.berger26@gmail.com',displayName:'Harness user',uid:(new URLSearchParams(location.search).get('uid'))||'harness-uid'};
   const authCbs=[];
   const authObj={
     setPersistence:()=>Promise.resolve(),getRedirectResult:()=>Promise.resolve(null),

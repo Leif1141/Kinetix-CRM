@@ -6,7 +6,7 @@ import {renderAll} from '../main.js';
 import {cacheGet, cachePut, cacheClear} from './cache.js';
 import {toast} from '../util.js';
 import {invalidateThreads, ensureThreadSeed} from '../views/threads.js';
-import {shard, unshard, diffTree, sameValue, encodeKeys, decodeKeys, encodePath, decodeKey, stableStringify, isLegacyBlob, ensureDefaults, REC_COLLS, DASH_LIST_NAMES, DASH_LISTS, META_MAPS, isObj, listFromKeyed} from './shards.js';
+import {shard, unshard, diffTree, sameValue, encodeKeys, decodeKeys, encodePath, decodeKey, stableStringify, isLegacyBlob, ensureDefaults, REC_COLLS, DASH_LIST_NAMES, DASH_LISTS, META_MAPS, isObj, listFromKeyed, prune} from './shards.js';
 
 // ═══════════════════════════════════════════════════════════════
 // FIREBASE INIT
@@ -78,7 +78,7 @@ const _freshP=new Promise(r=>{_freshOk=r});
 export function whenFresh(){return _freshP}
 export function isFresh(){return _fresh}
 function setFresh(){performance.mark('kx-fresh');_fresh=true;_freshOk();if(_saveWaits){_saveWaits=false;save()}cacheSoon(3000)}
-window.addEventListener('beforeunload',e=>{if(_saveWaits){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(_saveWaits||_inflight.length||Object.keys(_unsent).length){e.preventDefault();e.returnValue=''}});
 const uidOf=()=>currentUser&&currentUser.uid;
 let _cacheT=null;
 function cacheSoon(ms){if(_cacheT||legacyMode)return;_cacheT=setTimeout(()=>{_cacheT=null;if(_fresh&&uidOf()&&lastTree)cachePut(uidOf(),lastTree)},ms||20000)}
@@ -177,7 +177,7 @@ function attachListeners(){
     return tree;
   });
 }
-function treeGet(path){let n=lastTree;for(const s of path.split('/')){if(!isObj(n))return undefined;n=n[s]}return n}
+function treeGet(path,tree){let n=tree||lastTree;for(const s of path.split('/')){if(!isObj(n))return undefined;n=n[s]}return n}
 function treeSet(path,value){
   const ss=path.split('/');let n=lastTree;
   for(let i=0;i<ss.length-1;i++){if(!isObj(n[ss[i]]))n[ss[i]]={};n=n[ss[i]]}
@@ -190,11 +190,16 @@ function scheduleRender(){clearTimeout(_renderTimer);_renderTimer=setTimeout(()=
 // so our own writes never re-render and never clobber unsaved local edits.
 export function onRemote(path,rawKey,rawValue){
   if(!lastTree||!S)return;
+  // While a write on this record is unanswered its events wait (see settle): the SDK takes a rejected write back
+  // through these same listeners before it reports the error, which would wipe the edit off the screen.
+  const at=path+'/'+decodeKey(rawKey);
+  if(_inflight.some(w=>Object.keys(w.ops).some(p=>overlaps(p,at)))){_held.set(at,[path,rawKey,rawValue]);return}
   const key=decodeKey(rawKey);const value=rawValue===null?undefined:decodeKeys(rawValue);
   const prev=treeGet(path+'/'+key);
   if(sameValue(prev,value))return;
   cacheSoon();
   treeSet(path+'/'+key,value);
+  if(_inflight.length)treeApply(_confirmed,path+'/'+key,clone(value));
   try{applyRemote(path,key,value,prev)}catch(e){console.error('applyRemote',path,key,e)}
   scheduleRender();
 }
@@ -249,6 +254,14 @@ function applyRemote(path,key,value,prev){
   }
 }
 
+// Writes sent and not yet answered, oldest first. lastTree is the server tree with these on top; _confirmed is the
+// tree without them, kept only while some are open. _unsent holds the edits of rejected writes until they go out again,
+// _held the newest event per record that arrived while a write on that record was open.
+let _inflight=[],_confirmed=null,_unsent={};
+const _held=new Map();
+const overlaps=(a,b)=>a===b||a.startsWith(b+'/')||b.startsWith(a+'/');
+function withOps(tree,ops){for(const [p,v] of Object.entries(ops))treeApply(tree,p,clone(v));return tree}
+
 // Write only what changed: the in-memory state is sharded and diffed against the last known server tree,
 // and the differing fields go out as one multi-location update.
 export function save(){
@@ -258,15 +271,32 @@ export function save(){
   const next=shard(S);
   const ops=diffTree(lastTree||{},next);
   const paths=Object.keys(ops);
-  if(!paths.length)return;
-  recordUndo(ops);
+  if(!paths.length){_unsent={};return}
+  // an edit that is only sent again already has its undo entry
+  const resend=Object.keys(_unsent).length>0,before=resend?withOps(clone(lastTree),_unsent):lastTree;
+  recordUndo(resend?diffTree(before,next):ops,before);
   const enc={};for(const p of paths)enc[encodePath(p)]=encodeKeys(ops[p]);
   window.__lastOps=ops;cacheSoon();
-  // The server tree advances only once the write is accepted. A rejected write (rules, invalid data, offline)
-  // is reported and stays pending: the next save diffs against the old tree and sends it again.
-  const base=lastTree;lastTree=next;
-  const fail=e=>{if(lastTree===next)lastTree=base;window.__lastSaveError=String(e&&e.message||e);console.error('save rejected',paths,e);toast('Save failed: '+(e&&e.message||e)+'. It is sent again with the next change.')};
-  try{Promise.resolve(stateRef.update(enc)).then(()=>{window.__lastSaveOk=new Date().toISOString()},fail)}catch(e){fail(e)}
+  if(!_inflight.length)_confirmed=lastTree||{};
+  const w={ops:clone(ops)};_inflight.push(w);lastTree=next;_unsent={};
+  const ok=()=>{window.__lastSaveOk=new Date().toISOString();settle(w,true)};
+  const fail=e=>{settle(w,false);window.__lastSaveError=String(e&&e.message||e);console.error('save rejected',paths,e);toast('Save failed: '+(e&&e.message||e)+'. It is sent again with the next change.')};
+  try{Promise.resolve(stateRef.update(enc)).then(ok,fail)}catch(e){fail(e)}
+}
+// The server answered one write. Accepted: it becomes part of the confirmed tree. Rejected (rules, invalid data): only
+// this write leaves the tree, whatever was sent after it stays, so the next save finds its edits missing and sends
+// them again.
+function settle(w,accepted){
+  _inflight=_inflight.filter(x=>x!==w);
+  if(accepted)withOps(_confirmed,w.ops);
+  else{
+    const sent=withOps(clone(lastTree),_unsent);
+    let t=clone(_confirmed);for(const x of _inflight)withOps(t,x.ops);
+    lastTree=prune(t)||{};
+    _unsent=diffTree(lastTree,sent);
+  }
+  if(!_inflight.length)_confirmed=null;
+  const q=[..._held.values()];_held.clear();q.forEach(a=>onRemote(...a));
 }
 // Read one path straight from the server, bypassing the local tree. Used to confirm that a write landed.
 export async function serverGet(path){if(!stateRef)return undefined;const v=(await stateRef.child(encodePath(path)).once('value')).val();return v===null?undefined:decodeKeys(v)}
@@ -282,8 +312,8 @@ export function saveDebounced(){
 export const _undoStack=[];let _undoBusy=false;
 // One plain Undo button, always shown: a click takes back the last change (Leif 10.11.2026).
 function updateUndoBtn(){const b=document.getElementById('undoBtn');if(!b)return;b.textContent='Undo';b.style.display='inline-block'}
-function recordUndo(ops){try{if(_undoBusy)return;const paths=Object.keys(ops);if(!paths.length)return;const inv={};for(const p of paths){const v=treeGet(p);inv[p]=v===undefined?null:JSON.parse(JSON.stringify(v))}_undoStack.push(inv);if(_undoStack.length>25)_undoStack.shift();updateUndoBtn()}catch(e){}}
+function recordUndo(ops,before){try{if(_undoBusy)return;const paths=Object.keys(ops);if(!paths.length)return;const inv={};for(const p of paths){const v=treeGet(p,before);inv[p]=v===undefined?null:JSON.parse(JSON.stringify(v))}_undoStack.push(inv);if(_undoStack.length>25)_undoStack.shift();updateUndoBtn()}catch(e){}}
 function treeApply(tree,path,value){const parts=path.split('/');let n=tree;for(const s of parts.slice(0,-1)){if(!isObj(n[s]))n[s]={};n=n[s]}const last=parts[parts.length-1];if(value===null||value===undefined)delete n[last];else n[last]=value}
 export function pushUndo(){} // kept for callers; undo entries are recorded inside save()
-export function undoLast(){if(!_undoStack.length){toast('Nothing to undo');return}const inv=_undoStack.pop();_undoBusy=true;try{const tree=JSON.parse(JSON.stringify(lastTree||{}));for(const [p,v] of Object.entries(inv))treeApply(tree,p,v);const prev=ensureDefaults(unshard(tree));Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,prev);save();renderAll();toast('Last change undone')}finally{_undoBusy=false}updateUndoBtn()}
+export function undoLast(){if(!_undoStack.length){toast('Nothing to undo');return}const inv=_undoStack.pop();_undoBusy=true;try{const tree=withOps(clone(lastTree||{}),_unsent);for(const [p,v] of Object.entries(inv))treeApply(tree,p,v);const prev=ensureDefaults(unshard(tree));Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,prev);save();renderAll();toast('Last change undone')}finally{_undoBusy=false}updateUndoBtn()}
 export function lastKnownTree(){return lastTree}

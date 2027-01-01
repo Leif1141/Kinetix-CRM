@@ -1,8 +1,12 @@
 // View-level checks for the harness page. Loaded by _harness.html (see build.py); runs only with ?check=1.
 // Drives the real app against the stubbed store and prints one PASS or FAIL line per check, bottom right,
 // and in window.__checkResults (tools/harness/tests.html reads them through an iframe).
+// The checks of save() (save-checks.js) run on invented data in a frame of their own, whatever data and layout this page
+// has. Alone, without private data: _harness.html?check=saves&mode=sharded&data=tools/harness/invented.json
+const SAVES='/_harness.html?check=saves&mode=sharded&uid=harness-saves&data=tools/harness/invented.json';
+import {saveChecks} from './save-checks.js';
 const params=new URLSearchParams(location.search);
-if(params.get('check')==='1')window.addEventListener('load',()=>setTimeout(run,1500));
+if(['1','saves'].includes(params.get('check')))window.addEventListener('load',()=>setTimeout(run,1500));
 
 // App functions come from the modules (live bindings), not from window.
 const MODS=['main','state','util','views/people','store/firebase','store/shards','store/export','views/home','views/actions','views/threads','views/waiting','views/map','views/record','views/pipeline','views/dash','views/dialog','sync/patch','sync/outlook','views/inbox','sync/triage','sync/signature','events'];
@@ -32,6 +36,7 @@ async function run(){
   async function t(name,fn){const e0=errs.length;let ok=false,msg='';try{const r=await fn();ok=r===true||r===undefined;if(typeof r==='string'){ok=false;msg=r}}catch(e){msg=e.message}if(errs.length>e0){ok=false;msg=(msg?msg+'; ':'')+'console: '+errs.slice(e0).join(' | ').slice(0,160)}line(ok,name,msg)}
 
   if(!await until(()=>A.S&&A.S.companies&&A.S.companies.length&&document.getElementById('homeQueue')&&document.getElementById('homeQueue').innerHTML)){line(false,'app loaded','no data after 8 s');return finish()}
+  if(params.get('check')==='saves'){await saveChecks(t,A);return finish()}
   const sh=await import('/src/store/shards.js');
   const backup=await (await fetch('/tools/harness/data/KinetixCRM%20Backup.json')).json();
   const norm0=s=>{const byId=a=>Object.fromEntries((a||[]).map(r=>[r.id,r]));const o={...s};o.companies=byId(s.companies);o.advisors=byId(s.advisors);o.people=byId(s.people);o.unmatched=Object.fromEntries((s.unmatched||[]).map(u=>[u.key,u]));return JSON.parse(JSON.stringify(o))};
@@ -189,6 +194,9 @@ async function run(){
   await t('Letter chip: only before the first approach and only for an own letter',async()=>{const pl=await import('/src/views/pipeline.js');const h=x=>pl.lsChip({letterStatus:'ready',...x})!=='';return h({stage:'Identified',channel:'Own letter'})&&h({stage:'Identified'})&&!h({stage:'Meeting',channel:'Partner letter'})&&!h({stage:'Contacted'})&&!h({stage:'On hold'})&&!h({stage:'Identified',channel:'Partner letter'})});
   await t('People: archived and merged people stay out, photo or initials on every row, intro in full',async()=>{const S=A.S;const a={id:'tpl_a',kind:'person',name:'Greta Listentest',networkPath:'Empfehlung '+'sehr langer Weg '.repeat(12)+'Ende',touches:{}},b={id:'tpl_b',kind:'person',name:'Gregor Listentest',archived:true,mergedInto:'tpl_a',touches:{}};S.people.push(a,b);const q=document.getElementById('pSearch');try{await tab('people');q.value='Listentest';NS.find(n=>n.renderPeople).renderPeople();const h=document.getElementById('peopleTable');const rows=[...h.querySelectorAll('tr.rowlink')];if(rows.length!==1)return 'rows '+rows.length;if(!rows[0].querySelector('.av'))return 'no picture';const i=rows[0].querySelector('.intro');return i&&i.textContent.endsWith('Ende')&&i.scrollWidth<=i.clientWidth+1||'intro cut'}finally{q.value='';S.people=S.people.filter(p=>p!==a&&p!==b);NS.find(n=>n.renderPeople).renderPeople()}});
   await t('No person from a portal, newsletter, team or company; a title keeps only the own role',async()=>{const u=await import('/src/util.js'),sg=await import('/src/sync/signature.js'),pt=await import('/src/sync/patch.js');const S=A.S,n0=S.people.length;for(const m of ['xx-demo-platform@example.com','newsletter@example.de','no-reply@example.de','m&a@example.de'])if(!u.isSystemMail(m)||!u.isGenericMail(m))return m;for(const m of ['anna.news-meier@example.de','p.portalis@example.de','teamer@example.de'])if(m!=='anna.news-meier@example.de'&&u.isSystemMail(m))return 'too strict '+m;if(sg.looksName('Demo Atlas Platform')||sg.looksName('Team Service')||!sg.looksName('Anna Beispiel'))return 'names';const p={id:'tnp_1',kind:'person',name:'Otto Titeltest',touches:{}};S.people.push(p);try{const r=pt.applyPatchOps([{op:'upsertPerson',match:{name:'Demo Matchmaker Portal'},set:{email:'x@example.de'}},{op:'upsertPerson',match:{name:'Beispiel Technik GmbH'},set:{}},{op:'upsertPerson',match:{id:'tnp_1'},set:{title:'GF; Sekretariat: Eva Muster'}}]);return S.people.length===n0+1&&p.title==='GF'&&r.skippedList.filter(x=>x.reason==='not_a_person').length===2||JSON.stringify([S.people.length-n0,p.title,r])}finally{S.people=S.people.filter(x=>x!==p)}});
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-3000px;width:1400px;height:900px';f.src=SAVES;document.body.appendChild(f);
+  if(await until(()=>f.contentWindow.__checkResults,30000))f.contentWindow.__checkResults.forEach(r=>line(r.ok,r.name,r.msg));else line(false,'Save: checks on invented data','no result after 30 s');
+  f.remove();
   for(const fn of (window.__extraChecks||[]))await fn(t);
   finish();
 
