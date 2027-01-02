@@ -1,8 +1,10 @@
 // Owners spoken to (Leif 01.01.2027): target companies with a call or meeting in the week, once per company.
+// A mail an owner or managing director wrote counts too (Leif 02.01.2027: "emails counts too"): only with a recorded role,
+// no automatic replies and no mail he wrote to a partner. A mail nobody answered is no conversation.
 // An owner or managing director counts. Anyone whose recorded title says otherwise (sales, assistant) does not.
 // Without a recorded role the conversation counts and is marked. A talk with an adviser about a target is none.
-import {S, foldConv, liveOnly, meetMode, orgPeople, withRenderCache} from './state.js';
-import {today} from './util.js';
+import {S, foldConv, liveOnly, meetMode, orgPeople, tType, withRenderCache} from './state.js';
+import {isNoticeMail, today} from './util.js';
 
 const OWNER_RE=/gesch(ä|ae)ftsf(ü|ue)hr|gesch(ä|ae)ftsleitung|inhaber|gesellschafter|gr(ü|ue)nder|vertretungsberechtigt|\bvorstand(?!s?-?assist)|\bvorst(ä|ae)nd|\bceo\b|\bcoo\b|\bcfo\b|managing (director|partner)|general manager|\bowner\b|founder/i;
 const STAFF_RE=/assist|sekret|secretary|referent/i;
@@ -13,6 +15,8 @@ export function roleKind(title){
   if(STAFF_RE.test(t))return 'other';
   return OWNER_RE.test(t)?'owner':'other';
 }
+export const AUTO_RE=/automatische antwort|abwesend|abwesenheit|out of office|automatic reply|auto-reply|autoreply|unzustellbar|undeliverable/i;
+const ownerMail=t=>t.dir==='in'&&tType(t)==='Email'&&!AUTO_RE.test(t.subject||'')&&!/weitergeleitet|forwarded/i.test(t.subject||'')&&!isNoticeMail(t);
 const low=s=>String(s||'').toLowerCase();
 // one Granola note can lie on several records under the same id with a suffix
 const noteId=k=>{const m=/^(granola_[0-9a-z]{6,}|gr_[0-9A-Za-z_-]{10,})/.exec(k);return m?m[1].replace(/^(granola_[0-9a-z]+)_.*$/,'$1'):k};
@@ -63,6 +67,10 @@ function spoken(cos,ws,we){
       const e={rec:c,date:t.date,unsure:hit.k!=='owner',text:(meetMode(t)==='meeting'?'Meeting':'Call')+(hit.p?': '+hit.p.name+(hit.p.title?', '+hit.p.title:''):': '+String(t.subject||'').replace(/^📞\s*/,''))+(hit.k==='owner'?'':' · role not recorded')};
       if(!best||(best.unsure&&!e.unsure)||(best.unsure===e.unsure))best=e;
     });
+    if(!best)ppl.forEach(p=>{if(roleKind(p.title)!=='owner')return;Object.values(p.touches||{}).forEach(t=>{
+      const d=String(t.date||'').slice(0,10);
+      if(d>=ws&&d<we&&d<=end&&ownerMail(t)&&(!best||t.date>best.date))best={rec:c,date:t.date,unsure:false,text:'Email: '+p.name+', '+p.title};
+    })});
     if(best)out.push(best);
   });
   return out;
