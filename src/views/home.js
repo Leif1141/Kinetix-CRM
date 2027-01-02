@@ -1,7 +1,7 @@
 import {letterDoneStep, primaryName, partnerQuiet, draftChip} from '../state.js';
 import {ACTIVE_STAGES, LETTER_TARGET_WEEK, LIVE, OWNER_TARGET_WEEK} from '../constants.js';
 import {S, allRecs, cadenceOf, cadDue, deadMail, dispName, findRec, fixUml, grpOf, GRP_DEF, isDeadRec, isDeadSelf, isDismissed, isIgnoredRec, isStale, isSysNote, lastTouch, liveOnly, orgPeople, orgTouches, rowLabel, tType, touchList, meetMode, foldConv} from '../state.js';
-import {ownersSpoken} from '../owners.js';
+import {AUTO_RE, ownersSpoken} from '../owners.js';
 import {addDays, cleanPrev, daysAgo, isNoticeMail, esc, fmtD, fmtDe, today, weekStart} from '../util.js';
 import {grpChip, stagePill} from './ui.js';
 import {deadMailOk, logDone, markDead, reviveRec, sugAct, unignoreRec} from './actions.js';
@@ -124,7 +124,6 @@ export function laterThisWeek(){
 // Letters count companies (two letters to one company are one). Replies are real answers, no auto-replies.
 // Meetings count one per organisation and day, so the Granola note and the run's entry of the same conversation
 // count once. Live deals is a standing count (Replied to Diligence), not a weekly one.
-const AUTO_RE=/automatische antwort|abwesend|abwesenheit|out of office|automatic reply|auto-reply|autoreply|unzustellbar|undeliverable/i;
 // Any week, for the comparison box and the Reports table (Leif 08.11.2026); ws is that week's Monday.
 const LIVE_ST=['Replied','Meeting','NDA','LOI','Diligence'];
 // The day a name went to a partner or a deal came from one (Leif 09.11.2026: four names went to a partner on
