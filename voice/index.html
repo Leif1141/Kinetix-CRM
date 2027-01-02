@@ -784,7 +784,7 @@ function straw(seconds = 45, title = 'Straw glides') {
     ui.foot.innerHTML = '<button class="btn wide" id="fin">Finish</button>';
     let t = 0, base = ui.mic ? null : 1, pre = [], lo = Infinity, hi = 0, got = 0, of = 0, last = 0, cur = null, lastY = 0, combo = 0, top = 0, plus = -9; const hit = {}, trail = [];
     const done = () => {
-      if (t < Math.min(15, seconds * 0.5)) { toast('Keep going a little longer to get a score'); return; }
+      if (t < Math.min(15, seconds * 0.5)) { toast('Too short for a score, so it counts without one'); return ui.end({ sec: Math.round(t), short: true, ...NOMIC }); }
       const range = hi > lo ? Math.round(semis(hi, lo)) : 0;
       ui.end({ sec: Math.round(t), range, coins: got, of, combo: top, ...(ui.mic && of ? rate([
         ['Coins collected', `${got} of ${of}`, got / of * 100, 6],
@@ -1094,6 +1094,7 @@ function calibrate() {
           tries++; t = -1; $('#c').textContent = '0:05';
           $('#cue').textContent = tries > 1 ? 'Still too quiet to hear. Check that the microphone is allowed for this app, then count out loud again.' : 'Did not hear you. Count out loud, one to ten, then it carries on by itself.';
           const b = $('#go'); b.disabled = false; b.textContent = 'Try again';
+          if (!$('#nosc')) { ui.foot.insertAdjacentHTML('beforeend', '<button class="btn wide" id="nosc">Go on without scoring</button>'); $('#nosc').onclick = () => ui.end('skip'); }
           return;
         }
         DB.base = Math.round(q(0.75) * 10) / 10; save(); beep(); ui.end(DB.base);
@@ -1102,16 +1103,20 @@ function calibrate() {
   });
 }
 async function project(seconds = 90) {
-  if ((await Mic.on()) && DB.base == null && (await calibrate()) == null) { toast('Talking level not set, so projection did not start'); return null; }
-  const L = { passage: textFor().text }, GOAL = 40;
-  return run('Projection', ui => {
+  const cal = (await Mic.on()) && DB.base == null ? await calibrate() : 0;
+  if (cal == null) { toast('Talking level not set, so projection did not start'); return null; }
+  const L = { passage: textFor().text }, GOAL = 40, blind = cal === 'skip';
+  return run('Projection', ui0 => {
+    const ui = blind ? { ...ui0, mic: false } : ui0;
     ui.body.innerHTML = `<div class="row between"><div class="clock sm num" id="c">${clock(seconds)}</div><span class="pill gold num" id="zs">0 / ${GOAL}s in zone</span></div>
       ${ui.mic ? `<div class="pbar gold"><i id="pw" style="width:0"></i></div>${meterHTML}<p class="cue" id="hint">Read aloud to a point across the room.</p>` : '<p class="cue">Read aloud to a point across the room. Push from your breath, not your throat.</p>' + micNote(false)}
       <div class="passage">${esc(L.passage)}</div>`;
     ui.foot.innerHTML = '<button class="btn wide" id="fin">Finish</button>';
     let t = 0, talk = 0, zs = 0; const rels = [];
     const done = () => {
-      if (t < Math.min(15, seconds * 0.5)) { toast('Keep going a little longer to get a score'); return; }
+      // Finish always ends the exercise. Too short, or nothing heard, counts as done without a score.
+      if (t < Math.min(15, seconds * 0.5)) { toast('Too short for a score, so it counts without one'); return ui.end({ sec: Math.round(t), short: true, ...NOMIC }); }
+      if (ui.mic && talk < 3) { toast('The microphone did not hear you, so it counts without a score'); return ui.end({ sec: Math.round(t), unheard: true, ...NOMIC }); }
       const inZone = talk ? Math.round(zs / talk * 100) : null, avg = rels.length ? Math.round(mean(rels) * 10) / 10 : null, sd = rels.length ? Math.sqrt(mean(rels.map(x => (x - avg) ** 2))) : 0;
       ui.end({ sec: Math.round(t), zs: Math.round(zs), inZone, avg, ...(ui.mic ? rate([
         ['Time in the zone', `${Math.round(zs)} of ${GOAL} s`, ramp(zs, 0, GOAL), 4],
@@ -1833,12 +1838,7 @@ function resultLines(id, r) {
       ${tip ? `<li>${tip}</li>` : '<li>Sound, syllables and pace were all solid. Keep the same clarity at normal speed.</li>'}</ul></div>
       <p class="small muted">${r.bench ? `Benchmark text${old ? `: last time ${DB.days[old].crisp.score} (${niceDate(old)})` : ', first reading. It returns every seventh day'}.` : r.lvl ? `Level ${r.lvl} text.` : ''} ${r.heard == null ? 'Measured by sound. Switch on transcription in Settings to also see which words were not understood.' : 'Your reading was written down and compared with the text.'}</p>`;
   }
-  if (id === 'finish' && r.said && r.score != null) {
-    const bad = [[r.nP, 'your pitch stayed level or rose at the end, which sounds unsure or like a question. Let the last word drop, as if you were putting something down'], [r.nV, 'your voice faded before the end. Keep the breath going through the last word'], [r.nS, 'you started quietly. Breathe in first and give the first word full volume']].filter(x => x[0] < r.said).sort((a, b) => a[0] - b[0])[0];
-    return `<div class="card tips"><h3>What this means</h3><ul class="plain"><li>A sentence lands when it starts at full volume, keeps that volume, and drops in pitch on the last word.</li>
-      <li>${bad ? `On ${r.said - bad[0]} of ${r.said} sentence${r.said > 1 ? 's' : ''} ${bad[1]}.` : 'All of them landed. Use the same ending in your next call.'}</li></ul></div>`;
-  }
-  if (r.score == null) return '<p class="muted">Done without the microphone, so not scored.</p>';
+  if (r.score == null) return `<p class="muted">${r.short ? 'Stopped early, so not scored.' : r.unheard ? 'The microphone did not hear you, so not scored.' : 'Done without the microphone, so not scored.'}</p>`;
   return '';
 }
 async function doStep(id) {
