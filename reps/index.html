@@ -184,7 +184,8 @@ textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:
 .kp button:disabled{opacity:1}.kp button.hit{background:var(--on);border-color:var(--on);color:var(--ground)}.kp button.miss{background:var(--off);border-color:var(--off);color:var(--ground)}
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:520px;width:100%;margin:10px auto 0}
 .kp button{font-family:var(--display);font-size:28px;font-weight:700;padding:11px 0;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
-.kp button:active{background:var(--line)}.kp .ok{grid-column:span 2;background:var(--ink);color:var(--ground);border-color:var(--ink)}.kp .alt{font-size:18px;color:var(--mute)}
+.kp button:active{background:var(--line)}.kp .ok{grid-column:span 2;background:var(--ink);color:var(--ground);border-color:var(--ink)}.kp .alt{font-size:18px;color:var(--mute);grid-column:1/-1}.mwait{display:block;height:4px;border-radius:2px;background:var(--mc);width:100%;transform:scaleX(0);transform-origin:left}@keyframes mwait{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#snd{display:none;position:fixed;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:41;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0;place-items:center}body.focus #snd,body:has(#round.full) #snd{display:grid}.sico{width:22px;height:22px;display:block}.focus #stageWrap>.row{padding-right:56px;box-sizing:border-box}@media (max-width:359px){#chips button.chip{display:none}}button.chip{color:inherit;min-height:44px;font:inherit;padding:3px 9px}
 .tile.wide{min-height:104px}
 #tbl{position:fixed;left:0;right:0;top:0;bottom:0;width:100%;height:100%;border:0;background:#EDF0F4;z-index:11}#tbl[hidden]{display:none}body.intable{overflow:hidden}
 @media (max-width:820px){#tbl{top:env(safe-area-inset-top);height:calc(100% - env(safe-area-inset-top) - var(--navh,90px))}}
@@ -240,7 +241,7 @@ body.rounding .wrap{padding-bottom:250px}.rlist{width:100%;display:flex;flex-dir
   </header>
   <main id="main"></main>
 </div>
-<div id="toast" role="status"></div>
+<button id="snd" data-act="sound"></button><div id="toast" role="status"></div>
 
 <script>
 "use strict";
@@ -330,7 +331,7 @@ const week = () => Math.min(8, Math.floor((new Date(today()) - new Date(firstDay
 /* ============ game layer: xp, levels, stars, badges ============ */
 const MODK = ["eyes","posture","loose","memory","math"];
 const MOD = {
-  eyes:{t:"Look and talk", sub:"45 seconds: eyes on the lens, hands that show it", unit:"score"},
+  eyes:{t:"Look and talk", sub:"45 seconds: hold eye contact, hands that show it", unit:"score"},
   posture:{t:"Posture", sub:"Two minutes of the routine that changes how you sit", unit:"% tall"},
   loose:{t:"Let go", sub:"One minute of exhale-led breathing", unit:"done"},
   memory:{t:"Memory palace", sub:"One list along a route you know", unit:"% in order"},
@@ -392,6 +393,8 @@ function award(mod, score, m, hk, secs, also){
 function tone(f, d, type, when){ if (!S.sound) return; try { const a = tone.ctx || (tone.ctx = new (window.AudioContext || window.webkitAudioContext)()); a.resume(); const t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain(); o.type = type || "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d); } catch(e){} }
 const beep = () => tone(520, .18, "sine");
 const fanfare = big => (big ? [523,659,784,1047,1319] : [523,659,784]).forEach((f,i) => tone(f, .28, "triangle", i * .11));
+const sndIcon = () => `<svg class="sico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/>${S.sound ? `<path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>` : `<path d="M16 9.500l5 5M21 9.500l-5 5"/>`}</svg>`;
+function paintSound(){ document.querySelectorAll('[data-act="sound"]').forEach(b => { b.innerHTML = sndIcon(); b.setAttribute("aria-label", S.sound ? "Sound is on, tap to turn off" : "Sound is off, tap to turn on"); }); }
 function confetti(n){ if (calm()) return; const cols = ["#FFD94D","#45C9B6","#FF8274","#7FA6FF","#F47DB6"]; for (let i = 0; i < n; i++){ const e = document.createElement("i"); e.className = "fx"; const a = Math.random() * 6.28, r = 140 + Math.random() * 360; e.style.cssText = `left:50%;top:38%;background:${cols[i % 5]};--dx:${Math.cos(a) * r}px;--dy:${Math.sin(a) * r + 160}px;--t:${.8 + Math.random() * .9}s`; document.body.appendChild(e); setTimeout(() => e.remove(), 1900); } }
 function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 2600); }
 function celebrate(w, score){ fanfare(w.pb || w.full || w.up || score >= 90); if (w.pb || w.full || w.up || w.badges.length || score >= 90) confetti(w.full || w.up ? 110 : 60); }
@@ -489,12 +492,14 @@ const getModel = kind => Cam["p" + kind] || (Cam["p" + kind] = (async () => { aw
 /* Once the camera has been used on this device, the model for the open page is loaded and run once in idle time, so Start responds at once. */
 function prewarm(){
   if (!localStorage.getItem("reps.cam") || sess || Cam.starting) return;
-  const ks = view === "eyes" ? ["face","pose"] : view === "posture" ? ["pose"] : [];
+  const ks = view === "eyes" ? ["face","pose","hand"] : view === "posture" ? ["pose"] : [];
   ks.filter(k => !Cam[k]).forEach(kind => (window.requestIdleCallback || (f => setTimeout(f, 500)))(async () => { try { const m = await getModel(kind); if (!Cam[kind]) Cam[kind] = m; if (!sess && !Cam.starting && !Cam["w" + kind]){ Cam["w" + kind] = 1; const c = document.createElement("canvas"); c.width = 64; c.height = 48; c.getContext("2d").fillRect(0, 0, 64, 48); m.detectForVideo(c, performance.now()); } } catch(e){} }));
 }
 async function mk(kind){
   const {v, fs} = Cam.vision;
-  const build = delegate => kind === "face"
+  const build = delegate => kind === "hand"
+    ? v.HandLandmarker.createFromOptions(fs, {baseOptions:{modelAssetPath:new URL("hand_landmarker.task", location.href).href, delegate}, runningMode:"VIDEO", numHands:2})
+    : kind === "face"
     ? v.FaceLandmarker.createFromOptions(fs, {baseOptions:{modelAssetPath:new URL("face_landmarker.task", location.href).href, delegate}, outputFaceBlendshapes:true, runningMode:"VIDEO", numFaces:1})
     : v.PoseLandmarker.createFromOptions(fs, {baseOptions:{modelAssetPath:new URL("pose_landmarker_lite.task", location.href).href, delegate}, runningMode:"VIDEO", numPoses:1});
   try { return await build("GPU"); } catch(e){ return await build("CPU"); }
@@ -543,6 +548,8 @@ async function camStart(needFace, needPose, run){
     await loadVision();
     if (needFace && !Cam.face) Cam.face = await getModel("face");
     if (needPose && !Cam.pose) Cam.pose = await getModel("pose");
+    /* Fingers are an extra: without this model the drill still runs and scores. */
+    if (needFace && needPose && !Cam.hand) try { Cam.hand = await getModel("hand"); } catch(e){}
     try { localStorage.setItem("reps.cam", "1"); } catch(e){}
   } catch(e){ if (run !== RUN) return false; camStop(); Cam.err = "The motion model could not load in this view. Use the timed drills and self-rating instead."; return false; }
   if (run !== RUN) return false;
@@ -558,6 +565,12 @@ function camStop(){
 const bs = (cats, name) => { const c = cats.find(x => x.categoryName === name); return c ? c.score : 0; };
 /* Light smoothing: the raw landmark signals jitter frame to frame, which caused false state flips. */
 const smooth = (k, v, a) => (Cam.sm[k] = Cam.sm[k] == null ? v : Cam.sm[k] + (a || .45) * (v - Cam.sm[k]));
+/* Which fingers are stretched, from the 3D hand joints. Checked on labelled photos: an open hand and a fist are read very reliably, one or two fingers in about eight of ten, three less often. */
+function fingersOf(W){
+  const d = (a, b) => [b.x - a.x, b.y - a.y, b.z - a.z], up = [[5,6,8],[9,10,12],[13,14,16],[17,18,20]].map(([a, b, c]) => { const u = d(W[a], W[b]), v = d(W[b], W[c]); return (u[0]*v[0] + u[1]*v[1] + u[2]*v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1e-9) > .5; });
+  const k = up.map(x => x ? 1 : 0).join("");
+  return k === "1111" ? "open" : k === "1000" ? "1" : k === "1100" ? "2" : k === "1110" ? "3" : k === "0000" ? "fist" : "";
+}
 function measure(){
   const v = Cam.video, t = performance.now(), m = {t};
   if (!v || v.readyState < 2 || !v.videoWidth) return m;
@@ -588,6 +601,12 @@ function measure(){
   }
   m.poseNew = Cam.needPose && !(Cam.needFace && (Cam.alt = !Cam.alt));
   if (Cam.needPose && !m.poseNew && Cam.lp && t - Cam.lp.t < 400) Object.assign(m, Cam.lp.p);
+  if (Cam.needPose && Cam.needFace && !m.poseNew && Cam.hand){
+    /* On a slow phone the fingers are read half as often, so the eyes stay smooth. */
+    Cam.avg = Cam.avg == null ? 50 : Cam.avg + .05 * (Math.min(300, t - (Cam.lastT || t)) - Cam.avg);
+    if (Cam.avg < 110 || (Cam.hs = !Cam.hs)){ const r = Cam.hand.detectForVideo(v, t); m.handNew = true; m.hands = (r.worldLandmarks || []).map(fingersOf); }
+  }
+  Cam.lastT = t;
   if (m.poseNew && Cam.pose){
     const r = Cam.pose.detectForVideo(v, t);
     const P = r.landmarks && r.landmarks[0];
@@ -605,7 +624,7 @@ function measure(){
 }
 function tick(){
   if (!Cam.on) return;
-  let m; try { m = measure(); Cam.bad = 0; } catch(e){ m = {t:performance.now()}; if ((Cam.bad = (Cam.bad || 0) + 1) > 40){ Cam.face = Cam.pose = Cam.pface = Cam.ppose = null; Cam.wface = Cam.wpose = 0; Cam.bad = 0; } }
+  let m; try { m = measure(); Cam.bad = 0; } catch(e){ m = {t:performance.now()}; if ((Cam.bad = (Cam.bad || 0) + 1) > 40){ Cam.face = Cam.pose = Cam.hand = Cam.pface = Cam.ppose = Cam.phand = null; Cam.wface = Cam.wpose = Cam.whand = 0; Cam.bad = 0; } }
   const dt = Cam.last ? Math.min(.25, (m.t - Cam.last) / 1000) : 0; Cam.last = m.t;
   if (sess) try { sess.step(m, dt); } catch(e){}
   draw(m);
@@ -684,34 +703,34 @@ async function startDrill(kind, opt){
 function renderStageLive(kind, opt){
   const p = kind === "eyes" ? PROMPTS[Math.floor(Math.random() * PROMPTS.length)] : "";
   $("#stageWrap").innerHTML = `<div class="stage" id="stage"><video id="vid" playsinline muted></video><canvas id="ovl"></canvas><div class="ring"></div>
-    ${p ? `<div class="prompt"><small>Answer aloud. Eyes on the lens, hands show what you say.</small>${esc(p)}</div>` : ""}
+    ${p ? `<div class="prompt"><small>Answer aloud. Look yourself in the eye, hands show what you say.</small>${esc(p)}</div>` : ""}
     <div class="hud"><span class="state" id="hudState">Starting</span><span class="clock" id="hudClock"></span></div><i class="prog" id="hudProg"></i></div>
-    <div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="stop">Stop</button><span class="note">${kind === "eyes" ? "Says down while you look at the lens? Tap the picture and keep looking at the lens for two seconds." : "Video is analysed on this device. Nothing is uploaded."}</span></div>`;
+    <div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="stop">Stop</button><span class="note">${kind === "eyes" ? "Your own eyes or the lens, both count. Wrong reading? Tap the picture and keep looking at your eyes for two seconds." : "Video is analysed on this device. Nothing is uploaded."}</span></div>`;
   const fb = $("#faceBars"); if (fb) fb.hidden = kind !== "face";
 }
 const tlPush = (s, ch, dt) => { s.tlT = (s.tlT || 0) + dt; while (s.tlT >= .25){ s.tlT -= .25; s.tl += ch; } };
 /* One drill for both habits: eyes on the lens and hands that show what you say. The face is read every frame, the body every second one. */
 function eyesSession(dur){
   const s = {kind:"eyes", ph:"read", t:0, cal:[], base:null, on:0, down:0, side:0, noface:0, best:0, cur:0, downs:0, state:"", pend:"", pendT:0, tens:0, tn:0, tl:"", holds:[], recov:[], dcur:0, jb:[], talk:0, dTalk:0, dPause:0, rz:null,
-    h:{all:0, seen:0, vis:0, box:0, both:0, strokes:0, touch:0, touchT:0, prev:null, cool:0, quiet:0, longQuiet:0, dt:0}};
+    h:{all:0, seen:0, vis:0, box:0, both:0, strokes:0, touch:0, touchT:0, prev:null, cool:0, quiet:0, longQuiet:0, dt:0, t:0, kinds:{}, fc:"", ft:0, tr:[], last:null, say:"", sayT:0, sp:0}};
   s.step = (m, dt) => {
     s.t += dt;
     if (s.ph === "read"){
       const near = !m.pose || m.shY > .86;
-      setHud(!m.face ? "Face not found" : near ? "Step back a little" : "Read the question", "", m.face ? "" : "bad", near ? "until shoulders and hands show" : "then look at the lens");
+      setHud(!m.face ? "Face not found" : near ? "Step back a little" : "Read the question", "", m.face ? "" : "bad", near ? "until shoulders and hands show" : "then look yourself in the eye");
       if (m.face) s.seenFace = 1;
       if (s.t > 4 && s.seenFace){ s.ph = "zero"; s.t = 0; tone(520, .12); } else if (s.t > 10) endSess({kind:"eyes", fail:"Your face was not detected. Check the light and face the camera."});
       return;
     }
     if (s.ph === "zero"){
       if (m.face && m.blink < .5 && s.t > .7) s.cal.push(m);
-      setHud(m.face ? "Look at the lens" : "Face not found", "", m.face ? "" : "bad", "setting your zero");
+      setHud(m.face ? "Look at your eyes" : "Face not found", "", m.face ? "" : "bad", "setting your zero");
       if (s.t > 2.5 && s.cal.length > 8){ s.base = baseOf(s.cal); s.ph = "run"; s.t = 0; if (rec) rec.off = (performance.now() - rec.t0) / 1000; tone(880, .12); }
       else if (s.t > 8) endSess({kind:"eyes", fail:"Your face was not detected. Check the light and face the camera."});
       return;
     }
-    handsStep(s.h, m, dt);
-    if (s.rz){ s.rz.t += dt; if (s.rz.t > 1 && m.face && m.blink < .5) s.rz.a.push(m); setHud("Look at the lens", mmss(dur - s.t), "", "resetting your zero", s.t / dur);
+    handsStep(s.h, m, dt, s.speaking);
+    if (s.rz){ s.rz.t += dt; if (s.rz.t > 1 && m.face && m.blink < .5) s.rz.a.push(m); setHud("Look at your eyes", mmss(dur - s.t), "", "resetting your zero", s.t / dur);
       if (s.rz.t > 2.2){ if (s.rz.a.length > 5){ s.base = baseOf(s.rz.a); tone(880, .12); } s.rz = null; } s.t >= dur && s.finish(); return; }
     let st = "noface";
     if (m.face){ s.jb.push(m.jaw); if (s.jb.length > 16) s.jb.shift(); s.speaking = Math.max(...s.jb) - Math.min(...s.jb) > .05; if (s.speaking) s.talk += dt;
@@ -729,7 +748,7 @@ function eyesSession(dur){
       if (!s.fixed && s.on < 2 && s.dcur > 3 && Math.abs(m.dn + 12) < 6){ s.fixed = 1; s.base = {dn:m.dn, sd:m.sd}; s.down = s.downs = s.dTalk = s.dPause = s.dcur = 0; s.tl = ""; s.state = ""; } } else if (cs === "side") s.side += dt; else s.noface += dt;
     tlPush(s, {on:"o", down:"d", side:"s", noface:"n"}[cs], dt);
     const tot0 = Math.max(1, s.on + s.down + s.side);
-    setHud({on:"On the lens", down:"Looking down", side:"Away", noface:"Face lost"}[cs], mmss(dur - s.t), cs === "on" ? "good" : cs === "down" ? "bad" : "", Math.round(100 * s.on / tot0) + "% on lens \u00b7 " + (s.h.strokes || (m.pose && m.wr.some(w => w.ok)) ? s.h.strokes + " gestures" : "show your hands"), s.t / dur);
+    setHud({on:"Eye contact", down:"Looking down", side:"Away", noface:"Face lost"}[cs], mmss(dur - s.t), cs === "on" ? "good" : cs === "down" ? "bad" : "", Math.round(100 * s.on / tot0) + "% eye contact \u00b7 " + (s.h.say && s.h.t - s.h.sayT < 2 ? s.h.say : s.h.strokes || (m.pose && m.wr.some(w => w.ok)) ? s.h.strokes + " gestures" : "show your hands"), s.t / dur);
     if (s.t >= dur) s.finish();
   };
   s.finish = () => {
@@ -739,22 +758,39 @@ function eyesSession(dur){
     const r = {kind:"eyes", pct:Math.round(100 * s.on / tot), downPct:Math.round(100 * s.down / tot), sidePct:Math.round(100 * s.side / tot), downs:s.downs, dpm:+(s.downs / (s.t / 60)).toFixed(1), best:Math.round(s.best), hold:+mean(s.holds).toFixed(1), recov:+mean(s.recov).toFixed(1), tension:s.tn ? Math.round(100 * s.tens / s.tn) : 0, tl:s.tl, secs:s.t, track:Math.round(100 * seen), talk:Math.round(100 * s.talk / s.t), dPause:s.dPause, dTalk:s.dTalk};
     const m = {pct:r.pct, downs:r.downs, best:r.best, hold:r.hold, dpm:r.dpm}, also = [["eyes", r.pct, m]];
     if (h.seen > .5 * h.all && h.seen > 10){
-      const g = r.hands = {vis:Math.round(100 * h.vis / h.seen), box:Math.round(100 * h.box / h.seen), both:Math.round(100 * h.both / h.seen), spm:Math.round(h.strokes / (s.t / 60)), touch:h.touch, quiet:Math.round(h.longQuiet)};
-      g.score = Math.round(.35 * g.vis + .35 * clamp(g.spm / 15, 0, 1) * 100 + .2 * g.box + (g.touch || g.vis < 20 ? 0 : 10)); also.push(["hands", g.score, {vis:g.vis, spm:g.spm, box:g.box}]);
+      const g = r.hands = {vis:Math.round(100 * h.vis / h.seen), box:Math.round(100 * h.box / h.seen), both:Math.round(100 * h.both / h.seen), spm:Math.round(h.strokes / (s.t / 60)), touch:h.touch, quiet:Math.round(h.longQuiet), kinds:h.kinds, sp:h.strokes ? Math.round(100 * h.sp / h.strokes) : 0}, nk = Object.keys(h.kinds).length;
+      g.score = Math.round(.25 * g.vis + .3 * clamp(g.spm / 15, 0, 1) * 100 + .15 * g.box + 20 * Math.min(1, nk / 3) + (g.touch || g.vis < 20 ? 0 : 10)); also.push(["hands", g.score, {vis:g.vis, spm:g.spm, box:g.box, kinds:nk}]);
     }
     r.score = r.hands ? Math.round(.6 * r.pct + .4 * r.hands.score) : r.pct;
     r.reward = award("eyes", r.score, m, "talk", s.t, also); endSess(r);
   };
   return s;
 }
-function handsStep(h, m, dt){
-  h.all += dt; h.dt += dt; if (!m.poseNew) return;
-  const d = Math.min(.4, h.dt); h.dt = 0; if (!m.pose || d <= 0){ h.prev = null; return; }
+const KINDS = {count:"Counting on fingers", open:"Open hands", size:"Showing size", sides:"Left against right", level:"Up or down"};
+function gesture(h, k, label){ if (h.kt && h.kt[k] > h.t - 1.5) return; (h.kt = h.kt || {})[k] = h.t; h.kinds[k] = (h.kinds[k] || 0) + 1; h.say = label; h.sayT = h.t; }
+function handsStep(h, m, dt, speaking){
+  h.all += dt; h.dt += dt; h.t += dt; h.hd = (h.hd || 0) + dt;
+  if (m.handNew){
+    /* A finger shape counts once it is held for a third of a second. */
+    const g = m.hands, c = g.find(x => x === "1" || x === "2" || x === "3") || (g.includes("open") ? "open" : ""), d = Math.min(.5, h.hd); h.hd = 0;
+    if (c && c === h.fc){ h.ft += d; if (h.ft > .35 && h.ft - d <= .35) c === "open" ? gesture(h, "open", "Open hand") : gesture(h, "count", "Counting: " + c); } else { h.fc = c; h.ft = 0; }
+  }
+  if (!m.poseNew) return;
+  const d = Math.min(.4, h.dt); h.dt = 0; if (!m.pose || d <= 0){ h.prev = null; h.tr = []; return; }
   h.seen += d; const any = m.wr.some(w => w.ok); if (any) h.vis += d; if (m.wr.every(w => w.ok)) h.both += d;
   if (m.wr.some(w => w.ok && w.y > m.shY - .02 && w.y < m.shY + m.shW * 1.25)) h.box += d;
-  h.cool -= d; let fast = 0;
-  m.wr.forEach((w,i) => { if (w.ok && h.prev && h.prev[i].ok) fast = Math.max(fast, Math.hypot((w.x - h.prev[i].x) * m.ar, w.y - h.prev[i].y) / m.shW / d); });
-  if (fast > 1.1 && h.cool <= 0){ h.strokes++; h.cool = .6; h.quiet = 0; } else { h.quiet += d; h.longQuiet = Math.max(h.longQuiet, h.quiet); }
+  /* Positions in shoulder widths from the middle of the chest, over the last 0.9 seconds. */
+  const mid = (m.sh[0].x + m.sh[1].x) / 2, P = m.wr.map(w => w.ok ? {x:(w.x - mid) * m.ar / m.shW, y:(w.y - m.shY) / m.shW} : null);
+  h.tr.push({t:h.t, P}); while (h.tr.length && h.tr[0].t < h.t - .9) h.tr.shift();
+  const o = h.tr[0].P;
+  if (P[0] && P[1] && o[0] && o[1]){ const w1 = Math.abs(P[0].x - P[1].x), w0 = Math.abs(o[0].x - o[1].x); if (Math.abs(w1 - w0) > .55 && Math.max(w1, w0) > 1 && Math.sign(P[0].x - o[0].x) !== Math.sign(P[1].x - o[1].x)){ gesture(h, "size", w1 > w0 ? "Bigger" : "Smaller"); h.tr = []; } }
+  P.forEach((q, i) => { const z = o[i], oth = P[1 - i], oz = o[1 - i]; if (!q || !z || !h.tr.length) return; const dy = q.y - z.y; if (Math.abs(dy) > .5 && Math.abs(q.x - z.x) < .3 && q.y < 1 && z.y < 1 && !(oth && oz && Math.sign(oth.y - oz.y) === Math.sign(dy) && Math.abs(oth.y - oz.y) > .3)){ gesture(h, "level", dy < 0 ? "Going up" : "Going down"); h.tr = []; } });
+  h.cool -= d; let fast = 0, who = -1; const vx = [0, 0];
+  m.wr.forEach((w,i) => { if (w.ok && h.prev && h.prev[i].ok){ const v = Math.hypot((w.x - h.prev[i].x) * m.ar, w.y - h.prev[i].y) / m.shW / d; vx[i] = (w.x - h.prev[i].x) * m.ar / m.shW / d; if (v > fast){ fast = v; who = i; } } });
+  if (fast > 1.1 && h.cool <= 0){ h.strokes++; h.cool = .6; h.quiet = 0; if (speaking) h.sp++;
+    /* Hands moving apart or together show a size, not two sides. */
+    const side = !(vx[0] * vx[1] < 0 && Math.min(Math.abs(vx[0]), Math.abs(vx[1])) > .5) && P[who] && Math.abs(P[who].x) > .25 ? Math.sign(P[who].x) : 0; if (side){ if (h.last && h.last.s === -side && h.t - h.last.t < 3.5) gesture(h, "sides", "Left and right"); h.last = {s:side, t:h.t}; } }
+  else { h.quiet += d; h.longQuiet = Math.max(h.longQuiet, h.quiet); }
   if (m.wr.some(w => w.ok && Math.hypot((w.x - m.nose.x) * m.ar, w.y - m.nose.y) / m.shW < .55)){ h.touchT += d; if (h.touchT > .6 && h.touchT - d <= .6) h.touch++; } else h.touchT = 0;
   h.prev = m.wr;
 }
@@ -763,7 +799,7 @@ document.addEventListener("click", e => { if (sess && sess.kind === "eyes" && se
 /* Calibration plus a measured accuracy test: two phases teach the app this person's lens and keyboard gaze, four more check the classifier against known targets. */
 function eyecalSession(){
   const ph = matchMedia("(max-width:820px)").matches;
-  const PH = [["on","Look at the lens",3.5],["down",ph ? "Look down at the table in front of you" : "Look down at your keyboard",3.5],["on","Back to the lens",3],["down",ph ? "Down at the table again" : "Down at the keyboard",3],["side",ph ? "Look well to the left of the phone" : "Look at the left edge of your screen",3],["on","Lens again",3]];
+  const PH = [["on","Look at your eyes in the picture",3.5],["down",ph ? "Look down at the table in front of you" : "Look down at your keyboard",3.5],["on","Back to your eyes",3],["down",ph ? "Down at the table again" : "Down at the keyboard",3],["side",ph ? "Look well to the left of the phone" : "Look at the left edge of your screen",3],["on","Your eyes again",3]];
   const s = {kind:"eyecal", t:0, i:0, a:PH.map(() => []), hit:[0,0,0,0,0,0], n:[0,0,0,0,0,0], base:null, cal:null};
   s.step = (m, dt) => {
     s.t += dt; const [want, label, d] = PH[s.i];
@@ -877,6 +913,13 @@ const BREATH = {
   sigh:{title:"Cyclic sighing", ph:[["Inhale through the nose",2.2,.85],["Top up",1,1],["Long exhale through the mouth",6.5,.45]]},
   slow:{title:"Slow breathing, six a minute", ph:[["Inhale",4,1],["Exhale",6,.45]]}
 };
+/* Stopping early still counts for the release drills, with XP for the share done. Under five seconds it was a slip of the finger. */
+function looseStop(){
+  const r = runner; if (!r || !(r.breath || r.mod === "loose")) return false;
+  const all = r.breath ? r.total : r.all, t = r.breath ? r.t : r.all - r.left - r.steps.slice(r.i + 1).reduce((a, x) => a + x.s, 0); if (t < 5) return false;
+  clearInterval(r.h); runner = null; document.body.classList.remove("focus"); const d = day().loose || {};
+  result = {kind:"routine", title:r.title, score:100, extra:Math.round(t) + " seconds", reward:award("loose", clamp(Math.round(100 * t / all), 0, 100), r.breath ? {breath:(d.breath || 0) + 1} : r.data, null, t)}; render(); celebrate(result.reward, 0); return true;
+}
 function startBreath(kind, secs){
   tone(660, .08); result = null;
   const b = BREATH[kind]; runner = {breath:true, kind, title:b.title, total:secs, t:0, pi:-1, pt:0, steps:[{}], i:0, cycles:0}; document.body.classList.add("focus"); render();
@@ -902,7 +945,8 @@ function render(){
   const tab = MOD[view] || view === "table" ? "practice" : view;
   document.querySelectorAll("#nav a").forEach(a => a.getAttribute("href") === "#" + tab ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"));
   const lv = level(S.xp);
-  $("#chips").innerHTML = `${S.freezes ? `<a class="chip ice" href="#progress" data-jump="pStreak" aria-label="Streak freezes, see details">&#10052;&#xFE0E; ${S.freezes}</a>` : ""}<a class="chip" href="#progress" data-jump="pStreak" aria-label="Day streak ${streak()}, see details">${FLAME}${streak()}</a><a class="chip" href="#progress" data-jump="pLevel" aria-label="Level ${lv.n}, ${S.xp} XP, see details">Lv ${lv.n}<span class="bar"><i style="width:${100 * lv.into / lv.need}%"></i></span><span class="xpn">${S.xp} XP</span></a>`;
+  $("#chips").innerHTML = `${S.freezes ? `<a class="chip ice" href="#progress" data-jump="pStreak" aria-label="Streak freezes, see details">&#10052;&#xFE0E; ${S.freezes}</a>` : ""}<button class="chip" data-act="sound"></button><a class="chip" href="#progress" data-jump="pStreak" aria-label="Day streak ${streak()}, see details">${FLAME}${streak()}</a><a class="chip" href="#progress" data-jump="pLevel" aria-label="Level ${lv.n}, ${S.xp} XP, see details">Lv ${lv.n}<span class="bar"><i style="width:${100 * lv.into / lv.need}%"></i></span><span class="xpn">${S.xp} XP</span></a>`;
+  paintSound();
   document.documentElement.style.setProperty("--mc", MOD[view] ? `var(--${view})` : "var(--on)");
   $("#main").innerHTML = ({today:todayHTML, eyes:eyesHTML, posture:postureHTML, loose:looseHTML, memory:memoryHTML, math:mathHTML, progress:progressHTML, practice:practiceHTML, settings:settingsHTML, table:() => ""})[view]();
   if (MOD[view] && !sess && !runner && !(mth && !mth.done)) $("#main").insertAdjacentHTML("afterbegin", `<a class="back" href="#practice">&lsaquo; All drills</a>`);
@@ -949,7 +993,7 @@ function nextHTML(mod, again){
 
 /* ============ one-tap round ============ */
 const ROUND = {
-  eyes:{s:45, prep:"Phone propped at eye height. Step back until face and hands are in the picture. Look at the lens and talk with your hands.", go:() => startDrill("eyes", {dur:45})},
+  eyes:{s:45, prep:"Phone propped at eye height. Step back until face and hands are in the picture. Look yourself in the eye and talk with your hands.", go:() => startDrill("eyes", {dur:45})},
   posture:{s:120, prep:"Stand up, with some space around you. Follow the steps on the screen.", go:() => startRoutine("post", "Posture routine", POSTURE_ROUTINE(week(), false), "posture", {routine:1})},
   loose:{s:60, prep:"Sit or stand, shoulders down. Breathe with the circle.", go:() => startBreath("sigh", 60)},
   memory:{s:110, prep:"One list along your route, or the faces from your CRM.", go:() => { if (typeof facesToday === "function" && facesToday()){ memTab = "faces"; facesStart(); } else { memTab = "words"; memStart(); } }},
@@ -1027,19 +1071,19 @@ function resultHTML(){
   if (r.fail) return `<div class="card"><p class="warn">${esc(r.fail)}</p></div>`;
   if (r.kind === "eyes"){
     const fix = r.downs >= 3 && r.dPause >= 2 * r.dTalk ? r.dPause + " of your " + r.downs + " looks down began in a pause, not mid-sentence. You look down to think. Next run: when you pause, keep your eyes where they are and let the silence sit." : r.downs === 0 ? "No downward breaks. Next run, soften the face and keep the same count." : r.downPct > 25 ? "Looking down is still your default when you think. Next run: when you need to think, break to the side at eye height, then come back." : r.recov > 1.5 ? "You come back slowly after a glance down, about " + r.recov + " seconds. Next run: treat every glance down as a cue to snap back at once." : r.hold < 3 ? "Your holds are short, about " + r.hold + " seconds. Next run: finish each sentence on the lens before you look away." : "The remaining glances probably happen at the start of a thought. Next run: start every sentence on the lens.";
-    const g = r.hands, hfix = !g ? "" : g.vis < 40 ? "Your hands were mostly out of sight. Step back until the frame runs from your belly to just above your head." : g.touch > 1 ? "A hand went to your face " + g.touch + " times. Give the hands a home: fingertips together between gestures." : g.spm < 6 ? "Hands are visible but quiet. Before the next run, pick three words that will carry a gesture: a number, a contrast, a size." : "Good activity. Now aim for meaning: each gesture shows the thing you are saying, lands on the stressed word, then returns to rest.";
+    const g = r.hands, hfix = !g ? "" : g.vis < 40 ? "Your hands were mostly out of sight. Step back until the frame runs from your belly to just above your head." : g.touch > 1 ? "A hand went to your face " + g.touch + " times. Give the hands a home: fingertips together between gestures." : g.spm < 6 ? "Hands are visible but quiet. Before the next run, pick three words that will carry a gesture: a number, a contrast, a size." : Object.keys(g.kinds).length < 3 ? "Enough movement, little variety. Next run, use one more kind: " + KINDS[Object.keys(KINDS).find(k => !g.kinds[k])].toLowerCase() + "." : "Good activity. Now aim for meaning: each gesture shows the thing you are saying, lands on the stressed word, then returns to rest.";
     return `<div class="card stack">${rewardHTML(r, "eyes", g ? "score" : "eyes only")}
-      ${numsHTML(g ? [[r.pct + "%","eyes on the lens"],[g.score,"gesture score"]] : [[r.pct + "%","eyes on the lens"],["-","hands not scored"]])}<p class="note">${g ? "Score: 60% eyes, 40% hands." : "Score: eyes only."}</p><div class="tag">Eyes</div>
+      ${numsHTML(g ? [[r.pct + "%","eye contact"],[g.score,"gesture score"]] : [[r.pct + "%","eye contact"],["-","hands not scored"]])}<p class="note">${g ? "Score: 60% eyes, 40% hands." : "Score: eyes only."}</p><div class="tag">Eyes</div>
       ${numsHTML([[r.downs, "looks down (" + r.dpm + " a minute)"],[r.best + "s", "longest hold"],[r.hold + "s", "average hold"],[r.downPct + "%", "time looking down"],[r.sidePct + "%", "time away sideways"],[r.recov ? r.recov + "s" : "0s", "to come back up"],[r.dPause + " / " + r.dTalk, "looks down in a pause / while talking"],[r.talk + "%", "of the run speaking"]])}
-      ${tlHTML(r.tl, {o:"on the lens", d:"down", s:"away", n:"face lost"})}
+      ${tlHTML(r.tl, {o:"eye contact", d:"down", s:"away", n:"face lost"})}
       <p class="fix">${fix}</p>
-      <div class="tag">Hands</div>${g ? numsHTML([[g.spm,"gestures a minute"],[g.vis + "%","time hands visible"],[g.box + "%","time in the gesture box"],[g.touch,"times a hand went to your face"],[g.quiet + "s","longest stretch without a gesture"]]) + `<p class="fix">${hfix}</p>` : `<p class="warn">Your shoulders were out of the picture for most of the run, so only the eyes were scored. Prop the phone up and step back about an arm's length more.</p>`}
+      <div class="tag">Hands</div>${g ? numsHTML([[g.spm,"gestures a minute"],[g.vis + "%","time hands visible"],[g.box + "%","time in the gesture box"],[g.sp + "%","of gestures while speaking"],[g.touch,"times a hand went to your face"],[g.quiet + "s","longest stretch without a gesture"]]) + `<div class="stack" style="gap:6px"><div class="tag">Kinds of gesture, ${Object.keys(g.kinds).length} of 5</div><div class="row" style="gap:6px">${Object.keys(KINDS).map(k => `<span class="pill ${g.kinds[k] ? "up" : ""}" ${g.kinds[k] ? "" : `style="opacity:.55"`}>${KINDS[k]}${g.kinds[k] ? " " + g.kinds[k] + "x" : ""}</span>`).join("")}</div></div><p class="fix">${hfix}</p>` : `<p class="warn">Your shoulders were out of the picture for most of the run, so only the eyes were scored. Prop the phone up and step back about an arm's length more.</p>`}
       <p class="note">Face tracked ${r.track}% of the run${r.track < 85 ? ", which is low: improve the light before trusting this score" : ""}. Speaking is estimated from mouth movement.</p>
       ${r.tension > 22 ? `<p class="note">Your brow and eyes were fairly tight while you held the gaze. Steady and relaxed reads as confident, wide and fixed reads as a stare.</p>` : ""}
       ${replayHTML()}${nextHTML("eyes", `<button class="btn alt" data-act="eyes" data-d="45">Run it again</button>`)}</div>`;
   }
   if (r.kind === "eyecal") return `<div class="card stack"><div class="res-top">${ring(r.acc, r.acc + "%", "agreement")}<div class="stack" style="gap:6px"><h3>${r.acc >= 90 ? "Tracking is reliable here" : r.acc >= 75 ? "Usable, with some noise" : "Not reliable in this setup"}</h3>${r.bonus ? `<span class="pill xp">+${r.bonus} XP</span>` : ""}</div></div>
-    ${numsHTML([[r.lens + "%", "lens recognised as lens"],[r.down + "%", "keyboard recognised as down"],[r.side + "%", "screen edge recognised as away"]])}
+    ${numsHTML([[r.lens + "%", "eye contact recognised"],[r.down + "%", "keyboard recognised as down"],[r.side + "%", "screen edge recognised as away"]])}
     <p>${r.acc >= 90 ? "On the four test targets the app agreed with where you were actually looking " + r.acc + "% of the time. Scores from this seat and light are trustworthy to within a few points." : r.acc >= 75 ? "Read your scores as a trend, not to the point. To improve it: light on your face from the front, camera at eye height, no bright window behind you." : "Scores from this setup will mislead you. Move the camera to eye height, light your face from the front, take off reflective glasses if you can, then run the test again."}</p>
     <p class="note">Your eyes moved ${r.deg}&deg; between the lens and looking down. Half of that, within fixed limits, is now your line. Rerun after changing seat, screen or camera.</p></div>`;
   if (r.kind === "face") return `<div class="card stack">${rewardHTML(r, "loose", "softness")}${numsHTML([[r.brow,"brow, 0 to 100"],[r.eyes,"eyes"],[r.mouth,"mouth and jaw"]])}<p class="fix">${Math.max(r.brow, r.eyes, r.mouth) < 15 ? "Soft face. This is your reference for how relaxed feels." : "Drop the highest one: " + (r.brow >= r.eyes && r.brow >= r.mouth ? "let the forehead widen and the eyebrows fall" : r.eyes >= r.mouth ? "let the eyes go heavy, as if looking at the horizon" : "teeth apart, tongue off the roof of the mouth, lips loose") + ". Then run it again."}</p>${nextHTML("loose", `<button class="btn alt" data-act="face">Run it again</button>`)}</div>`;
@@ -1059,10 +1103,10 @@ function resultHTML(){
 function eyesHTML(){
   const g = GESTURES[(new Date().getDate() + (eyesHTML.i || 0)) % GESTURES.length], wk = week();
   const live = sess || runner, c = S.cal, lad = S.ladder.filter(x => x.r === S.rung), okDays = new Set(lad.filter(x => x.a1 <= 3).map(x => x.d)).size;
-  return `<section class="head"><h2>Look and talk</h2><p class="lede">One question, 45 seconds. Keep your eyes on the lens and let your hands show what you say. Then climb the eye contact ladder in real life, where about three seconds of gaze at a time is comfortable and anywhere on the face counts.</p></section>
-  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${live || (result && result.kind === "eyes" && !result.fail) ? "" : idle("Look and talk","Prop the phone at eye height and step back until your hands show. Read the question, look at the lens, answer aloud. Green frame: eyes on the lens. Red: looking down. The dashed box is where gestures read best.", `<button class="btn go" data-act="eyes" data-d="45">Start, 45 seconds</button><button class="btn alt" data-act="eyes" data-d="90">90 seconds</button><button class="btn alt" data-act="eyecal">${c && c.acc != null ? "Recalibrate" : "Calibrate and test accuracy"}</button>`)}</div>
+  return `<section class="head"><h2>Look and talk</h2><p class="lede">One question, 45 seconds. Look straight into your own eyes in the picture, or into the lens, and let your hands show what you say. Then climb the eye contact ladder in real life, where about three seconds of gaze at a time is comfortable and anywhere on the face counts.</p></section>
+  <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${live || (result && result.kind === "eyes" && !result.fail) ? "" : idle("Look and talk","Prop the phone at eye height and step back until your hands show. Read the question, look yourself in the eye, answer aloud. Green frame: eye contact, and your own eyes count as much as the lens. Red: looking down. The dashed box is where gestures read best.", `<button class="btn go" data-act="eyes" data-d="45">Start, 45 seconds</button><button class="btn alt" data-act="eyecal">${c && c.acc != null ? "Recalibrate" : "Calibrate and test accuracy"}</button>`)}</div>
       <div class="card stack"><div class="row" style="justify-content:space-between"><div class="tag">How accurate is this</div>${c && c.acc != null ? `<span class="pill ${c.acc >= 85 ? "up" : "dn"}">${c.acc}% measured on ${c.at.slice(5)}</span>` : `<span class="pill now">Not calibrated</span>`}</div>
-        <p class="note">${c && c.acc != null ? "In the last test the app agreed with your real gaze " + c.acc + "% of the time (lens " + c.lens + "%, down " + c.down + "%, away " + c.side + "%). Thresholds are set from your own eyes." : "The app estimates your gaze angle from the iris and the turn of the head. Tested on photos of nine people with measured gaze, it called about 3 in 100 looks near the lens down, and caught about 6 in 10 looks 15 to 25 degrees below it. Larger looks down are easier to catch. The 20-second test sets your own line and shows how often the app is right in your seat and light."} A webcam cannot tell the lens from a point a few centimetres beside it, so this trains eyes up, not pinpoint aim. Blinks are ignored. A gesture counts when a wrist moves faster than about one shoulder width a second, so fidgeting counts too. Use the replay to judge whether it fits your words.</p>${sensHTML()}</div></div>
+        <p class="note">${c && c.acc != null ? "In the last test the app agreed with your real gaze " + c.acc + "% of the time (lens " + c.lens + "%, down " + c.down + "%, away " + c.side + "%). Thresholds are set from your own eyes." : "The app estimates your gaze angle from the iris and the turn of the head. Tested on photos of nine people with measured gaze, it called about 3 in 100 looks near the lens down, and caught about 6 in 10 looks 15 to 25 degrees below it. Larger looks down are easier to catch. The 20-second test sets your own line and shows how often the app is right in your seat and light."} A webcam cannot tell the lens from a point a few centimetres beside it, so this trains eyes up, not pinpoint aim. Blinks are ignored. A gesture counts when a wrist moves faster than about one shoulder width a second, so fidgeting counts too. The gesture score is 25% hands visible, 30% gesture rate up to 15 a minute, 15% time in the box, 20% for three or more kinds, 10% for keeping hands off your face. It recognises five kinds from the finger and wrist positions. It cannot tell whether a gesture fits your words: the replay is for that.</p>${sensHTML()}</div></div>
   <div class="stack">
     ${statCard("talk", "Look and talk", "score")}
     <div class="card stack"><div class="tag">Gesture of the day</div><h3>${esc(g[0])}</h3><p style="font-size:19px">"${esc(g[1])}"</p><p class="note">${esc(g[2])} Say it three times: once exaggerated, once normal, once as small as still reads on camera.</p>
@@ -1112,8 +1156,8 @@ function looseHTML(){
   const live = sess || runner, d = (S.days[today()] || {}).loose || {}, tens = hist("tense");
   return `<section class="head"><h2>Loose</h2><p class="lede">Tension is muscle you are using without needing it. You get rid of it by learning what release feels like, shrinking that into a ten-second cue, and using the cue in real situations until it runs by itself.</p></section>
   <div class="two"><div class="stack">${resultHTML()}<div id="stageWrap">${runner ? (runner.breath ? `<div class="pacer"><div class="orb" id="orb"></div><div class="lab" id="bLab">Ready</div><span class="cl" id="bClock">${mmss(runner.total)}</span><i class="prog" id="rProg"></i></div><div class="row" style="margin-top:10px"><button class="btn alt sm" data-act="rstop">Stop</button><span class="note">${esc(runner.title)}</span></div>` : runnerHTML()) : live ? `` : `<div class="pacer"><div class="orb"></div><div class="lab">Pick one</div></div>
-      <div class="row" style="margin-top:12px"><button class="btn go" data-act="breath" data-k="sigh" data-s="60">Cyclic sighing, 1 min</button><button class="btn alt" data-act="breath" data-k="sigh" data-s="300">5 min</button><button class="btn alt" data-act="breath" data-k="slow" data-s="300">Slow breathing, 5 min</button></div>
-      <div class="row" style="margin-top:10px"><button class="btn alt" data-act="pmr" data-k="short">Tense and release, 4 groups</button><button class="btn alt" data-act="pmr" data-k="full">Full sequence, 12 groups</button><button class="btn alt" data-act="face">Face check with camera</button></div>${Cam.err ? `<p class="warn" style="margin-top:8px">${esc(Cam.err)}</p>` : ""}`}</div>
+      <div class="row" style="margin-top:12px"><button class="btn go" data-act="breath" data-k="sigh" data-s="60">Cyclic sighing, 1 min</button><button class="btn alt" data-act="breath" data-k="slow" data-s="60">Slow breathing, 1 min</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn alt" data-act="pmr" data-k="short">Tense and release, 2 min</button><button class="btn alt" data-act="face">Face check with camera</button></div>${Cam.err ? `<p class="warn" style="margin-top:8px">${esc(Cam.err)}</p>` : ""}`}</div>
       <div class="bars" id="faceBars" hidden>${[["Brow","gBrow"],["Eyes","gEyes"],["Mouth, jaw","gMouth"]].map(([l,id]) => `<div class="gauge"><span>${l}</span><span class="t"><i id="${id}"></i></span></div>`).join("")}</div></div>
   <div class="stack">
     <div class="card stack"><div class="tag">Tension check &middot; three times a day &middot; ${Math.min(3, (d.checks || []).length)} of 3 today</div>
@@ -1125,7 +1169,7 @@ function looseHTML(){
     ${fold("In the moment, under a minute", `<table><tbody>
       ${[["Three sighs","Two inhales through the nose, one long exhale. Three to five times.","Tested as a daily 5 minutes; the short dose is extrapolated"],["Scan and drop","Jaw, shoulders, hands, belly, on one exhale with your cue word.","Applied relaxation, well supported"],["Fixed routine","Breath, release, look at the target, go. The same 15 seconds every time.","Meta-analysis, among the best supported"],["Target, not body","One cue about the result: 'ball to that spot'. Never a body-part instruction.","Plausible, evidence contested"],["Grip at four","Racket, club, wheel, pen: grip pressure four out of ten. Effort at a relaxed ninety percent.","Coaching practice, not tested"],["Left-hand squeeze","Right-handers: squeeze a ball in the left hand for 30 seconds before a serve or putt.","Promising, replications mixed"],["I am excited","Relabel the arousal as energy for the task.","Changes how you feel; performance gain not replicated"]].map(([a,b,c]) => `<tr><td><b>${a}</b></td><td>${b}<br><span class="note">${c}</span></td></tr>`).join("")}</tbody></table>`, true)}
     ${fold("Eight week plan", `<table><tbody>
-      ${[["1 to 2","Full 12-group sequence daily plus 2 minutes of sighing. Three tension checks a day."],["3 to 4","Four-group sequence plus 5 minutes of slow breathing. Pair a cue word with every release."],["5 to 6","Release without tensing first. Practise while walking, typing, driving, on easy runs. In sport: the same skill at effort 5, 7 and 9 out of 10, note which is fastest or most accurate."],["7 to 8","Use the cue before real meetings and calls. Fix your sport routine. Practise under mild pressure: keep score, film yourself."]].map(([w,t],i) => `<tr class="${Math.ceil(week()/2) === i+1 ? "cur" : ""}"><td style="white-space:nowrap">Week ${w}</td><td>${t}</td></tr>`).join("")}</tbody></table>
+      ${[["1 to 2","Tense and release daily plus one minute of sighing. Three tension checks a day."],["3 to 4","Tense and release plus one minute of slow breathing. Pair a cue word with every release."],["5 to 6","Release without tensing first. Practise while walking, typing, driving, on easy runs. In sport: the same skill at effort 5, 7 and 9 out of 10, note which is fastest or most accurate."],["7 to 8","Use the cue before real meetings and calls. Fix your sport routine. Practise under mild pressure: keep score, film yourself."]].map(([w,t],i) => `<tr class="${Math.ceil(week()/2) === i+1 ? "cur" : ""}"><td style="white-space:nowrap">Week ${w}</td><td>${t}</td></tr>`).join("")}</tbody></table>
       <p class="note" style="margin-top:10px">The face check reads brow, eye and mouth muscle activity from the camera. It is a relative gauge for you over time, not a clinical measure, and it sees nothing below the chin: shoulders and hands are what the three sliders are for.</p>`)}
   </div></div>`;
 }
@@ -1279,12 +1323,23 @@ function mathKey(k){
   if (k === "back") mth.buf = mth.buf.slice(0, -1);
   else if (k === "."){ if (!mth.buf.includes(".")) mth.buf += mth.buf ? "." : "0."; }
   else if (mth.buf.length < 7) mth.buf += k;
-  tone(600, .03); const a = $("#mthAns"); if (a) a.textContent = mth.buf || "?";
+  tone(600, .03); const a = $("#mthAns"); if (a) a.textContent = mth.buf || "?"; mathAuto();
+}
+const mathOk = (x, q) => Math.abs(x - q.a) <= Math.max(q.tol || 0, .03 * Math.abs(q.a)) + 1e-9 || Math.abs(x - +q.a.toFixed(1)) < 1e-9;
+/* The number is taken by itself: at once when it is complete and right, otherwise after a short pause in typing. */
+function mathAuto(){
+  const me = mth, q = me.cur, b = me.buf, bar = $("#mthWait"); clearTimeout(me.sub); if (bar) bar.style.animation = "none";
+  if (!b || b === "0." || b === "0") return;
+  const full = [nf(q.a, 0), nf(q.a, 1), nf(q.a)], more = b.endsWith(".") || full.some(f => f !== b && f.startsWith(b)), ok = mathOk(parseFloat(b), q);
+  const ms = ok && !more ? 150 : ok ? 700 : more ? 1800 : 1200;
+  if (bar && ms > 150){ void bar.offsetWidth; bar.style.animation = "mwait " + ms + "ms linear forwards"; }
+  me.sub = setTimeout(() => { if (mth === me && !me.done && !me.wait && me.cur === q && me.buf === b) mathSubmit(false); }, ms);
 }
 /* Feedback is instant. Right and quick in a sprint: a green flash, then the next question by itself. Anything else stays with the answer and the method until you tap. The clock stands still in both. */
 function mathSubmit(skip, oi){
+  clearTimeout(mth.sub);
   const q = mth.cur, o = !skip && q.opts ? q.opts[oi] : null; if (!skip && (q.opts ? !o : !mth.buf || mth.buf === "0.")) return;
-  const x = skip ? null : o ? o.v : parseFloat(mth.buf), t = (performance.now() - mth.qt) / 1000, ok = o ? !!o.ok : x != null && (Math.abs(x - q.a) <= Math.max(q.tol || 0, .03 * Math.abs(q.a)) + 1e-9 || Math.abs(x - +q.a.toFixed(1)) < 1e-9);
+  const x = skip ? null : o ? o.v : parseFloat(mth.buf), t = (performance.now() - mth.qt) / 1000, ok = o ? !!o.ok : x != null && mathOk(x, q);
   if (q.g != null){ const W = (Array.isArray(S.math.weak) ? S.math.weak : []).filter(i => i !== q.g); if (!ok) W.push(q.g); S.math.weak = W.slice(-6); }
   mth.qs.push({q:q.q, a:q.a, u:q.u, how:q.how, cat:q.cat, x, xs:x == null ? "" : o ? o.t : nf(x), trap:ok || x == null ? "" : o ? o.note : mathTrap(q, x), pick:o ? oi : -1, ok, t}); tone(ok ? 880 : 220, .12);
   const me = mth; me.wait = true; me.at = performance.now(); me.flash = ok && me.mode === "sprint" && t <= 15; mathPaint();
@@ -1310,11 +1365,11 @@ function mathLive(){
     : `<div class="mfb"><p class="fix ${last.ok ? "" : "mno"}">${last.ok ? "&#10003; Right: " + esc(mfmt(last.a, last.u)) + (sprint ? ", but it took " + Math.round(last.t) + " seconds." : ".") : "&#10007; " + (last.x == null ? "Answer: " : "Not quite. You said " + esc(last.xs) + ". " + (last.trap ? esc(last.trap) + " " : "") + "Answer: ") + esc(mfmt(last.a, last.u)) + "."}</p><p>${esc(last.how)}</p></div>`;
   const stop = `<button class="btn alt sm" data-act="mathstop">Stop</button>`, next = `<div class="row" style="margin-top:12px"><button class="btn go" data-act="mathkey" data-k="enter">Next</button>${stop}${sprint ? `<span class="note">Clock paused</span>` : ""}</div>`;
   return `<div class="pacer mth" style="--mc:var(--math)"><div class="mq" ${stay ? 'data-act="mathkey" data-k="enter"' : ""}><div class="tag">${esc(q.cat)} &middot; ${!sprint ? "question " + Math.min(mth.queue ? mth.queue.length : 6, n + (w ? 0 : 1)) + " of " + (mth.queue ? mth.queue.length : 6) : n + " answered, level " + mth.L}</div>
-    ${mth.brief ? `<p class="note mbr">${esc(mth.brief)}</p>` : ""}<div class="mqt">${esc(q.q)}</div>${q.opts || stay ? "" : `<div class="ma ${fl ? "hit" : ""}"><span id="mthAns">${esc(mth.buf || "?")}</span><small>${esc(q.u === "€m" ? "€m" : q.u)}</small></div>`}${fb}</div>
+    ${mth.brief ? `<p class="note mbr">${esc(mth.brief)}</p>` : ""}<div class="mqt">${esc(q.q)}</div>${q.opts || stay ? "" : `<div class="ma ${fl ? "hit" : ""}"><span id="mthAns">${esc(mth.buf || "?")}</span><small>${esc(q.u === "€m" ? "€m" : q.u)}</small></div><i class="mwait" id="mthWait"></i>`}${fb}</div>
     ${sprint ? `<span class="cl" id="mthClock">${mmss(mth.left)}</span><i class="prog" id="mthProg" style="width:${clamp(100 * (1 - mth.left / 60), 0, 100)}%"></i>` : ""}</div>
   ${q.opts ? `<div class="kp mco">${q.opts.map((o, i) => `<button data-act="mathkey" data-k="${i + 1}" ${w ? "disabled" : ""} class="${w && o.ok ? "hit" : w && last.pick === i ? "miss" : ""}">${esc(o.t)}</button>`).join("")}${w ? "" : `<button class="alt" data-act="mathkey" data-k="skip">Skip</button>`}</div>${stay ? next : `<div class="row" style="margin-top:8px;justify-content:center">${stop}</div>`}`
     : stay ? next
-    : `<div class="kp">${["7","8","9","4","5","6","1","2","3",".","0","back"].map(k => `<button data-act="mathkey" data-k="${k}" ${k === "back" ? 'aria-label="Delete"' : ""}>${k === "back" ? "&#9003;" : k}</button>`).join("")}<button class="alt" data-act="mathkey" data-k="skip">Skip</button><button class="ok" data-act="mathkey" data-k="enter">Check</button></div><div class="row" style="margin-top:8px;justify-content:center">${stop}</div>`}`;
+    : `<div class="kp">${["7","8","9","4","5","6","1","2","3",".","0","back"].map(k => `<button data-act="mathkey" data-k="${k}" ${k === "back" ? 'aria-label="Delete"' : ""}>${k === "back" ? "&#9003;" : k}</button>`).join("")}<button class="alt" data-act="mathkey" data-k="skip">Skip</button></div><div class="row" style="margin-top:8px;justify-content:center">${stop}</div>`}`;
 }
 function mathHTML(){
   const M = S.math || {lv:1, runs:0}; let stage;
@@ -1354,7 +1409,7 @@ function mathHTML(){
   </div></div>`;
 }
 /* ============ practice hub and settings ============ */
-const APP_VERSION = "1.9";
+const APP_VERSION = "2.0";
 const applyTheme = () => { const r = document.documentElement; if (S.theme === "light" || S.theme === "dark") r.dataset.theme = S.theme; else delete r.dataset.theme;
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = getComputedStyle(r).getPropertyValue("--ground").trim() || m.content; };
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme()); } catch(e){}
@@ -1481,7 +1536,7 @@ function memCheck(){
 /* ============ progress ============ */
 function progressHTML(){
   const lv = level(S.xp), got = badgeIds(), days = Object.keys(S.days).filter(k => Object.keys(S.days[k]).length).length, sec = Object.values(S.days).reduce((a,d) => a + (d.sec || 0), 0);
-  const series = [["talk","eyes","Look and talk: score"],["eyes","eyes","Eyes: % of time on the lens"],["posture","posture","Posture: % of time tall in checks"],["hands","eyes","Hands: gesture score"],["face","loose","Loose: face softness"],["memory","memory","Memory: % in the right place"],["faces","memory","Names and faces: % named"],["math","math","Deal math: sprint score"]];
+  const series = [["talk","eyes","Look and talk: score"],["eyes","eyes","Eyes: % eye contact"],["posture","posture","Posture: % of time tall in checks"],["hands","eyes","Hands: gesture score"],["face","loose","Loose: face softness"],["memory","memory","Memory: % in the right place"],["faces","memory","Names and faces: % named"],["math","math","Deal math: sprint score"]];
   const delta = k => { const v = hist(k).map(x => x.s); if (v.length < 4) return ""; const c = Math.round(mean(v.slice(-3)) - mean(v.slice(0,3))); return `<span class="pill ${c >= 0 ? "up" : "dn"}">${c >= 0 ? "+" : ""}${c}</span>`; };
   const eh = hist("eyes").filter(x => x.dpm != null).slice(-30);
   return `<section class="head"><h2>Progress</h2><p class="lede">Every number here is measured against your own earlier runs. The change figure compares the average of your last three sessions with your first three.</p></section>
@@ -1511,7 +1566,7 @@ document.addEventListener("click", e => {
   else if (a === "pwatch") startDrill("posture", {dur:1500, watch:true});
   else if (a === "face") startDrill("face", {});
   else if (a === "stop"){ if (sess && sess.finish && sess.t > 20) sess.finish(); else { stopAll(); render(); } }
-  else if (a === "sound"){ S.sound = !S.sound; save(); if (quiet()) render(); else { el.textContent = S.sound ? "Sound on" : "Sound off"; } if (S.sound) tone(660, .1); }
+  else if (a === "sound"){ S.sound = !S.sound; save(); if (view === "settings") render(); paintSound(); toast(S.sound ? "Sound on" : "Sound off"); if (S.sound) tone(660, .1); }
   else if (a === "memtab"){ memTab = el.dataset.k; mem = null; fc = null; render(); }
   else if (a === "sens"){ S.sens = +el.dataset.i; save(); if (quiet()) render(); }
   else if (a === "seek"){ const v = $("#replay"); if (v && replay && isFinite(v.duration)){ const b = el.getBoundingClientRect(); v.currentTime = replay.off + (e.clientX - b.left) / b.width * Math.max(0, v.duration - replay.off); v.play().catch(()=>{}); } }
@@ -1526,7 +1581,7 @@ document.addEventListener("click", e => {
   else if (a === "pmr") startRoutine("pmr", "Tense and release", pmrSteps(el.dataset.k === "full" ? PMR_FULL : PMR_SHORT), "loose", {pmr:1});
   else if (a === "breath") startBreath(el.dataset.k, +el.dataset.s);
   else if (a === "rskip"){ if (runner && runner.left > 0){ runner.skipped++; runner.left = 0; } }
-  else if (a === "rstop"){ stopAll(); render(); }
+  else if (a === "rstop"){ if (!looseStop()){ stopAll(); render(); } }
   else if (a === "tcheck"){ const v = ["tj","ts","th"].map(id => +$("#" + id).value); const d = day(); d.loose = d.loose || {}; (d.loose.checks = d.loose.checks || []).push(v); (S.hist.tense = S.hist.tense || []).push({d:today(), s:Math.round(100 - 10 * mean(v))}); const paid = d.loose.checks.length <= 3; if (paid) S.xp += 3; const fz = litToday(); save(); tone(784, .15); toast(fz ? "Logged, +3 XP. Streak freeze earned." : paid ? "Logged, +3 XP. Now one long exhale." : "Logged. Now one long exhale."); if (quiet()) render(); }
   else if (a === "gnext"){ eyesHTML.i = (eyesHTML.i || 0) + 1; if (!sess) render(); }
   else if (a === "mathgo") mathStart(el.dataset.k);

@@ -1,10 +1,10 @@
 // Offline cache for Daily reps. Bump VERSION when any file here changes.
-const VERSION = 'reps-v15';
+const VERSION = 'reps-v16';
 const MODEL_CACHE = 'reps-models-1';
 const SHELL = ['./', 'stt.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'table/index.html', 'table/data.js', 'table/data.de.js', 'fonts/InstrumentSerif-italic.woff2', 'fonts/InstrumentSerif-normal.woff2', 'fonts/SchibstedGrotesk-normal.woff2', 'fonts/SplineSansMono-normal.woff2', 'fonts/BigShouldersDisplay-0.woff2', 'fonts/Onest-1.woff2'];
 // The camera and speech models are large and never change. They are fetched the first time a drill needs them
 // and then served from their own cache, which survives app updates.
-const MODELS = ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm', 'face_landmarker.task', 'pose_landmarker_lite.task'];
+const MODELS = ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm', 'face_landmarker.task', 'pose_landmarker_lite.task', 'hand_landmarker.task'];
 const isModel = url => MODELS.some(m => url.pathname.endsWith('/' + m)) || url.pathname.includes('/models/');
 
 self.addEventListener('install', e => {
