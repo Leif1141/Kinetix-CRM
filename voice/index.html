@@ -195,6 +195,10 @@ audio { width: 100%; height: 40px; }
 .run > * { width: 100%; max-width: 608px; margin-inline: auto; }
 .run .top { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .run .x { width: 44px; height: 44px; margin-left: -10px; display: grid; place-items: center; border-radius: 12px; color: var(--muted); }
+.micp { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; border: 1.5px solid var(--line); color: var(--muted); white-space: nowrap; }
+.micp.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.micp { color: var(--ink); min-height: 30px; }
+.pop { animation: pop .35s ease-out; } @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
 .pbar { flex: 1; height: 14px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .pbar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s; }
 .pbar.gold i { background: var(--gold-fill); }
@@ -219,6 +223,7 @@ audio { width: 100%; height: 40px; }
 .verdict b.no { color: var(--warn); }
 .demo { background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 10px; }
 .demo svg { display: block; width: 100%; height: auto; }
+.strawair path { animation: air2 1s ease-in-out infinite alternate; } @keyframes air2 { from { opacity: .2; } to { opacity: 1; } }
 .move svg { max-width: 260px; margin: 0 auto; }
 .move .lipu { animation: lipu .09s linear infinite alternate; } .move .lipl { animation: lipl .09s linear infinite alternate; }
 @keyframes lipu { from { transform: translate(0, 0); } to { transform: translate(4px, -4px); } } @keyframes lipl { from { transform: translate(4px, 4px); } to { transform: translate(0, 0); } }
@@ -264,6 +269,7 @@ audio { width: 100%; height: 40px; }
   </nav>
 </div>
 <div id="runHost"></div>
+<div id="helpHost"></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
@@ -316,7 +322,7 @@ const REP = {
 const PLAN_DAYS = 56, MILES = [3, 7, 14, 30, 56, 100];
 // The daily session: five short games, about six minutes in total.
 const STEPS = [
-  { id: 'straw', name: 'Straw glides', sub: 'Steer the dot with your voice', mins: 1.2 },
+  { id: 'straw', name: 'Straw glides', sub: 'Steer the dot with your voice', mins: 0.9 },
   { id: 'sustain', name: 'Hold the note', sub: 'Beat your longest steady note', mins: 0.8 },
   { id: 'crisp', name: 'Crisp reading', sub: 'Follow the highlight, finish every word', mins: 1.9 },
   { id: 'project', name: 'Projection', sub: 'Keep your voice in the zone', mins: 1.5 },
@@ -329,9 +335,18 @@ const HOW = {
   straw: {
     title: 'Straw glides', q: 'straw phonation exercise',
     why: 'Humming through a straw warms up your vocal cords with almost no strain. It is the gentlest way to start.',
-    steps: ['Put a drinking straw between your lips, like drinking', 'Hum "ooo" so all the air goes out through the straw', 'Slide your voice up like a siren, then back down', 'No straw to hand? Hum through nearly closed lips'],
+    steps: ['Put a drinking straw between your lips, like drinking. Lips sealed around it, no air out through the nose', 'Hum "ooo" so all the sound and air go out through the straw. It should feel like a buzz at the lips', 'Slide the hum slowly up like a siren, then back down. Quiet is fine, it is not about volume', 'No straw: do the same through lips closed to a small round hole, as if blowing out a candle, or with a lip trill ("brrr")'],
     game: 'Your voice moves the dot. Hum low to set your starting note, then follow the track and collect the coins.',
-    demo: `<svg viewBox="0 0 300 120" role="img" aria-label="A dot riding a line that rises and falls"><path d="M10 95 C 60 95, 60 25, 110 25 S 160 95, 210 95 S 260 25, 290 25" fill="none" stroke="var(--accent-soft)" stroke-width="26" stroke-linecap="round"/><path id="g1" d="M10 95 C 60 95, 60 25, 110 25 S 160 95, 210 95 S 260 25, 290 25" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="5 6"/>${ride('M10 95 C 60 95, 60 25, 110 25 S 160 95, 210 95 S 260 25, 290 25', 5)}<text x="12" y="116" font-size="11" fill="var(--muted)">low</text><text x="272" y="14" font-size="11" fill="var(--muted)">high</text></svg>`,
+    demo: `<svg viewBox="0 0 300 150" role="img" aria-label="A head seen from the side humming through a straw">
+      <path d="M96 12 C56 12 34 44 38 82 C40 108 54 122 58 146" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      <path d="M96 12 C122 12 136 30 138 52 L152 80 L139 86 L141 90" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M141 110 L136 122 C128 132 112 134 104 134 L104 146" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="118" cy="56" r="5" fill="currentColor"/><ellipse cx="146" cy="100" rx="8" ry="9" fill="var(--accent)"/>
+      <path d="M146 100 L236 112" stroke="var(--flame)" stroke-width="7" stroke-linecap="round"/>
+      <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" class="strawair"><path d="M246 106 q5 7 0 14"/><path d="M256 104 q6 9 0 18"/></g>
+      <text x="186" y="96" font-size="13" fill="currentColor" text-anchor="middle">straw</text><text x="196" y="134" font-size="13" fill="currentColor" text-anchor="middle">lips sealed around it</text><text x="262" y="96" font-size="13" fill="currentColor" text-anchor="middle">hum out</text>
+      <path d="M66 112 q5 -6 10 0 t10 0 t10 0" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><text x="60" y="132" font-size="13" fill="currentColor">ooo</text>
+    </svg><svg viewBox="0 0 300 120" role="img" aria-label="A dot riding a line that rises and falls"><path d="M10 95 C 60 95, 60 25, 110 25 S 160 95, 210 95 S 260 25, 290 25" fill="none" stroke="var(--accent-soft)" stroke-width="26" stroke-linecap="round"/><path id="g1" d="M10 95 C 60 95, 60 25, 110 25 S 160 95, 210 95 S 260 25, 290 25" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="5 6"/>${ride('M10 95 C 60 95, 60 25, 110 25 S 160 95, 210 95 S 260 25, 290 25', 5)}<text x="12" y="116" font-size="11" fill="var(--muted)">low</text><text x="272" y="14" font-size="11" fill="var(--muted)">high</text></svg>`,
   },
   sustain: {
     title: 'Hold the note', q: 'maximum phonation time voice exercise',
@@ -496,24 +511,52 @@ const Mic = {
   async on() {
     if (this.ok) return true;
     try {
-      const tr = this.stream && this.stream.getAudioTracks()[0];
-      if (!tr || tr.readyState !== 'live' || tr.muted) {
-        this.release();
-        this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
-        const src = this.src = this.ctx.createMediaStreamSource(this.stream);
-        this.an = this.ctx.createAnalyser(); this.an.fftSize = 2048;
-        this.an.smoothingTimeConstant = 0.2; src.connect(this.an);
-        this.buf = new Float32Array(this.an.fftSize); this.fr = new Float32Array(this.an.frequencyBinCount);
-        this.an2 = this.ctx.createAnalyser(); this.an2.fftSize = 4096; src.connect(this.an2);
-        this.raw = new Float32Array(this.an2.fftSize); this.dec = new Float32Array(this.an2.fftSize / 2);
-      }
-      if (this.ctx.state !== 'running') await this.ctx.resume();
+      // A stream kept from the last exercise is reused only if sound still arrives on it. On some phones it goes
+      // silent between exercises; then a new one is opened, and from then on the stream is closed after each exercise.
+      if (this.stream) { await this.wake(); if (!(await this.live())) { this.stale = true; await this.open(); } }
+      else await this.open();
       this.noise = -60; this.nb = []; this.sm = null; this.t0 = performance.now(); this.ok = true;
     } catch (e) { this.ok = false; }
     return this.ok;
   },
-  off() { this.ok = false; },
+  async open() {
+    this.release();
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!this.ctx || this.ctx.state === 'closed') this.ctx = new AC();
+    await this.wake();
+    if (this.ctx.state !== 'running') { try { this.ctx.close(); } catch (e) {} this.ctx = new AC(); await this.wake(); }
+    const src = this.src = this.ctx.createMediaStreamSource(this.stream);
+    this.an = this.ctx.createAnalyser(); this.an.fftSize = 2048;
+    this.an.smoothingTimeConstant = 0.2; src.connect(this.an);
+    this.buf = new Float32Array(this.an.fftSize); this.fr = new Float32Array(this.an.frequencyBinCount);
+    this.an2 = this.ctx.createAnalyser(); this.an2.fftSize = 4096; src.connect(this.an2);
+    this.raw = new Float32Array(this.an2.fftSize); this.dec = new Float32Array(this.an2.fftSize / 2);
+  },
+  // Resumes the sound engine. A phone can leave this hanging, so it is given at most 0.7 s.
+  wake() { return !this.ctx || this.ctx.state === 'running' ? Promise.resolve() : Promise.race([this.ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 700))]); },
+  sick() { const tr = this.stream && this.stream.getAudioTracks()[0]; return !tr || tr.readyState !== 'live' || tr.muted || !this.ctx || this.ctx.state !== 'running'; },
+  // True when sound arrives. A working microphone never delivers exact zeros; a dead stream delivers nothing else.
+  async live() {
+    if (this.sick() || !this.an) return false;
+    for (let k = 0; k < 10; k++) {
+      this.an.getFloatTimeDomainData(this.buf);
+      for (let i = 0; i < this.buf.length; i += 16) if (this.buf[i] !== 0) return true;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    return false;
+  },
+  // Called when the microphone went silent in the middle of an exercise.
+  async revive() {
+    if (this.busy) return; this.busy = true;
+    try {
+      this.stale = true; await this.open(); this.noise = -60; this.nb = []; this.sm = null; this.t0 = performance.now();
+      if (Talk.node) { try { this.src.connect(Talk.node); } catch (e) {} }
+      toast('Microphone reconnected');
+    } catch (e) { toast('The microphone stopped. Close this exercise and open it again'); }
+    this.busy = false;
+  },
+  off() { this.ok = false; if (this.stale) this.release(); },
   release() {
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
     if (this.src) try { this.src.disconnect(); } catch (e) {}
@@ -547,6 +590,7 @@ const Mic = {
     this.an.getFloatTimeDomainData(this.buf);
     let sum = 0;
     for (let i = 0; i < this.buf.length; i++) sum += this.buf[i] * this.buf[i];
+    this.zero = sum === 0;
     const db = Math.max(-100, 10 * Math.log10(sum / this.buf.length + 1e-12));
     // Background level: the quietest moment of the last six seconds. Speech has gaps that fall back to it.
     // Readings of pure digital silence (before the microphone delivers sound) are ignored.
@@ -675,7 +719,8 @@ const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).
 // Resolves with the result when finished, or null when the user leaves early.
 let prog = null;
 const X_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
-const topBar = () => `<div class="top"><button class="x" id="rExit" aria-label="Close">${X_SVG}</button>${prog ? `<div class="pbar"><i style="width:${Math.round(prog.i / prog.n * 100)}%"></i></div><span class="small muted num">${prog.i + 1}/${prog.n}</span>` : ''}</div>`;
+let helpId = null;
+const topBar = () => `<div class="top"><button class="x" id="rExit" aria-label="Close">${X_SVG}</button><span class="micp" id="md" hidden>Listening</span><button class="micp" id="rHelp" hidden>How?</button>${prog ? `<div class="pbar"><i style="width:${Math.round(prog.i / prog.n * 100)}%"></i></div><span class="small muted num">${prog.i + 1}/${prog.n}</span>` : ''}</div>`;
 function run(title, setup, mic = true, talk = null) {
   return new Promise(async resolve => {
     const host = $('#runHost');
@@ -684,13 +729,21 @@ function run(title, setup, mic = true, talk = null) {
     if (mic) await Mic.on();
     if (talk && Mic.ok) Talk.start(talk); else if (mic) sttWarm();
     keepAwake(true);
-    let raf = 0, last = performance.now(), ended = false;
+    let raf = 0, last = performance.now(), ended = false, dead = 0, revived = 0, heardNow = null;
     const end = val => { if (ended) return; ended = true; cancelAnimationFrame(raf); host.innerHTML = ''; keepAwake(false); resolve(val); };
     const ex = setup({ body, foot, end, mic: mic && Mic.ok });
+    if (mic && Mic.ok) { const md = $('#md'); if (md) md.hidden = false; }
+    if (helpId && HOW[helpId]) { const hb = $('#rHelp'); hb.hidden = false; hb.onclick = () => helpSheet(helpId); }
     const loop = now => {
       if (ended) return;
-      const dt = Math.min(0.25, (now - last) / 1000); last = now;
-      ex.tick && ex.tick(dt, Mic.read());
+      const dt = Math.min(0.25, (now - last) / 1000); last = now; const m = Mic.read();
+      if (mic && Mic.ok) {
+        // Three seconds of nothing at all from the microphone: open it again, at most twice per exercise.
+        dead = Mic.zero || Mic.sick() ? dead + dt : 0;
+        if (dead > 3 && revived < 2 && !Mic.busy) { revived++; dead = 0; Mic.revive(); }
+        const md = $('#md'); if (md) { const h = m.db > Mic.noise + 10; if (h !== heardNow) { heardNow = h; md.classList.toggle('on', h); md.textContent = h ? 'Hearing you' : 'Listening'; } }
+      }
+      ex.tick && ex.tick(dt, m);
       raf = requestAnimationFrame(loop);
     };
     $('#rExit').onclick = () => end(null);
@@ -707,26 +760,29 @@ function card(html, label = 'Continue', center = true, bind = null) {
     if (bind) bind(host);
   });
 }
-function howto(id) {
-  const h = HOW[id];
-  return card(`<h1>${esc(h.title)}</h1><p class="muted">${esc(h.why)}</p><div class="demo">${h.demo}</div>
-    <h3>How to do it</h3><ol class="plain">${h.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+const howHTML = h => `<h1>${esc(h.title)}</h1><p class="muted">${esc(h.why)}</p><div class="demo">${h.demo}</div>
+    <h3>How to do it</h3><ol class="plain">${h.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
     <h3>The game</h3><p>${esc(h.game)}</p>
-    <p class="small"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(h.q)}" target="_blank" rel="noopener">Search YouTube for video examples</a></p>`, 'Got it, start', false);
+    <p class="small"><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(h.q)}" target="_blank" rel="noopener">Watch video examples on YouTube</a></p>`;
+function helpSheet(id) {
+  const host = $('#helpHost');
+  host.innerHTML = `<div class="run" role="dialog" aria-modal="true" style="z-index:60"><div class="top"><button class="x" id="hExit" aria-label="Close">${X_SVG}</button></div><div class="body">${howHTML(HOW[id])}</div><div class="row"><button class="btn primary wide" id="hGo">Back to the exercise</button></div></div>`;
+  $('#hExit').onclick = $('#hGo').onclick = () => { host.innerHTML = ''; };
 }
+function howto(id) { return card(howHTML(HOW[id]), 'Got it, start', false); }
 const micNote = mic => mic ? '' : '<p class="small muted">Microphone is off, so this runs without scoring. Allow the microphone for this app in Settings to play the game.</p>';
 
 /* ---------- Game 1: straw glides ---------- */
 // The pitch of your hum steers a dot along a rising and falling track with coins on it.
-function straw(seconds = 60, title = 'Straw glides') {
+function straw(seconds = 45, title = 'Straw glides') {
   return run(title, ui => {
     const R = Math.min(12, 6 + Math.floor((dayNo() - 1) / 7)), P = 8, TOL = 3, GAP = 0.8, follow = follower();
     const target = x => R / 2 * (1 - Math.cos(2 * Math.PI * x / P));
-    ui.body.innerHTML = `<div class="row between"><div class="clock sm num" id="c">${clock(seconds)}</div><span class="pill gold num" id="sc">0 coins</span></div>
+    ui.body.innerHTML = `<div class="row between"><div class="clock sm num" id="c">${clock(seconds)}</div><span class="pill gold num" id="sc" style="font-size:17px;padding:6px 14px">0 coins</span></div>
       <p class="cue" id="cue">${ui.mic ? 'Hum your lowest comfortable note through the straw to begin.' : 'Hum through the straw and follow the dot up and down.'}</p>
       <div class="viz"><canvas id="cv"></canvas></div>${micNote(ui.mic)}`;
     ui.foot.innerHTML = '<button class="btn wide" id="fin">Finish</button>';
-    let t = 0, base = ui.mic ? null : 1, pre = [], lo = Infinity, hi = 0, got = 0, of = 0, last = 0, cur = null, lastY = 0, combo = 0, top = 0; const hit = {}, trail = [];
+    let t = 0, base = ui.mic ? null : 1, pre = [], lo = Infinity, hi = 0, got = 0, of = 0, last = 0, cur = null, lastY = 0, combo = 0, top = 0, plus = -9; const hit = {}, trail = [];
     const done = () => {
       if (t < Math.min(15, seconds * 0.5)) { toast('Keep going a little longer to get a score'); return; }
       const range = hi > lo ? Math.round(semis(hi, lo)) : 0;
@@ -753,6 +809,12 @@ function straw(seconds = 60, title = 'Straw glides') {
       const s = ui.mic ? cur : target(t), y = s == null ? lastY : (lastY = Y(Math.max(-2, Math.min(R + 2, s))));
       g.beginPath(); g.arc(x0, y || Y(0), 11, 0, 7);
       if (s == null) { g.strokeStyle = css('--muted'); g.lineWidth = 3; g.stroke(); } else { g.fillStyle = css('--flame'); g.fill(); }
+      // A coin just collected: a ring around the dot and "+1" rising from it for half a second.
+      const a = (t - plus) / 0.5;
+      if (a >= 0 && a < 1) {
+        g.globalAlpha = 1 - a; g.beginPath(); g.arc(x0, y || Y(0), 11 + a * 16, 0, 7); g.strokeStyle = css('--gold-fill'); g.lineWidth = 4; g.stroke();
+        g.fillStyle = css('--ink'); g.font = '800 20px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('+1', x0, (y || Y(0)) - 22 - a * 18); g.globalAlpha = 1;
+      }
     };
     return {
       tick(dt, m) {
@@ -769,8 +831,10 @@ function straw(seconds = 60, title = 'Straw glides') {
           while (trail.length && t - trail[0].t > 1.5) trail.shift();
           while ((last + 1) * GAP <= t) {
             last++; of++;
-            if (cur != null && Math.abs(cur - target(last * GAP)) <= TOL) { hit[last] = 1; got++; combo++; top = Math.max(top, combo); } else combo = 0;
-            $('#sc').textContent = got + ' coins' + (combo >= 3 ? ` \u00b7 ${combo} in a row` : '');
+            const was = got;
+            if (cur != null && Math.abs(cur - target(last * GAP)) <= TOL) { hit[last] = 1; got++; combo++; top = Math.max(top, combo); plus = t; beep(1175, 45); } else combo = 0;
+            const sc = $('#sc'); sc.textContent = `${got} of ${of} coins` + (combo >= 3 ? ` \u00b7 ${combo} in a row` : '');
+            if (got > was) { sc.classList.remove('pop'); void sc.offsetWidth; sc.classList.add('pop'); }
           }
         }
         draw();
@@ -873,10 +937,11 @@ function sustain() {
         <text id="c" x="100" y="96" font-size="46" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="var(--ink)">0.0</text>
         <text x="100" y="136" font-size="14" text-anchor="middle" fill="var(--muted)">goal ${goal}s</text></svg>
       <p class="cue" id="cue">Breathe in, then hold a soft "ooo".</p>
-      ${ui.mic ? '<div class="wob" style="width:100%" aria-hidden="true"><i id="wb"></i></div><p class="small muted">Keep the marker in the middle: that means your pitch is steady.</p>' : '<p class="small muted">Tap Start, hold the note, then tap Stop.</p>'}
+      ${ui.mic ? '<div class="wob" style="width:100%" aria-hidden="true"><i id="wb"></i></div><p class="small muted">It starts by itself when it hears your note, or tap Start and Stop yourself. Keep the marker in the middle: that means your pitch is steady.</p>' : '<p class="small muted">Tap Start, hold the note, then tap Stop.</p>'}
       <div class="reps" id="reps"></div>`;
-    ui.foot.innerHTML = ui.mic ? '<button class="btn wide" id="fin">Finish</button>' : '<button class="btn primary wide" id="tap">Start</button>';
-    let on = false, dur = 0, gap = 0, lead = 0, hzs = [], ref = 0;
+    ui.foot.innerHTML = ui.mic ? '<button class="btn primary wide" id="tap">Start</button><button class="btn wide" id="fin">Finish</button>' : '<button class="btn primary wide" id="tap">Start</button>';
+    let on = false, dur = 0, gap = 0, lead = 0, hzs = [], ref = 0, hand = false;
+    const label = () => { const b = $('#tap'); if (b) b.textContent = on ? 'Stop' : 'Start'; };
     const paint = () => { $('#reps').innerHTML = Array.from({ length: REPS }, (_, i) => reps[i] ? `<span class="got">${reps[i].s.toFixed(1)}s</span>` : '<span>-</span>').join(''); };
     paint();
     const finish = () => {
@@ -889,7 +954,7 @@ function sustain() {
         ['Clear tone', q.hnr != null ? `${q.hnr} dB tone against noise` : clar != null ? `${clar}%` : 'not measured', q.hnr != null ? ramp(q.hnr, 5, 20) : clar != null ? ramp(clar, 70, 98) : 50, 3]]) : NOMIC) });
     };
     const close = () => {
-      on = false;
+      on = false; hand = false; label();
       if (dur < 1.5) { $('#cue').textContent = 'Too short to count. Breathe in and try again.'; return; }
       const mid = median(hzs), sd = hzs.length ? Math.sqrt(mean(hzs.map(h => (1200 * Math.log2(h / mid)) ** 2))) : 0;
       reps.push({ s: Math.round(dur * 10) / 10, ok: !hzs.length || sd < 40, sd: hzs.length ? sd : null });
@@ -897,9 +962,9 @@ function sustain() {
       if (reps.length >= REPS) return finish();
       $('#cue').textContent = (dur >= goal ? 'Goal reached. ' : hzs.length ? (sd < 40 ? 'Steady. ' : 'A little wobble. ') : '') + 'Rest, breathe in, go again.';
     };
-    const open = () => { on = true; dur = 0; gap = 0; hzs = []; ref = 0; $('#cue').textContent = 'Hold it steady.'; };
+    const open = () => { on = true; dur = 0; gap = 0; hzs = []; ref = 0; $('#cue').textContent = 'Hold it steady.'; label(); };
     if (ui.mic) $('#fin').onclick = finish;
-    else $('#tap').onclick = e => { on ? close() : open(); e.currentTarget.textContent = on ? 'Stop' : 'Start'; };
+    $('#tap').onclick = () => { if (on) close(); else { open(); hand = true; } label(); };
     return {
       tick(dt, m) {
         if (ui.mic) {
@@ -908,7 +973,8 @@ function sustain() {
             gap = 0; dur += dt;
             if (dur > 0.4) { hzs.push(m.hz); cls.push(m.clar); if (!ref && hzs.length > 8) ref = median(hzs); if (hzs.length % 3 === 0) { const q = quality(Mic.wave(), Mic.ctx.sampleRate, m.hz); if (q) qs.push(q); } }
             if (ref) $('#wb').style.left = Math.max(4, Math.min(96, 50 + 1200 * Math.log2(m.hz / ref) / 3)) + '%';
-          } else { gap += dt; if (gap > 0.5) close(); else dur += dt; }
+          } else if (hand) dur += dt;   // started by hand: runs until Stop
+          else { gap += dt; if (gap > 0.5) close(); else dur += dt; }
         } else if (on) dur += dt;
         if (on) {
           $('#c').textContent = dur.toFixed(1);
@@ -925,32 +991,34 @@ function crisp() {
   const lang = langFor(), L = TEXT[lang], TX = textFor(lang), all = TX.text.split(/\s+/);
   // Each pass reads to the end of the sentence that reaches the given number of words: about 25 and 35 seconds.
   const upTo = n => { let i = Math.min(all.length, n) - 1; while (i < all.length - 1 && !/[.!?]$/.test(all[i])) i++; return all.slice(0, i + 1); };
-  const PASS = [{ wpm: 105, cue: 'Exaggerate. Big mouth movements, hit every final sound.', hit: true, toks: upTo(40) }, { wpm: 135, cue: 'Now read normally, but keep it crisp.', hit: false, toks: upTo(75) }];
+  const PASS = [{ wpm: 105, cue: 'Exaggerate. Big mouth movements, hit every final sound.', hit: true, toks: upTo(40) }, { wpm: 135, cue: 'The same text again, a little further. Read normally, but keep it crisp.', hit: false, toks: upTo(75) }];
+  // When each word lights up. The highlight waits half a second at the end of a sentence and a moment at a comma.
+  for (const P of PASS) { let a = 0; P.at = P.toks.map(w => { const x = a; a += 60 / P.wpm + (/[.!?]["')]?$/.test(w) ? 0.5 : /[,;:]$/.test(w) ? 0.18 : 0); return x; }); P.len = a; }
   const mark = w => esc(w).replace(/([^aeiouäöüy\d\W_]+)([^\p{L}]*)$/iu, '<b>$1</b>$2');
   return run(`Crisp reading: ${L.name}`, ui => {
     ui.body.innerHTML = `<h3 id="ph"></h3><p class="cue" id="cue"></p><div class="passage pace" id="pp"></div><p class="small muted">${TX.bench ? 'Benchmark text: the same one every seventh day, so you can compare.' : TX.label + '. The text changes daily.'}</p>
       <p class="small muted">${ui.mic ? 'Read aloud and stay with the highlight. The app listens for how hard your consonants hit, how clearly syllables separate, and whether you keep the pace.' : 'Stay with the highlight. The microphone is off, so this is not scored.'}</p>`;
-    ui.foot.innerHTML = '<button class="btn wide" id="skip">Skip this pass</button>';
-    let p = -1, t = 0, idx = -1, spans = [], m8 = null, t2 = 0;
+    ui.foot.innerHTML = '<button class="btn primary wide" id="pz">Pause</button><button class="btn wide" id="skip">Skip this pass</button><button class="btn wide" id="stp">Stop and score</button>';
+    let p = -1, t = 0, idx = -1, spans = [], m8 = null, t2 = 0, paused = false;
     const res = [];
     const fresh = () => ({ lo: [], hi: [], syl: syllables(), talk: 0, last: 0, end: 0 });
     // What one pass measured.
     const close = () => {
       if (!ui.mic || !m8 || m8.talk < 5) return;
       const q = (a, f) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * f)];
-      res[p] = { cons: Math.round((q(m8.hi, 0.95) - q(m8.lo, 0.75)) * 10) / 10, depth: Math.round(m8.syl.depth * 10) / 10, lag: Math.round((m8.last - m8.end) * 10) / 10, rate: Math.round(m8.syl.n / m8.talk * 60) };
+      res[p] = { cons: Math.round((q(m8.hi, 0.95) - q(m8.lo, 0.75)) * 10) / 10, depth: Math.round(m8.syl.depth * 10) / 10, lag: m8.end ? Math.round((m8.last - m8.end) * 10) / 10 : null, rate: Math.round(m8.syl.n / m8.talk * 60) };
     };
     const finish = async () => {
       const sp = ui.mic ? await Talk.wait(ui) : null;
       const got = res.filter(Boolean);
       if (!ui.mic) return ui.end({ lang, passes: 2, ...NOMIC });
-      if (!got.length) { toast('Did not hear you reading, so there is no score'); return ui.end(null); }
+      if (!got.length) { toast('The microphone did not hear you reading, so it counts without a score'); return ui.end({ lang, passes: 2, unheard: true, ...NOMIC }); }
       const main = res[1] || res[0], ref = res[1] && res[0] ? res[0] : null;
       const cons = ref ? 0.5 * ramp(main.cons, CR.cons[0], CR.cons[1]) + 0.5 * ramp(main.cons - ref.cons, -8, -1) : ramp(main.cons, CR.cons[0], CR.cons[1]);
       const parts = [
         ['Consonant strength', ref ? `${main.cons} dB (exaggerated: ${ref.cons})` : `${main.cons} dB`, cons, 4],
         ['Syllables kept apart', `${main.depth} dB dip between syllables`, ramp(main.depth, CR.depth[0], CR.depth[1]), 3],
-        ['Kept the pace', Math.abs(main.lag) < 0.75 ? 'finished with the highlight' : `finished ${Math.abs(main.lag)} s ${main.lag < 0 ? 'early' : 'late'}`, ramp(Math.abs(main.lag), 4, 0.75), 2]];
+        ...(main.lag == null ? [] : [['Kept the pace', Math.abs(main.lag) < 0.75 ? 'finished with the highlight' : `finished ${Math.abs(main.lag)} s ${main.lag < 0 ? 'early' : 'late'}`, ramp(Math.abs(main.lag), 4, 0.75), 2]])];
       // The second pass is checked word by word. Without word times the whole reading is compared with both passes.
       const um = new RegExp(`^(${UMW[lang]})$`), said = sp ? (sp.timed ? sp.words.filter(w => w[1] >= t2 - 0.3).map(w => w[0]).join(' ') : sp.text) : '';
       const text = words(said).filter(w => !um.test(w)).join(' '), orig = sp && sp.timed ? PASS[1].toks : [...(res[0] ? PASS[0].toks : []), ...PASS[1].toks];
@@ -968,16 +1036,18 @@ function crisp() {
       if (p === 1 && ui.mic) t2 = Talk.now();
     };
     $('#skip').onclick = () => { if (p >= PASS.length) return; m8 = null; next(); };
+    $('#pz').onclick = e => { paused = !paused; e.currentTarget.textContent = paused ? 'Resume' : 'Pause'; $('#cue').textContent = paused ? 'Paused. Tap Resume to go on from the marked word.' : PASS[Math.min(p, PASS.length - 1)].cue; };
+    $('#stp').onclick = () => { if (p >= PASS.length) return; close(); p = PASS.length; finish(); };
     next();
     return {
       tick(dt, m) {
-        if (p >= PASS.length) return;
+        if (p >= PASS.length || paused) return;
         t += dt;
         if (ui.mic && m8 && t > 0) {
           m8.syl.feed(m.db, Mic.noise);
           if (m.db > Mic.noise + 10) { const b = Mic.split(); m8.lo.push(b.lo); m8.hi.push(b.hi); m8.talk += dt; m8.last = t; }
         }
-        const i = Math.floor(t * PASS[p].wpm / 60);
+        const at = PASS[p].at; let i = t < 0 ? -1 : Math.max(0, idx); if (t >= PASS[p].len) i = spans.length + Math.floor((t - PASS[p].len) * PASS[p].wpm / 60); else while (i >= 0 && i + 1 < at.length && at[i + 1] <= t) i++;
         if (i >= spans.length) {
           // The highlight has reached the end: wait until the voice stops, at most 4 seconds.
           if (!m8 || !ui.mic) { if (i > spans.length + 1) { beep(660, 90); next(); } return; }
@@ -1751,7 +1821,7 @@ function markPassage(text, flags) {
 }
 
 /* ---------- Session flow ---------- */
-const EX = { straw: () => straw(60), sustain, crisp, project: () => project(90), finish: () => finish(3) };
+const EX = { straw: () => straw(45), sustain, crisp, project: () => project(90), finish: () => finish(3) };
 function resultLines(id, r) {
   if (id === 'sustain' && r.jit != null) return `<p class="small muted num">Jitter ${r.jit}% &middot; shimmer ${r.shim}% &middot; ${r.steady} of ${r.reps.length} notes steady</p>`;
   if (id === 'crisp' && r.score != null) {
@@ -1773,6 +1843,7 @@ function resultLines(id, r) {
 }
 async function doStep(id) {
   if (!DB.seen[id]) { if (!(await howto(id))) return null; DB.seen[id] = 1; save(); }
+  helpId = id;
   if (!DB.start) DB.start = today();
   const h = history(id), wasLit = isPart(today()), k0 = streak(), old = day()[id];
   const r = await EX[id]();
@@ -1902,7 +1973,7 @@ function vExtras() {
   view.querySelectorAll('[data-last]').forEach(b => b.onclick = async () => { if (await lastCard(b.dataset.last)) view.querySelector(`[data-x="${b.dataset.last}"]`).click(); });
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
     if (b.dataset.x === 'nofill' && ((DB.stt == null && !DB.sttAsked) || (DB.stt && DB.eng == null && !DB.engAsked))) { DB.sttAsked = DB.engAsked = 1; save(); await sttSetup(); }
-    const id = b.dataset.x, r = await X.find(x => x[0] === id)[3]();
+    const id = b.dataset.x; helpId = id === 'warm' ? 'straw' : null; const r = await X.find(x => x[0] === id)[3]();
     if (r) { DB.xp += 5; day().extra = (day().extra || 0) + 1; (day().xs = day().xs || {})[id] = 1; if (id === 'warm') day().warm = (day().warm || 0) + 1; DB.best = Math.max(DB.best, streak()); save(); toast('Logged, +5 XP'); }
     if (r && r.clip) await takeCard(r, id);
     else if (r && r.back) { await card(`<h1>Listen back</h1><p class="muted">Your last shadowing text as the microphone heard it. Without headphones you hear the speaker and yourself together, which shows how closely you followed. Listen for where you fell behind and how your sentences end.</p><audio controls src="${r.back}" style="width:100%"></audio>`, 'Continue', false); URL.revokeObjectURL(r.back); }
